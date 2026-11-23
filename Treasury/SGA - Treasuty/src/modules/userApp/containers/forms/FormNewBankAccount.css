@@ -1,0 +1,128 @@
+.FormNewBankAccount {
+    display: flex;
+    flex-direction: column;
+    gap: 3vh;
+    width: 76vw;
+    max-width: 1100px;
+    max-height: 86vh;
+    overflow-y: auto;
+    padding: 3vh 3vw;
+    color: var(--mainText);
+    background-color: var(--bg);
+}
+
+.FormNewBankAccountHeader {
+    display: flex;
+    flex-direction: column;
+    gap: 1vh;
+    padding-right: 5vw;
+}
+
+.FormNewBankAccount form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 2.5vh 2vw;
+    width: 100%;
+}
+
+.FormNewBankAccountField {
+    flex: 1 1 30%;
+    min-width: min(100%, 24vw);
+}
+
+.FormNewBankAccountField .FacturationFormInput,
+.FormNewBankAccountField .FacturationSearchinList {
+    width: 100%;
+}
+
+.FormNewBankAccount .FacturationFormInput label,
+.FormNewBankAccount .FacturationSearchinList label {
+    color: var(--mainText);
+    font-size: clamp(14px, 2vh, 20px);
+}
+
+.FormNewBankAccount .FacturationFormInput input,
+.FormNewBankAccount .FacturationSearchinList input {
+    color: var(--mainText);
+    background-color: var(--inputsBg);
+    border-color: var(--inputsBorder);
+    font-size: clamp(14px, 1.8vh, 18px);
+}
+
+.FormNewBankAccount .FacturationFormInput input:focus,
+.FormNewBankAccount .FacturationSearchinList input:focus {
+    outline-color: var(--chatAccent);
+}
+
+.FormNewBankAccountHint {
+    margin: 1vh 0 0;
+    padding-left: 1vw;
+    color: var(--descriptionText);
+    font-size: clamp(12px, 1.6vh, 16px);
+}
+
+.FormNewBankAccountInheritance {
+    display: flex;
+    align-items: center;
+    flex-basis: 100%;
+}
+
+.FormNewBankAccountInheritance label {
+    display: flex;
+    align-items: center;
+    gap: 1vw;
+    color: var(--mainText);
+    font-size: clamp(14px, 1.8vh, 18px);
+}
+
+.FormNewBankAccountInheritance input {
+    width: 2vh;
+    height: 2vh;
+    accent-color: var(--chatAccent);
+}
+
+.FormNewBankAccountDocuments {
+    flex-basis: 100%;
+}
+
+.FormNewBankAccountError {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--noticeLike);
+    font-size: clamp(14px, 1.8vh, 18px);
+}
+
+.FormNewBankAccountActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 1vw;
+    flex-basis: 100%;
+    margin-top: 1vh;
+}
+
+.FormNewBankAccountActions .FormButton {
+    min-width: 12vw;
+}
+
+@media (max-width: 760px) {
+    .FormNewBankAccount {
+        width: 90vw;
+        max-height: 90vh;
+        padding: 3vh 5vw;
+    }
+
+    .FormNewBankAccountField {
+        flex-basis: 100%;
+        min-width: 100%;
+    }
+
+    .FormNewBankAccountActions {
+        flex-direction: column-reverse;
+        gap: 1.5vh;
+    }
+
+    .FormNewBankAccountActions .FormButton {
+        width: 100%;
+    }
+}

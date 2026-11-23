@@ -1,66 +1,82 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import {
+    useAlert,
+    useAppInfo,
+    useNotifications,
+} from "../../../context/context";
+import { postInfo } from "../../../utils/functions";
 import { BoldTitle } from "../components/BoldTitle";
 import { DescriptionSpan } from "../components/DescriptionSpan";
 import { FormButton } from "../components/FormButton";
 import { SearchBar } from "../components/SearchBar";
 import { BankCard } from "../components/BankCard";
-import { BankDetails } from "./BankDetails";
+import { FormNewBank } from "../containers/forms/FormNewBank";
 import "./Banks.css";
 
-const banksData = [
-    {
-        id: 1,
-        title: "Bancolombia",
-        description: "Cuenta principal para operaciones y pagos.",
-        notifications: 3,
-    },
-    {
-        id: 2,
-        title: "Davivienda",
-        description: "Cuenta empresarial para recaudos.",
-        notifications: 0,
-    },
-    {
-        id: 3,
-        title: "Banco de Bogotá",
-        description: "Cuenta para transferencias y pagos a proveedores.",
-        notifications: 5,
-    },
-    {
-        id: 4,
-        title: "BBVA",
-        description: "Cuenta de ahorros para operaciones de la empresa.",
-        notifications: 1,
-    },
-    {
-        id: 5,
-        title: "Banco de Occidente",
-        description: "Cuenta empresarial para movimientos bancarios.",
-        notifications: 0,
-    },
-];
-
 export function Banks() {
+    const { popInAlert } = useAlert();
+    const { appInfo } = useAppInfo();
+    const { addNotification } = useNotifications();
     const [searchValue, setSearchValue] = useState("");
+    const [banks, setBanks] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [errorMessage, setErrorMessage] = useState("");
+
     const navigate = useNavigate();
     const params = useParams();
-    const { bank_id: bankId } = useParams();
 
-    const handlenavigate = (path)=>{
-        navigate(`/SGA_treasury/${params.company_key}/${params.user_key}/` + path);
-    }
+    const loadBanks = useCallback(async () => {
+        if (!appInfo?.company_id) return;
 
-    const selectedBank = banksData.find(
-        (bank) => String(bank.id) === bankId
-    );
+        setLoading(true);
+        setErrorMessage("");
+
+        try {
+            const result = await postInfo("/treasury/banks/listBanks", {
+                company_id: appInfo.company_id,
+            });
+
+            setBanks(Array.isArray(result) ? result : []);
+        } catch (error) {
+            setErrorMessage(
+                error?.error?.message ??
+                    error?.message ??
+                    "No fue posible cargar los bancos."
+            );
+        } finally {
+            setLoading(false);
+        }
+    }, [appInfo?.company_id]);
+
+    useEffect(() => {
+        loadBanks();
+    }, [loadBanks]);
+
+    const handleNavigate = (bankId) => {
+        navigate(
+            `/SGA_treasury/${params.company_key}/${params.user_key}/banks/${bankId}`
+        );
+    };
 
     const searchText = searchValue.trim().toLocaleLowerCase("es");
 
-    const filteredBanks = banksData.filter((bank) =>
-        bank.title.toLocaleLowerCase("es").includes(searchText) ||
-        bank.description.toLocaleLowerCase("es").includes(searchText)
-    );
+    const filteredBanks = banks.filter((bank) => {
+        const searchableText = [
+            bank.alias,
+            bank.institution_name,
+            bank.institution_id,
+        ]
+            .filter(Boolean)
+            .join(" ")
+            .toLocaleLowerCase("es");
+
+        return searchableText.includes(searchText);
+    });
+
+    const openCreateBankForm = () => {
+        popInAlert(<FormNewBank reloadFun={loadBanks} />);
+    };
 
     return (
         <div className="banks">
@@ -79,26 +95,45 @@ export function Banks() {
                 <FormButton
                     className="banksCreateButton"
                     text="Crear banco"
+                    onClick={openCreateBankForm}
                 >
-                    <i className="fa-solid fa-plus" />
+                    <i className="fa-solid fa-plus" aria-hidden="true" />
                 </FormButton>
             </div>
 
-            <div className="banksCards">
-                {filteredBanks.length > 0 ? (
-                    filteredBanks.map((bank) => (
-                        <BankCard
-                            key={bank.id}
-                            info={bank}
-                            onDetails={() => handlenavigate(`/banks/${bank.id}`)}
-                        />
-                    ))
-                ) : (
-                    <p className="banksEmpty">
-                        No se encontraron bancos con esa búsqueda.
-                    </p>
-                )}
-            </div>
+            {errorMessage && (
+                <p className="banksError" role="alert">
+                    {errorMessage}
+                </p>
+            )}
+
+            {loading ? (
+                <p className="banksEmpty">Cargando bancos...</p>
+            ) : (
+                <div className="banksCards">
+                    {filteredBanks.length > 0 ? (
+                        filteredBanks.map((bank) => (
+                            <BankCard
+                                key={bank.bank_id}
+                                info={{
+                                    ...bank,
+                                    id: bank.bank_id,
+                                    title: bank.alias,
+                                    description:
+                                        bank.institution_name ??
+                                        `Institución bancaria ${bank.institution_id}`,
+                                    notifications: 0,
+                                }}
+                                onDetails={() => handleNavigate(bank.bank_id)}
+                            />
+                        ))
+                    ) : (
+                        <p className="banksEmpty">
+                            No se encontraron bancos para esta empresa.
+                        </p>
+                    )}
+                </div>
+            )}
         </div>
     );
 }
