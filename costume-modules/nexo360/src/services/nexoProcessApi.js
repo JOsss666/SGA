@@ -4,7 +4,7 @@ import { urlSer } from '../../utils/functions';
 // igual que el resto de llamadas del módulo. No hardcodear otra URL aquí.
 const apiBaseUrl = urlSer;
 
-export async function getProcessAdministrationReport(companyId) {
+export async function getProcessAdministrationReport(companyId, processInstanceId = null) {
     const response = await fetch(`${apiBaseUrl}/nexo360/getProcessAdministrationReport`, {
         method: "POST",
         credentials: "include",
@@ -12,7 +12,7 @@ export async function getProcessAdministrationReport(companyId) {
             "Content-Type": "application/json",
             "X-SGA-Company-Id": String(companyId)
         },
-        body: JSON.stringify({ company_id: companyId })
+        body: JSON.stringify({ company_id: companyId, process_instance_id: processInstanceId })
     });
 
     if (!response.ok) {

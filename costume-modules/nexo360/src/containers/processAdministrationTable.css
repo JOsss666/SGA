@@ -123,6 +123,12 @@
     font-size: 1.15em;
 }
 
+.processAdministrationTable .processAdministrationRowUpdating {
+    align-items: center;
+    color: var(--descriptionText);
+    font-size: .85em;
+}
+
 .processAdministrationTable .processAdministrationTableOrder:hover b,
 .processAdministrationTable .processAdministrationTableOrder:focus-visible b {
     text-decoration: underline;

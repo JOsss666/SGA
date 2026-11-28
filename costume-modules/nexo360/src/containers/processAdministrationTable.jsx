@@ -81,7 +81,8 @@ const buildProviders = (order) => {
     return providers.length > 0 ? providers : ["Sin asignar"];
 };
 
-export function ProcessAdministrationTable({ UniversalTable, UniversalRow, TagIndicator, SearchBar, CheckSquare, FormButton, loading, search, setSearch, orders, total, totalValue, selectedOrderIds, onToggleOrder, onBulkAssign, onOpen, onOpenProcess, onFilteredResultsChange }) {
+export function ProcessAdministrationTable({ UniversalTable, UniversalRow, TagIndicator, SearchBar, CheckSquare, FormButton, loading, loadingRows = [], search, setSearch, orders, total, totalValue, selectedOrderIds, onToggleOrder, onBulkAssign, onOpen, onOpenProcess, onFilteredResultsChange }) {
+    const loadingRowIds = useMemo(() => new Set(loadingRows.map(String)), [loadingRows]);
     const reportColumns = useMemo(() => columns.map((column) => column.key === "orderTotal"
         ? { ...column, label: `Valor ($ ${new Intl.NumberFormat("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(totalValue) || 0)})` }
         : column), [totalValue]);
@@ -103,10 +104,14 @@ export function ProcessAdministrationTable({ UniversalTable, UniversalRow, TagIn
 
     const renderers = {
         select: ({ info }) => <CheckSquare title="" checked={selectedOrderIds.includes(info.id)} action={() => onToggleOrder(info)} />,
-        order: ({ info }) => <button type="button" className="processAdministrationTableOrder" onClick={() => onOpen(info)}>
-            <b>Orden #{info.reference ?? info.id}</b>
-            <small>{info.itemsCount} ítem{info.itemsCount === 1 ? "" : "s"}</small>
-        </button>,
+        order: ({ info }) => {
+            const isUpdating = loadingRowIds.has(String(info.id));
+            return <button type="button" className="processAdministrationTableOrder" onClick={() => onOpen(info)} aria-busy={isUpdating}>
+                <b>Orden #{info.reference ?? info.id}</b>
+                <small>{info.itemsCount} ítem{info.itemsCount === 1 ? "" : "s"}</small>
+                {isUpdating && <small className="processAdministrationRowUpdating" role="status"><i className="fa-solid fa-spinner fa-spin" aria-hidden="true" /> Actualizando esta orden…</small>}
+            </button>;
+        },
         clientName: ({ value }) => <span>{value || "Sin cliente"}</span>,
         storeName: ({ value }) => <span title={value}>{value || "—"}</span>,
         storeCode: ({ value }) => <span title={value}>{value || "—"}</span>,
