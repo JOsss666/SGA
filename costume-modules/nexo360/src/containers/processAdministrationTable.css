@@ -123,6 +123,16 @@
     font-size: 1.15em;
 }
 
+.processAdministrationTable .processAdministrationSelectAll {
+    width: fit-content;
+    border-radius: .5vh;
+}
+
+.processAdministrationTable .processAdministrationSelectAll:focus-visible {
+    outline: 2px solid var(--mainText);
+    outline-offset: 2px;
+}
+
 .processAdministrationTable .processAdministrationRowUpdating {
     align-items: center;
     color: var(--descriptionText);

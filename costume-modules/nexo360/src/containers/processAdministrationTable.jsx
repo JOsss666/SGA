@@ -81,7 +81,7 @@ const buildProviders = (order) => {
     return providers.length > 0 ? providers : ["Sin asignar"];
 };
 
-export function ProcessAdministrationTable({ UniversalTable, UniversalRow, TagIndicator, SearchBar, CheckSquare, FormButton, loading, loadingRows = [], search, setSearch, orders, total, totalValue, selectedOrderIds, onToggleOrder, onBulkAssign, onOpen, onOpenProcess, onFilteredResultsChange }) {
+export function ProcessAdministrationTable({ UniversalTable, UniversalRow, TagIndicator, SearchBar, CheckSquare, FormButton, loading, loadingRows = [], search, setSearch, orders, total, totalValue, selectedOrderIds, onToggleOrder, onToggleFilteredOrders, onBulkAssign, onOpen, onOpenProcess, onFilteredResultsChange }) {
     const loadingRowIds = useMemo(() => new Set(loadingRows.map(String)), [loadingRows]);
     const reportColumns = useMemo(() => columns.map((column) => column.key === "orderTotal"
         ? { ...column, label: `Valor ($ ${new Intl.NumberFormat("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(totalValue) || 0)})` }
@@ -143,8 +143,42 @@ export function ProcessAdministrationTable({ UniversalTable, UniversalRow, TagIn
         paramDocReference: ({ value }) => <span title={value}>{value || "—"}</span>
     };
 
+    const headerRenderers = {
+        select: ({ filteredResults, selectedRows, disabled: tableDisabled, loading: tableLoading }) => {
+            const filteredIds = new Set(filteredResults.map(({ id }) => String(id)));
+            const allFilteredSelected = filteredResults.length > 0
+                && filteredResults.every(({ id }) => selectedRows.some((selectedId) => String(selectedId) === String(id)));
+            const toggleFilteredSelection = (selected) => {
+                if (!tableDisabled && !tableLoading && filteredIds.size > 0) {
+                    onToggleFilteredOrders?.(filteredResults, selected);
+                }
+            };
+            return <div
+                className="processAdministrationSelectAll"
+                role="checkbox"
+                tabIndex={tableDisabled || tableLoading || filteredIds.size === 0 ? -1 : 0}
+                aria-label="Seleccionar todas las filas filtradas"
+                aria-checked={allFilteredSelected}
+                aria-disabled={tableDisabled || tableLoading || filteredIds.size === 0}
+                onKeyDown={(event) => {
+                    if (event.key !== " " && event.key !== "Enter") return;
+                    event.preventDefault();
+                    if (!tableDisabled && !tableLoading && filteredIds.size > 0) {
+                        toggleFilteredSelection(!allFilteredSelected);
+                    }
+                }}
+            >
+                <CheckSquare
+                    title=""
+                    checked={allFilteredSelected}
+                    action={toggleFilteredSelection}
+                />
+            </div>;
+        }
+    };
+
     return <section className="processAdministrationTable">
         {selectedOrderIds.length > 0 && <div className="processAdministrationTableBulk"><span>{selectedOrderIds.length} orden{selectedOrderIds.length > 1 ? 'es' : ''} seleccionada{selectedOrderIds.length > 1 ? 's' : ''}.</span><FormButton text="Acciones" onClick={onBulkAssign}/></div>}
-        <div className="sgaTreasury"><UniversalTable columns={reportColumns} results={results} loading={loading} onFilteredResultsChange={onFilteredResultsChange} searchValue={search} Row={UniversalRow} getRowKey={(order) => order.id} selectedRows={selectedOrderIds} rowHeight={76} rowProps={{ renderers }} /></div>
+        <div className="sgaTreasury"><UniversalTable columns={reportColumns} results={results} loading={loading} onFilteredResultsChange={onFilteredResultsChange} searchValue={search} Row={UniversalRow} getRowKey={(order) => order.id} selectedRows={selectedOrderIds} rowHeight={76} rowProps={{ renderers }} headerRenderers={headerRenderers} /></div>
     </section>;
 }

@@ -57,6 +57,15 @@ export function ProcessAdministrationReport({ appInfo, useAlert }) {
     const toggleOrder = (order) => setSelectedOrderIds((current) => (
         current.includes(order.id) ? current.filter((id) => id !== order.id) : [...current, order.id]
     ));
+    const toggleFilteredOrders = (filteredOrders, shouldSelect) => {
+        const filteredIds = new Set(filteredOrders.map(({ id }) => String(id)));
+        setSelectedOrderIds((current) => {
+            if (!shouldSelect) return current.filter((id) => !filteredIds.has(String(id)));
+            const selectedById = new Map(current.map((id) => [String(id), id]));
+            filteredOrders.forEach(({ id }) => selectedById.set(String(id), id));
+            return [...selectedById.values()];
+        });
+    };
     const openBulkAssignment = () => {
         if (report.isDemo) {
             setSelectionNotice("No es posible delegar órdenes demostrativas. El servidor local aún debe publicar el informe NEXO 360 con IDs reales de Client Order.");
@@ -155,6 +164,6 @@ export function ProcessAdministrationReport({ appInfo, useAlert }) {
         </div>
         {report.notice && <div className="processAdministrationReportNotice" role="status"><i className="fa-solid fa-circle-info" aria-hidden="true" />{report.notice}</div>}
         {selectionNotice && <div className="processAdministrationReportNotice" role="alert"><i className="fa-solid fa-circle-exclamation" aria-hidden="true" />{selectionNotice}</div>}
-        <ProcessAdministrationTable UniversalTable={UniversalTable} UniversalRow={UniversalRow} TagIndicator={TagIndicator} SearchBar={SearchBar} CheckSquare={CheckSquare} FormButton={FormButton} loading={report.loading} loadingRows={report.loadingRows} search={report.search} setSearch={report.setSearch} orders={visibleOrders} onFilteredResultsChange={setFilteredRows} totalValue={visibleTotal} total={report.orders.length} selectedOrderIds={selectedOrderIds} onToggleOrder={toggleOrder} onBulkAssign={openActionsPannel} onOpen={openClientOrder} onOpenProcess={openProcess} />
+        <ProcessAdministrationTable UniversalTable={UniversalTable} UniversalRow={UniversalRow} TagIndicator={TagIndicator} SearchBar={SearchBar} CheckSquare={CheckSquare} FormButton={FormButton} loading={report.loading} loadingRows={report.loadingRows} search={report.search} setSearch={report.setSearch} orders={visibleOrders} onFilteredResultsChange={setFilteredRows} totalValue={visibleTotal} total={report.orders.length} selectedOrderIds={selectedOrderIds} onToggleOrder={toggleOrder} onToggleFilteredOrders={toggleFilteredOrders} onBulkAssign={openActionsPannel} onOpen={openClientOrder} onOpenProcess={openProcess} />
     </main>;
 }
