@@ -169,7 +169,13 @@ const requestToken = async (credential, grantType = 'password', refreshToken = n
 
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-        throw new Error(data.message || `Error de autenticacion Factus (${response.status}).`);
+        const error = new Error(data.message || `Error de autenticacion Factus (${response.status}).`);
+        error.source = 'factus';
+        error.provider = PROVIDER;
+        error.providerStatus = response.status;
+        error.statusCode = response.status;
+        error.details = data.errors ?? data.error ?? null;
+        throw error;
     }
 
     return data;
@@ -377,7 +383,13 @@ factusService.getNumberingRanges = async ({ company_id, environment = DEFAULT_EN
     });
 
     if (!response.ok) {
-        throw new Error(response.data?.message || `Error al obtener rangos Factus (${response.status}).`);
+        const error = new Error(response.data?.message || `Error al obtener rangos Factus (${response.status}).`);
+        error.source = 'factus';
+        error.provider = PROVIDER;
+        error.providerStatus = response.status;
+        error.statusCode = response.status;
+        error.details = response.data?.errors ?? response.data?.error ?? null;
+        throw error;
     }
 
     const ranges = normalizeFactusResponseList(response.data);
