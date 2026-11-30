@@ -30,7 +30,7 @@ export function OtpProductionReport({ appInfo, useAlert, showClient = true, show
     const visibleRows = useMemo(() => filterOtpRows(report.rows, search, columns), [report.rows, search, columns]);
     const downloadRows = useMemo(() => exportOtpRows(filteredRows, columns), [filteredRows, columns]);
     const processLink = (id, label, openProcess) => id
-        ? <button type="button" className="otpProductionReportLink" onClick={() => openProcess ? openProcess(id) : popInAlert(<ProcessStatusAlert instance_id={id} />)}>{label || '—'}</button>
+        ? <button type="button" className="processAdministrationTableProcess" onClick={() => openProcess ? openProcess(id) : popInAlert(<ProcessStatusAlert instance_id={id} />)}>{label || '—'}</button>
         : <span>—</span>;
     const renderers = {
         ...Object.fromEntries(columns.map(({ key }) => [key, ({ value }) => <span title={String(value ?? '')}>{value ?? '—'}</span>])),

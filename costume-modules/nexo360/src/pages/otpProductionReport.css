@@ -407,3 +407,22 @@ input[type=number] {
     }
 
 }
+
+.otpProductionReport .processAdministrationTableProcess,
+.otpProductionReport .otpProductionReportLink {
+    padding: 0;
+    border: 0;
+    color: var(--chatAccent, var(--mainText));
+    background: transparent;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+}
+
+.otpProductionReport .processAdministrationTableProcess:hover,
+.otpProductionReport .processAdministrationTableProcess:focus-visible,
+.otpProductionReport .otpProductionReportLink:hover,
+.otpProductionReport .otpProductionReportLink:focus-visible {
+    text-decoration: underline;
+}
