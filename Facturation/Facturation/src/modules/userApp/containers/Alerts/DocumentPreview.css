@@ -1,5 +1,6 @@
 .DocumentPreview{
     max-width: 85dvw;
+    min-width: 60vw;
     width: fit-content;
     height: fit-content;
     overflow-y: auto;
