@@ -2213,22 +2213,26 @@ controller.getParamDocsOptions = (req,res)=>{
         let whereClauses = [];
 
         values.push(info.company_id);
-        whereClauses.push(`company_id = $${values.length}`);
+        whereClauses.push(`a.company_id = $${values.length}`);
 
         if(info.user_id != undefined){
             values.push(info.user_id);
-            whereClauses.push(`user_id = $${values.length}`);
+            whereClauses.push(`a.user_id = $${values.length}`);
         }
 
         const whereQuery = whereClauses.length > 0
             ? `WHERE ${whereClauses.join(" AND ")}`
             : "";
 
+        // El id devuelto es el del acceso (paramdoc_id); la plantilla aporta el contenido.
         let sentence = `
-            SELECT id, name, description, config
-                FROM "Custom"."externalDocParameters"
+            SELECT a.id, t.name, t.description, t.config
+                FROM "Custom"."parametricDocThirdPartyAccess" a
+                JOIN "Custom"."docParametricTemplates" t
+                  ON t.id = a.template_id
+                 AND (t.company_id = a.company_id OR t.company_id = 0)
             ${whereQuery}
-            ORDER BY id;
+            ORDER BY a.id;
         `;
 
         let consulta = await useDataBase(sentence,values,1);

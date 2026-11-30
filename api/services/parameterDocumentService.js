@@ -108,7 +108,11 @@ export function createParameterDocumentService({ withTransaction, registerDocume
                 if (!userResult.rows[0]) fail('Usuario interno no válido para la compañía.', 401);
                 // Plantilla: por compañía y visibilidad de usuario (igual que getParamDocsOptions).
                 const templateResult = await client.query(`
-                    SELECT d.config FROM "Custom"."externalDocParameters" d
+                    SELECT t.config
+                    FROM "Custom"."parametricDocThirdPartyAccess" d
+                    JOIN "Custom"."docParametricTemplates" t
+                      ON t.id = d.template_id
+                     AND (t.company_id = d.company_id OR t.company_id = 0)
                     WHERE d.id = $1 AND (d.company_id = $2 OR d.company_id = 0)
                       AND (d.user_id = $3 OR d.user_id IS NULL OR d.user_id = 0)
                     FOR SHARE;
@@ -204,7 +208,11 @@ export function createParameterDocumentService({ withTransaction, registerDocume
                 const access = accessResult.rows[0];
                 if (!access) fail('Acceso externo no válido o vencido.', 401);
                 const templateResult = await client.query(`
-                    SELECT d.config FROM "Custom"."externalDocParameters" d
+                    SELECT t.config
+                    FROM "Custom"."parametricDocThirdPartyAccess" d
+                    JOIN "Custom"."docParametricTemplates" t
+                      ON t.id = d.template_id
+                     AND (t.company_id = d.company_id OR t.company_id = 0)
                     WHERE d.id = $1 AND (d.company_id = $2 OR d.company_id = 0)
                       AND (d."thirdParty_id" = $3 OR d."thirdParty_id" IS NULL OR d."thirdParty_id" = 0)
                     FOR SHARE;

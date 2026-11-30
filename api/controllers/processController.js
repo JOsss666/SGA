@@ -111,11 +111,16 @@ processController.getAttachedDocuments = (req,res)=>{
             ON
                 "Ecosystem".docs_instances.doc_id = "Ecosystem".documents.id
             LEFT JOIN
-                "Custom"."externalDocParameters" paramtpl
+                "Custom"."parametricDocThirdPartyAccess" paramacc
             ON
-                paramtpl.id = NULLIF(COALESCE("Ecosystem".documents."specialConfig"->>'paramDoc_id',
+                paramacc.id = NULLIF(COALESCE("Ecosystem".documents."specialConfig"->>'paramDoc_id',
                     "Ecosystem".documents."specialConfig"->>'paramdoc_id'), '')::bigint
-                AND (paramtpl.company_id = "Ecosystem".documents.company_id OR paramtpl.company_id = 0)
+                AND (paramacc.company_id = "Ecosystem".documents.company_id OR paramacc.company_id = 0)
+            LEFT JOIN
+                "Custom"."docParametricTemplates" paramtpl
+            ON
+                paramtpl.id = paramacc.template_id
+                AND (paramtpl.company_id = paramacc.company_id OR paramtpl.company_id = 0)
             LEFT JOIN
                 "Process".process_instance
             ON
