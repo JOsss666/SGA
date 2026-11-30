@@ -3,7 +3,6 @@ import jsPDF from "jspdf";
 import { useAppInfo } from "../../../../Facturation/Facturation/src/context/context";
 import { FormInput } from "../../../../Facturation/Facturation/src/modules/userApp/components/FormInput";
 import { FileInput } from "../../../../Facturation/Facturation/src/modules/userApp/components/FileInput";
-import { SearchinList } from "../../../../Facturation/Facturation/src/modules/userApp/components/SearchInList";
 import { CheckSquare } from "../../../../Facturation/Facturation/src/modules/userApp/components/CheckSquare";
 import { SwitchOption } from "../../../../Facturation/Facturation/src/modules/userApp/components/SwitchOption";
 import { FormButton } from "../../../../Facturation/Facturation/src/modules/userApp/components/FormButton";
@@ -24,11 +23,9 @@ const createInitialForm = () => ({
     issueDate: getToday(),
     deliveryDate: getToday(),
     deliveryTime: "",
-    pickupPlace: "",
+    deliveryAddress: "",
     carrier: "",
     plate: "",
-    driverName: "",
-    driverId: "",
     phone: "",
     packages: "",
     approximateWeight: "",
@@ -73,17 +70,6 @@ const getProductQuantity = (product) =>{
          return Number.isFinite(quantity) && quantity >= 0 ? quantity : 0;
 
 };
-
-const readImage = (file) =>
-    new Promise((resolve, reject) => {
-        const reader = new FileReader();
-
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () =>
-            reject(new Error("No se pudo leer la imagen adjunta."));
-
-        reader.readAsDataURL(file);
-    });
 
 function SignatureField({
     title,
@@ -192,7 +178,7 @@ function SignatureField({
 }
 
 export function FormDeliveryOrder({ orders = [], onCancel }) {
-    const { appInfo, userInfo, userConfig } = useAppInfo();
+    const { appInfo, userInfo } = useAppInfo();
 
     const [form, setForm] = useState(createInitialForm);
     const [deliveredQuantities, setDeliveredQuantities] = useState({});
@@ -201,10 +187,6 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
     const [receiverSignature, setReceiverSignature] = useState("");
     const [attachment, setAttachment] = useState(null);
     const [supportAttachment, setSupportAttachment] = useState(null);
-    const [stores, setStores] = useState([]);
-    const [storeId, setStoreId] = useState("");
-    const [loadingStores, setLoadingStores] = useState(false);
-    const [storeError, setStoreError] = useState("");
     const [error, setError] = useState("");
     const [saving, setSaving] = useState(false);
 
@@ -226,70 +208,13 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
         [orders]
     );
 
-    useEffect(() => {
-        let cancelled = false;
-
-        const loadStores = async () => {
-            if (!appInfo?.company_id) return;
-
-            setLoadingStores(true);
-            setStoreError("");
-
-            try {
-                const storeAccess = userConfig?.access?.stores;
-                const allowedStores =
-                    storeAccess?.overAll === true
-                        ? undefined
-                        : storeAccess
-                          ? Array.isArray(storeAccess.enabled)
-                              ? storeAccess.enabled
-                              : []
-                          : undefined;
-
-                const response = await postInfo("/getStores", {
-                    company_id: appInfo.company_id,
-                    allowedStores,
-                });
-
-                if (!response?.[0]) {
-                    throw new Error(
-                        "No fue posible cargar las sedes disponibles."
-                    );
-                }
-
-                const options = (response[1] ?? []).map((store) => ({
-                    value: String(store.id),
-                    text: store.name,
-                }));
-
-                if (!cancelled) {
-                    setStores(options);
-
-                    if (!options.length) {
-                        setStoreError(
-                            "No hay sedes disponibles para esta empresa."
-                        );
-                    }
-                }
-            } catch (loadError) {
-                if (!cancelled) {
-                    setStores([]);
-                    setStoreError(
-                        loadError?.message ??
-                            "No fue posible cargar las sedes."
-                    );
-                }
-            } finally {
-                if (!cancelled) setLoadingStores(false);
-            }
-        };
-
-        loadStores();
-
-        return () => {
-            cancelled = true;
-        };
-    }, [appInfo?.company_id, userConfig]);
+    const orderStoreIds = useMemo(
+        () => [...new Set(orders.map((order) => String(order.storeId ?? order.store_id ?? "").trim()).filter(Boolean))],
+        [orders]
+    );
+    const hasMissingOrderStore = orders.some((order) => !String(order.storeId ?? order.store_id ?? "").trim());
+    const hasMixedOrderStores = orderStoreIds.length > 1;
+    const storeId = !hasMissingOrderStore && orderStoreIds.length === 1 ? orderStoreIds[0] : "";
 
     const updateField = (key, value) => {
         setForm((current) => ({ ...current, [key]: value }));
@@ -299,265 +224,387 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
         `${order.id}-${product.id ?? index}`;
 
     const buildPdf = async () => {
-        const pdf = new jsPDF({
-            orientation: "landscape",
-            unit: "mm",
-            format: "a4",
-        });
-
+        const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
         const pageWidth = pdf.internal.pageSize.getWidth();
         const pageHeight = pdf.internal.pageSize.getHeight();
-        const margin = 10;
+        const margin = 8;
         const contentWidth = pageWidth - margin * 2;
-        let y = margin;
-
-        const addHeader = () => {
-            pdf.setFont("helvetica", "bold");
-            pdf.setFontSize(15);
-            pdf.setTextColor(30, 50, 75);
-            pdf.text("ORDEN DE ENTREGA AL CLIENTE", margin, y);
-
-            y += 7;
-            pdf.setFont("helvetica", "normal");
-            pdf.setFontSize(8);
-            pdf.setTextColor(80, 90, 105);
-            pdf.text(
-                `Fecha de emisión: ${formatDate(form.issueDate)}   Fecha de entrega: ${formatDate(form.deliveryDate)}   Hora: ${form.deliveryTime || "—"}`,
-                margin,
-                y
-            );
-
-            y += 4;
-            pdf.setDrawColor(190, 198, 208);
-            pdf.line(margin, y, pageWidth - margin, y);
-            y += 7;
-        };
-
-        const ensureSpace = (height) => {
-            if (y + height > pageHeight - 14) {
-                pdf.addPage();
-                y = margin;
-                addHeader();
-            }
-        };
-
-        const addSectionTitle = (title) => {
-            ensureSpace(10);
-            pdf.setFont("helvetica", "bold");
-            pdf.setFontSize(9);
-            pdf.setTextColor(30, 50, 75);
-            pdf.text(title.toLocaleUpperCase("es"), margin, y);
-            y += 6;
-        };
-
-        const addInfo = (label, value) => {
-            ensureSpace(6);
-            pdf.setFont("helvetica", "bold");
-            pdf.setFontSize(8);
-            pdf.setTextColor(65, 75, 90);
-            pdf.text(`${label}:`, margin, y);
-
-            pdf.setFont("helvetica", "normal");
-            pdf.text(String(value || "—"), margin + 50, y, {
-                maxWidth: contentWidth - 50,
-            });
-
-            y += 5;
-        };
-
-        addHeader();
-        addSectionTitle("Datos de despacho");
-
-        addInfo("Sede de despacho", stores.find((store) => store.value === storeId)?.text);
-        addInfo("Dirección de recogida / origen de despacho", form.pickupPlace);
-        addInfo("Transportadora", form.carrier);
-        addInfo("Placa", form.plate);
-        addInfo("Conductor / retira", form.driverName);
-        addInfo("C.C.", form.driverId);
-        addInfo("Teléfono", form.phone);
-        addInfo("Bultos / cajas", form.packages);
-        addInfo("Peso aproximado", form.approximateWeight);
-        addInfo("Hora de salida", form.departureTime);
-
-        const columnWidths = [12, 28, 25, 82, 38, 28, 24, 28];
-        const headers = [
-            "Ítem",
-            "Proceso SGA",
-            "Código",
-            "Descripción",
-            "Tienda",
-            "Ciudad",
-            "Unidades",
-            "Cant. entregada",
+        const right = pageWidth - margin;
+        const companyName =
+            appInfo?.legal_name ||
+            appInfo?.trade_name ||
+            appInfo?.company_name ||
+            "Empresa";
+        const companyTaxId =
+            appInfo?.nit || appInfo?.identification || appInfo?.document_number || "";
+        const companyPhone = appInfo?.phone || appInfo?.company_phone || "";
+        const companyAddress = appInfo?.address || appInfo?.company_address || "";
+        const clients = [
+            ...new Map(
+                orders.map((order) => [
+                    String(order.thirdPartyId ?? order.clientName ?? order.id),
+                    {
+                        name: order.clientName,
+                        taxId: order.clientTaxId ?? order.clientIdentification ?? "",
+                        contact: order.clientContact ?? "",
+                        phone: order.clientPhone ?? "",
+                        address: order.clientAddress ?? "",
+                    },
+                ])
+            ).values(),
         ];
 
-        for (const order of orders) {
-            addSectionTitle(`Orden de cliente #${order.reference ?? order.id}`);
-            addInfo("Cliente / tercero", order.clientName);
-            addInfo(
-                "Dirección de recogida / origen de despacho",
-                form.pickupPlace
+        // El tamaño se reduce solo si la cantidad real de datos lo requiere.
+        const productCount = orders.reduce(
+            (count, order) => count + (order.components?.length ?? 0),
+            0
+        );
+        const noteLines = form.notes?.trim()
+            ? Math.min(4, Math.ceil(form.notes.trim().length / 92))
+            : 1;
+        const estimatedHeight =
+            225 +
+            Math.max(0, clients.length - 1) * 14 +
+            Math.max(0, orders.length - 1) * 7 +
+            Math.max(0, productCount - 3) * 4.2 +
+            Math.max(0, noteLines - 1) * 3.2;
+        const scale = Math.min(
+            1,
+            (pageHeight - margin * 2 - 7) / estimatedHeight
+        );
+        if (scale < 0.68) {
+            throw new Error(
+                "La información no cabe legible en una sola página. Reduzca la cantidad de órdenes, productos o el texto de observaciones."
             );
+        }
 
-            ensureSpace(9);
-            pdf.setFillColor(235, 240, 246);
-            pdf.rect(margin, y - 4, contentWidth, 8, "F");
+        const mm = (value) => value * scale;
+        const font = (size, color = [35, 42, 52], bold = false) => {
+            pdf.setFont("helvetica", bold ? "bold" : "normal");
+            pdf.setFontSize(size * scale);
+            pdf.setTextColor(...color);
+        };
+        const rule = (top, color = [208, 216, 226], width = 0.25) => {
+            pdf.setDrawColor(...color);
+            pdf.setLineWidth(width * scale);
+            pdf.line(margin, top, right, top);
+        };
+        const wrap = (value, width, maxLines = 2) =>
+            pdf
+                .splitTextToSize(String(value || "—"), width)
+                .slice(0, maxLines);
+        const card = (x, top, width, height, label, value) => {
+            pdf.setFillColor(250, 251, 253);
+            pdf.setDrawColor(211, 218, 227);
+            pdf.setLineWidth(0.28 * scale);
+            pdf.roundedRect(x, top, width, height, mm(2), mm(2), "FD");
+            font(6.15, [83, 96, 114], true);
+            pdf.text(String(label).toLocaleUpperCase("es"), x + mm(2), top + mm(3.8));
+            font(7.4, [30, 38, 50]);
+            const lines = wrap(value, width - mm(4), 2);
+            pdf.text(lines, x + mm(2), top + mm(7.6), { lineHeightFactor: 1.08 });
+        };
 
-            pdf.setFont("helvetica", "bold");
-            pdf.setFontSize(6.5);
-            pdf.setTextColor(40, 50, 65);
+        let y = margin;
 
+        // Encabezado compacto con los datos legales disponibles en la empresa activa.
+        font(11.5, [22, 43, 75], true);
+        pdf.text(companyName, pageWidth / 2, y + mm(4.5), { align: "center" });
+        font(6.6, [84, 94, 108]);
+        const companyMeta = [
+            companyTaxId ? `NIT ${companyTaxId}` : "",
+            companyPhone,
+            companyAddress,
+        ].filter(Boolean);
+        if (companyMeta.length) {
+            pdf.text(
+                pdf.splitTextToSize(companyMeta.join(" · "), contentWidth * 0.8).slice(0, 1),
+                pageWidth / 2,
+                y + mm(8),
+                { align: "center" }
+            );
+        }
+        font(15, [22, 43, 75], true);
+        pdf.text("ORDEN DE ENTREGA", pageWidth / 2, y + mm(15), { align: "center" });
+        font(7.1, [78, 89, 104]);
+        pdf.text(
+            `Emisión ${formatDate(form.issueDate)}  ·  Entrega ${formatDate(form.deliveryDate)}  ·  ${form.deliveryTime || "Hora pendiente"}`,
+            pageWidth / 2,
+            y + mm(19),
+            { align: "center" }
+        );
+        const orderReferences = orders
+            .map((order) => order.reference ?? order.id)
+            .filter((value) => value != null)
+            .join(", ");
+        font(6.6, [0, 91, 190], true);
+        pdf.text(
+            `Órdenes de cliente: ${orderReferences || "—"}`,
+            pageWidth / 2,
+            y + mm(23),
+            { align: "center" }
+        );
+        y += mm(27);
+        rule(y, [35, 43, 55], 0.55);
+        y += mm(3);
+
+        // Cuatro datos del destinatario, en el mismo orden visual de la referencia.
+        clients.forEach((client, index) => {
+            if (clients.length > 1) {
+                font(6.5, [0, 79, 166], true);
+                pdf.text(`DESTINATARIO ${index + 1}`, margin, y + mm(3));
+                y += mm(4);
+            }
+            const gap = mm(2);
+            const width = (contentWidth - gap * 3) / 4;
+            const height = mm(13.5);
+            const contact = [client.contact, client.phone].filter(Boolean).join(" · ");
+            card(margin, y, width, height, "Cliente / destinatario", client.name);
+            card(margin + width + gap, y, width, height, "NIT / C.C.", client.taxId);
+            card(margin + (width + gap) * 2, y, width, height, "Contacto", contact);
+            card(margin + (width + gap) * 3, y, width, height, "Dirección cliente", client.address);
+            y += height + mm(2.5);
+        });
+
+        // Dirección de entrega resaltada en la cabecera de logística.
+        pdf.setFillColor(239, 245, 253);
+        pdf.setDrawColor(41, 113, 206);
+        pdf.setLineWidth(0.5 * scale);
+        pdf.roundedRect(margin, y, contentWidth, mm(9), mm(1.8), mm(1.8), "FD");
+        font(8.1, [23, 70, 132], true);
+        pdf.text(
+            `DIRECCIÓN DE ENTREGA: ${form.deliveryAddress || "—"}`,
+            margin + mm(3),
+            y + mm(5.8),
+            { maxWidth: contentWidth - mm(6) }
+        );
+        y += mm(12);
+
+        // Cada orden de cliente conserva su propio bloque de tabla.
+        const columnWidths = [8, 21, 23, 48, 36, 20, 18, 20];
+        const columnHeaders = [
+            "ÍTEM",
+            "PROCESO SGA",
+            "CÓDIGO",
+            "DESCRIPCIÓN",
+            "TIENDA",
+            "CIUDAD",
+            "UNIDADES",
+            "CANT. ENTREGADA",
+        ];
+        orders.forEach((order) => {
+            font(7.2, [23, 42, 69], true);
+            pdf.text(
+                `ORDEN DE CLIENTE #${order.reference ?? order.id}   ·   PROCESO SGA ${order.processOwnSerial ?? "—"}`,
+                margin,
+                y + mm(3.2)
+            );
+            y += mm(4.8);
+
+            const tableTop = y;
+            const headerHeight = mm(6.4);
+            pdf.setFillColor(235, 240, 245);
+            pdf.rect(margin, tableTop, contentWidth, headerHeight, "F");
+            pdf.setDrawColor(202, 210, 219);
+            pdf.setLineWidth(0.22 * scale);
+            pdf.line(margin, tableTop + headerHeight, right, tableTop + headerHeight);
+            font(5.5, [67, 78, 94], true);
             let x = margin;
-            headers.forEach((title, index) => {
-                pdf.text(title, x + 1, y, {
-                    maxWidth: columnWidths[index] - 2,
-                });
+            columnHeaders.forEach((label, index) => {
+                pdf.text(
+                    pdf.splitTextToSize(label, columnWidths[index] - mm(1.4)).slice(0, 2),
+                    x + mm(0.7),
+                    tableTop + mm(2.5),
+                    { lineHeightFactor: 1.02 }
+                );
                 x += columnWidths[index];
             });
+            y += headerHeight;
 
-            y += 6;
-
-            const products = Array.isArray(order.components)
-                ? order.components
-                : [];
-
-            products.forEach((product, index) => {
+            (order.components ?? []).forEach((product, index) => {
                 const key = getQuantityKey(order, product, index);
                 const ordered = getProductQuantity(product);
-                const delivered =
-                    deliveredQuantities[key] ?? String(ordered);
-
-                const description = pdf.splitTextToSize(
-                    getProductName(product),
-                    columnWidths[3] - 2
-                );
-                const rowHeight = Math.max(7, description.length * 3.5 + 2);
-
-                ensureSpace(rowHeight);
-
-                const rowValues = [
+                const delivered = deliveredQuantities[key] ?? String(ordered);
+                font(6.25, [35, 43, 53]);
+                const values = [
                     String(index + 1).padStart(2, "0"),
-                    String(order.processOwnSerial ?? order.processCode ?? "—"),
-                    String(product.code ?? product.productCode ?? "—"),
-                    description,
+                    String(order.processOwnSerial ?? "—"),
+                    String(product.code ?? product.productCode ?? order.storeCode ?? "—"),
+                    getProductName(product),
                     String(order.storeName ?? order.store ?? "—"),
                     String(order.city ?? "—"),
                     String(ordered),
                     String(delivered),
                 ];
-
-                pdf.setFont("helvetica", "normal");
-                pdf.setFontSize(7);
-                pdf.setTextColor(35, 42, 52);
-
+                const wrapped = values.map((value, column) =>
+                    wrap(value, columnWidths[column] - mm(1.8), 3)
+                );
+                const lineCount = Math.max(...wrapped.map((lines) => lines.length));
+                const rowHeight = Math.max(mm(6.4), mm(lineCount * 2.35 + 2.2));
                 x = margin;
-                rowValues.forEach((value, cellIndex) => {
-                    pdf.text(
-                        Array.isArray(value) ? value : String(value),
-                        x + 1,
-                        y + 3,
-                        { maxWidth: columnWidths[cellIndex] - 2 }
-                    );
-                    x += columnWidths[cellIndex];
+                wrapped.forEach((lines, column) => {
+                    pdf.text(lines, x + mm(0.7), y + mm(3.1), {
+                        lineHeightFactor: 1.04,
+                    });
+                    x += columnWidths[column];
                 });
-
+                pdf.setDrawColor(207, 213, 221);
+                pdf.setLineWidth(0.2 * scale);
+                pdf.line(margin, y + rowHeight, right, y + rowHeight);
                 y += rowHeight;
-                pdf.setDrawColor(215, 220, 226);
-                pdf.line(margin, y, pageWidth - margin, y);
             });
+            y += mm(2.2);
+        });
 
-            if (!products.length) {
-                addInfo("Productos", "No hay detalles de productos disponibles.");
-            }
+        // Datos del transporte en tarjetas compactas de cuatro columnas.
+        const logistics = [
+            ["Transportadora / vehículo", form.carrier],
+            ["Placa", form.plate],
+            ["Teléfono", form.phone],
+            ["Bultos / cajas", form.packages],
+            ["Peso aproximado", form.approximateWeight],
+            ["Hora de salida", form.departureTime],
+        ];
+        const logisticsGap = mm(2);
+        const logisticsWidth = (contentWidth - logisticsGap * 2) / 3;
+        const logisticsHeight = mm(10.5);
+        logistics.forEach(([label, value], index) => {
+            const row = Math.floor(index / 3);
+            const column = index % 3;
+            card(
+                margin + column * (logisticsWidth + logisticsGap),
+                y + row * (logisticsHeight + logisticsGap),
+                logisticsWidth,
+                logisticsHeight,
+                label,
+                value
+            );
+        });
+        y += 2 * (logisticsHeight + logisticsGap) + mm(1.5);
 
-            y += 3;
-        }
-
-        addSectionTitle("Verificación y recepción");
-        addInfo("Tipo de entrega", form.deliveryType);
-        addInfo("Persona autorizada para entregar", form.delivererName);
-        addInfo("Identificación de quien entrega", form.delivererId);
-        addInfo("Nombre de quien recibe", form.receiverName);
-        addInfo("Identificación de quien recibe", form.receiverId);
-        addInfo("Observaciones / novedades", form.notes);
-
+        // Estado de la entrega y verificaciones.
         const checks = [
+            ["Total", form.deliveryType === "Total"],
+            ["Parcial", form.deliveryType === "Parcial"],
             ["Buen estado", form.goodCondition],
             ["Identificación correcta", form.correctIdentification],
             ["Conteo verificado", form.countVerified],
             ["Novedades", form.hasNovelties],
-            ["Evidencia", form.evidenceAttached],
+            ["Evidencia", form.evidenceAttached || Boolean(attachment)],
         ];
+        pdf.setDrawColor(211, 218, 227);
+        pdf.roundedRect(margin, y, contentWidth, mm(7.2), mm(1.4), mm(1.4), "S");
+        const checkWidths = [22, 24, 27, 43, 34, 25, 22];
+        let checkX = margin + mm(2);
+        checks.forEach(([label, checked], index) => {
+            pdf.setDrawColor(103, 116, 132);
+            pdf.rect(checkX, y + mm(2.15), mm(2.5), mm(2.5), "S");
+            if (checked) {
+                pdf.setDrawColor(0, 94, 190);
+                pdf.setLineWidth(0.45 * scale);
+                pdf.line(checkX + mm(0.45), y + mm(3.45), checkX + mm(1), y + mm(4));
+                pdf.line(checkX + mm(1), y + mm(4), checkX + mm(2.1), y + mm(2.8));
+            }
+            font(5.8, [50, 59, 70]);
+            pdf.text(label, checkX + mm(3.4), y + mm(4.1));
+            checkX += checkWidths[index] * scale;
+        });
+        y += mm(9);
 
-        addInfo(
-            "Verificaciones",
-            checks
-                .filter(([, checked]) => checked)
-                .map(([label]) => label)
-                .join(", ") || "Ninguna marcada"
+        const notesHeight = mm(form.notes?.trim() ? 14 : 10);
+        card(
+            margin,
+            y,
+            contentWidth,
+            notesHeight,
+            "Observaciones / novedades",
+            form.notes?.trim() || "Sin observaciones"
         );
+        y += notesHeight + mm(2);
 
-        const signatures = [
-            ["ENTREGA 4K 360", delivererSignature],
-            ["AUTORIZA SALIDA", authorizationSignature],
-            ["RECIBE CLIENTE / TRANSPORTADOR", receiverSignature],
-        ].filter(([, signature]) => signature);
+        font(5.8, [78, 88, 101]);
+        const legalText =
+            "Con la firma se deja constancia de la verificación y entrega física del material relacionado. La custodia se entiende transferida a partir de la entrega efectiva.";
+        const legalLines = pdf.splitTextToSize(legalText, contentWidth).slice(0, 2);
+        pdf.text(legalLines, margin, y + mm(2.5), { lineHeightFactor: 1.05 });
+        y += mm(legalLines.length > 1 ? 6 : 4.5);
 
-        if (signatures.length) {
-            ensureSpace(48);
-            addSectionTitle("Firmas");
-            let x = margin;
-
-            signatures.forEach(([label, signature]) => {
-                pdf.setFont("helvetica", "bold");
-                pdf.setFontSize(7);
-                pdf.text(label, x, y);
-                pdf.addImage(signature, "PNG", x, y + 2, 65, 25);
-                x += 88;
-            });
-
-            y += 32;
-        }
-
-        if (attachment?.type?.startsWith("image/")) {
-            const imageData = await readImage(attachment);
-            pdf.addPage();
-            y = margin;
-            addHeader();
-            addSectionTitle("Evidencia fotográfica");
-
-            const image = pdf.getImageProperties(imageData);
-            const scale = Math.min(
-                contentWidth / image.width,
-                (pageHeight - y - margin) / image.height
-            );
-
-            pdf.addImage(
-                imageData,
-                "PNG",
-                margin,
-                y,
-                image.width * scale,
-                image.height * scale
-            );
-        } else if (attachment?.name) {
-            addInfo("Archivo de soporte adjunto", attachment.name);
-        }
-
-        const pageCount = pdf.getNumberOfPages();
-
-        for (let page = 1; page <= pageCount; page += 1) {
-            pdf.setPage(page);
-            pdf.setFontSize(7);
-            pdf.setTextColor(110, 118, 128);
+        // Las tres firmas conservan la distribución horizontal del formulario.
+        const signatureData = [
+            ["ENTREGA 4K 360", delivererSignature, form.delivererName, form.delivererId],
+            ["AUTORIZA SALIDA", authorizationSignature, form.authorizationName, form.authorizationId],
+            ["RECIBE CLIENTE / TRANSPORTADOR", receiverSignature, form.receiverName, form.receiverId],
+        ];
+        const signatureGap = mm(2);
+        const signatureBoxWidth = (contentWidth - signatureGap * 2) / 3;
+        const signatureBoxHeight = mm(27);
+        signatureData.forEach(([title, signature, name, identification], index) => {
+            const signatureX = margin + index * (signatureBoxWidth + signatureGap);
+            pdf.setDrawColor(199, 208, 220);
+            pdf.setLineWidth(0.28 * scale);
+            pdf.roundedRect(signatureX, y, signatureBoxWidth, signatureBoxHeight, mm(1.4), mm(1.4), "S");
+            font(5.8, [34, 43, 56], true);
             pdf.text(
-                `${page} / ${pageCount}`,
-                pageWidth - margin,
-                pageHeight - 6,
-                { align: "right" }
+                pdf.splitTextToSize(title, signatureBoxWidth - mm(4)).slice(0, 2),
+                signatureX + mm(2),
+                y + mm(3.5),
+                { lineHeightFactor: 1.02 }
             );
+            if (signature) {
+                const signatureProperties = pdf.getImageProperties(signature);
+                const signatureMaxWidth = signatureBoxWidth - mm(5);
+                const signatureMaxHeight = mm(10);
+                const signatureScale = Math.min(
+                    signatureMaxWidth / signatureProperties.width,
+                    signatureMaxHeight / signatureProperties.height
+                );
+                const signatureImageWidth = signatureProperties.width * signatureScale;
+                const signatureImageHeight = signatureProperties.height * signatureScale;
+                pdf.addImage(
+                    signature,
+                    "PNG",
+                    signatureX + (signatureBoxWidth - signatureImageWidth) / 2,
+                    y + mm(5) + (signatureMaxHeight - signatureImageHeight) / 2,
+                    signatureImageWidth,
+                    signatureImageHeight,
+                    undefined,
+                    "FAST"
+                );
+            }
+            pdf.setDrawColor(128, 137, 149);
+            pdf.line(signatureX + mm(2), y + mm(16.5), signatureX + signatureBoxWidth - mm(2), y + mm(16.5));
+            font(5.2, [48, 57, 69]);
+            const nameLines = pdf
+                .splitTextToSize(`Nombre: ${name || "—"}`, signatureBoxWidth - mm(4))
+                .slice(0, 1);
+            const idLines = pdf
+                .splitTextToSize(`C.C.: ${identification || "—"}`, signatureBoxWidth - mm(4))
+                .slice(0, 1);
+            pdf.text(nameLines, signatureX + mm(2), y + mm(20));
+            pdf.text(idLines, signatureX + mm(2), y + mm(23.5));
+        });
+        y += signatureBoxHeight + mm(2);
+
+        if (attachment?.name) {
+            font(5.8, [75, 85, 98]);
+            const attachmentLabel = attachment.type?.startsWith("image/")
+                ? "Evidencia fotográfica adjunta en SGA"
+                : "Soporte adjunto en SGA";
+            pdf.text(`${attachmentLabel}: ${attachment.name}`, margin, y + mm(2.5), {
+                maxWidth: contentWidth,
+            });
+            y += mm(4);
         }
 
+        if (y > pageHeight - margin - mm(5)) {
+            throw new Error(
+                "El contenido excede una página vertical. Reduzca órdenes, productos o texto de observaciones."
+            );
+        }
+        font(5.2, [112, 121, 132]);
+        pdf.text("Documento registrado desde SGA", pageWidth / 2, pageHeight - mm(3), {
+            align: "center",
+        });
         return pdf;
     };
 
@@ -575,13 +622,17 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
             return;
         }
 
-        if (!storeId) {
-            setError("Seleccione la sede de despacho.");
+        if (hasMixedOrderStores) {
+            setError("Las órdenes seleccionadas pertenecen a sedes diferentes. Seleccione órdenes de una misma sede para registrar una sola entrega.");
+            return;
+        }
+        if (hasMissingOrderStore || !storeId) {
+            setError("No se pudo obtener la sede asociada a todas las órdenes. Recargue el informe e intente nuevamente.");
             return;
         }
 
-        if (!form.pickupPlace.trim()) {
-            setError("Indique la dirección de recogida u origen de despacho.");
+        if (!form.deliveryAddress.trim()) {
+            setError("Indique la dirección de entrega.");
             return;
         }
 
@@ -729,6 +780,13 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
             </header>
 
             <form onSubmit={handleSubmit}>
+                {(hasMixedOrderStores || hasMissingOrderStore) && (
+                    <p className="deliveryStoreNotice" role="status">
+                        {hasMixedOrderStores
+                            ? "Las órdenes pertenecen a sedes distintas. Para una sola entrega, seleccione órdenes de la misma sede."
+                            : "No se pudo determinar la sede SGA de las órdenes. Recargue el informe antes de continuar."}
+                    </p>
+                )}
                 <section className="deliverySelectedOrders">
                     <h3>
                         Órdenes y productos que se entregarán ({orders.length})
@@ -863,28 +921,7 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
                 </section>
 
                 <div className="deliveryOrderGrid">
-                    <div className="deliveryStoreField">
-                        <SearchinList
-                            title="Sede de despacho"
-                            placeHolder={
-                                loadingStores
-                                    ? "Cargando sedes..."
-                                    : "Seleccione la sede desde donde se despacha"
-                            }
-                            list={stores}
-                            value={storeId}
-                            action={setStoreId}
-                            disabled={loadingStores || stores.length === 0}
-                            canClear
-                        />
-                        {storeError && (
-                            <small className="deliveryFormError">
-                                {storeError}
-                            </small>
-                        )}
-                    </div>
-
-                    <FormInput
+<FormInput
                         title="Fecha de emisión del documento"
                         type="date"
                         value={form.issueDate}
@@ -904,10 +941,10 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
                         required={false}
                     />
                     <FormInput
-                        title="Dirección de recogida / origen de despacho"
-                        placeholder="Dirección, bodega o sede de salida"
-                        value={form.pickupPlace}
-                        action={(value) => updateField("pickupPlace", value)}
+                        title="Dirección de entrega"
+                        placeholder="Dirección y ciudad donde se entregarán los productos"
+                        value={form.deliveryAddress}
+                        action={(value) => updateField("deliveryAddress", value)}
                     />
                     <FormInput
                         title="Transportadora"
@@ -923,22 +960,7 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
                         action={(value) => updateField("plate", value)}
                         required={false}
                     />
-                    <FormInput
-                        title="Conductor / retira"
-                        placeholder="Nombre completo de quien retira"
-                        value={form.driverName}
-                        action={(value) => updateField("driverName", value)}
-                        required={false}
-                    />
-                    <FormInput
-                        title="C.C."
-                        type="number"
-                        placeholder="Identificación de quien retira"
-                        value={form.driverId}
-                        action={(value) => updateField("driverId", value)}
-                        required={false}
-                    />
-                    <FormInput
+<FormInput
                         title="Teléfono"
                         type="number"
                         min="0"
@@ -1127,7 +1149,6 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
                         disabled={
                             saving ||
                             !orders.length ||
-                            loadingStores ||
                             !storeId
                         }
                     />

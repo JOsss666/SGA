@@ -69,20 +69,38 @@ nexo360Controller.registerDeliveryOrder = async (req, res) => {
                 submittedValues.delivererName,
         };
 
+        const attachedFiles = Array.isArray(body.attached) ? body.attached : [];
+        const deliveryPdf = [...attachedFiles].reverse().find((file) =>
+            /\\.pdf(?:$|[?#])/i.test(`${file?.name ?? ""} ${file?.url ?? ""}`)
+        );
+
         const compactSpecialConfig = {
             type: "4KDeliveryOrder",
             deliveryNumber: deliveryNumber || null,
+            issueDate: values.issueDate ?? null,
             deliveryDate: values.deliveryDate ?? null,
             deliveryTime: values.deliveryTime ?? null,
-            pickupPlace: values.pickupPlace ?? null,
+            deliveryAddress: values.deliveryAddress ?? null,
             carrier: values.carrier ?? null,
             plate: values.plate ?? null,
+            phone: values.phone ?? null,
             delivererName: values.delivererName ?? null,
             receiverName: values.receiverName ?? null,
+            packages: values.packages ?? null,
+            approximateWeight: values.approximateWeight ?? null,
+            departureTime: values.departureTime ?? null,
+            deliveryType: values.deliveryType ?? null,
+            goodCondition: Boolean(values.goodCondition),
+            correctIdentification: Boolean(values.correctIdentification),
+            countVerified: Boolean(values.countVerified),
+            hasNovelties: Boolean(values.hasNovelties),
+            notes: values.notes ?? null,
             parentInstanceIds: Array.isArray(values.parentInstanceIds)
                 ? values.parentInstanceIds.map(String)
                 : [],
             attachmentName: values.attachmentName ?? null,
+            pdfUrl: typeof deliveryPdf?.url === "string" ? deliveryPdf.url : null,
+            pdfFileName: deliveryPdf?.name ?? null,
         };
 
         const result = await utilsController.withTransaction(async (client) => {
@@ -99,9 +117,7 @@ nexo360Controller.registerDeliveryOrder = async (req, res) => {
                     description: `Orden de entrega ${
                         deliveryNumber || "4K 360"
                     }`,
-                    attached: Array.isArray(body.attached)
-                        ? body.attached
-                        : [],
+                    attached: attachedFiles,
                     specialConfig: compactSpecialConfig,
                 },
                 { client }

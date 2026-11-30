@@ -310,7 +310,7 @@ export function createNexo360Service({ withTransaction, registerDocument, regist
             `
                 SELECT
                     id::text AS instance_id,
-                    step_id::text AS step_id
+                    process_id::text AS process_id
                 FROM "Process".process_instance
                 WHERE company_id = $1
                   AND id = ANY($2::bigint[])
@@ -327,9 +327,40 @@ export function createNexo360Service({ withTransaction, registerDocument, regist
             );
         }
 
-        if (instanceResult.rows.some((instance) => !instance.step_id)) {
+        const processIds = [
+            ...new Set(instanceResult.rows.map(({ process_id }) => process_id)),
+        ];
+
+        const deliveryStepResult = await client.query(
+            `
+                SELECT DISTINCT ON (process_id)
+                    process_id::text AS process_id,
+                    id::text AS step_id
+                FROM "Process".process_steps
+                WHERE company_id = $1
+                  AND process_id = ANY($2::bigint[])
+                  AND LOWER(BTRIM(name)) = LOWER($3)
+                ORDER BY process_id, "order" ASC, id ASC;
+            `,
+            [context.company_id, processIds, 'Entregado a cliente']
+        );
+
+        const deliveryStepByProcess = new Map(
+            deliveryStepResult.rows.map(({ process_id, step_id }) => [
+                process_id,
+                step_id,
+            ])
+        );
+
+        const instancesWithoutDeliveryStep = instanceResult.rows.filter(
+            ({ process_id }) => !deliveryStepByProcess.has(process_id)
+        );
+
+        if (instancesWithoutDeliveryStep.length) {
             fail(
-                'Una o más órdenes no tienen una etapa de proceso asociada.',
+                `No se encontró el paso "Entregado a cliente" en el proceso de la(s) orden(es) ${instancesWithoutDeliveryStep
+                    .map(({ instance_id }) => `#${instance_id}`)
+                    .join(', ')}. La orden de entrega no se registró.`,
                 409
             );
         }
@@ -338,9 +369,11 @@ export function createNexo360Service({ withTransaction, registerDocument, regist
             doc_id,
             {
                 company_id: context.company_id,
-                instances: instanceResult.rows.map(({ instance_id, step_id }) => ({
+                // Se muestra bajo "Entregado a cliente" en la línea de tiempo,
+                // sin modificar process_instance.step_id ni avanzar el proceso.
+                instances: instanceResult.rows.map(({ instance_id, process_id }) => ({
                     instance_id,
-                    step_id,
+                    step_id: deliveryStepByProcess.get(process_id),
                 })),
             },
             { client }
@@ -359,6 +392,7 @@ export function createNexo360Service({ withTransaction, registerDocument, regist
             deliveryDate,
             deliveryTime: deliveryTime || null,
             linkedInstances: instanceResult.rows.map(({ instance_id }) => instance_id),
+            linkedStep: 'Entregado a cliente',
         };
     }
     return { generateClientOrder, transformPresets, createCaralNexo360Order, create4KDeliveryOrder };

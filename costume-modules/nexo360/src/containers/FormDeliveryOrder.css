@@ -2,10 +2,10 @@
     display: flex;
     flex-direction: column;
     gap: 1.25rem;
-    width: min(80vw, 1200px);
+    width: min(88vw, 1320px);
     max-height: 88vh;
     overflow: auto;
-    padding: clamp(1rem, 2.5vw, 2rem);
+    padding: clamp(1.1rem, 2.75vw, 2.2rem);
     box-sizing: border-box;
     color: var(--mainText);
     background: var(--bg);
@@ -70,7 +70,7 @@
     margin-bottom: 0.55rem;
     padding-left: 0;
     color: var(--mainText);
-    font-size: 1rem;
+    font-size: clamp(2.2px, 2.2vh, 22px);
     line-height: 1.35;
 }
 
@@ -110,7 +110,7 @@
 
 .FormDeliveryOrder .deliverySelectedOrders h3 {
     color: var(--sectionTitle);
-    font-size: 1.05rem;
+    font-size: 1.155rem;
 }
 
 .FormDeliveryOrder .deliverySelectedOrders > p,
@@ -165,7 +165,7 @@
     border-bottom: 1px solid var(--inputsBorder);
     text-align: left;
     vertical-align: middle;
-    font-size: 0.85rem;
+    font-size: 0.935rem;
 }
 
 .FormDeliveryOrder .deliveryOrderTable th {
@@ -218,7 +218,7 @@
     align-items: center;
     gap: 0.4rem;
     color: var(--mainText);
-    font-size: 0.9rem;
+    font-size: 0.99rem;
     cursor: pointer;
 }
 
@@ -260,7 +260,7 @@
 
 .FormDeliveryOrder .deliverySignature strong {
     color: var(--sectionTitle);
-    font-size: 0.9rem;
+    font-size: 0.99rem;
 }
 
 .FormDeliveryOrder .deliverySignature canvas {
@@ -408,7 +408,7 @@
 
 .FormDeliveryOrder .deliveryChecks .SwitchOption span {
     color: var(--mainText);
-    font-size: 0.9rem;
+    font-size: 0.99rem;
 }
 
 .FormDeliveryOrder .deliveryChecks .SwitchOption .switch {
@@ -466,7 +466,7 @@
     margin: 0 0 0.55rem;
     padding-left: 0;
     color: var(--mainText);
-    font-size: 1rem;
+    font-size: clamp(2.2px, 2.2vh, 22px);
     line-height: 1.35;
 }
 
@@ -476,4 +476,16 @@
     min-width: 0;
     max-width: 100%;
     box-sizing: border-box;
+}
+
+
+/* Aviso cuando las órdenes no permiten determinar una sede única. */
+.FormDeliveryOrder .deliveryStoreNotice {
+    margin: 0;
+    padding: 0.75rem 1rem;
+    color: var(--statusError);
+    background: var(--inputsBg);
+    border: 1px solid var(--inputsBorder);
+    border-radius: 0.65rem;
+    font-size: clamp(2.2px, 2.2vh, 22px);
 }

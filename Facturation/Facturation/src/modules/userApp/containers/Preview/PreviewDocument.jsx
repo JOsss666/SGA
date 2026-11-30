@@ -11,6 +11,17 @@ import { LoadingAppDataPage } from "../LoadingAppDataPage";
 import { PreviewFile } from "./PreviewFile";
 import { getElectronicDocumentOptions } from "../../components/ElectronicDocumentCard";
 import { ParameterDocumentPreview } from "./ParameterDocumentPreview";
+import { DeliveryOrderPreview } from "./DeliveryOrderPreview";
+
+const parseSpecialConfig = (value) => {
+    if (!value) return {};
+    if (typeof value === "object") return value;
+    try {
+        return JSON.parse(value);
+    } catch {
+        return {};
+    }
+};
 
 export function PreviewDocument({doc_id}){
 
@@ -180,11 +191,12 @@ export function PreviewDocument({doc_id}){
     // resuelve la plantilla por company_key + doc_id (endpoint read-only) para
     // renderizar el preview "tal cual" lo llenó el usuario.
     const getParamDocTemplate = async()=>{
-        let specialConfig = docInfo.specialConfig;
-        if(typeof specialConfig === 'string'){
-            try{ specialConfig = JSON.parse(specialConfig); }catch{ specialConfig = null; }
-        }
+        const specialConfig = parseSpecialConfig(docInfo.specialConfig);
         setParamValues(specialConfig?.values ?? {});
+        if (specialConfig?.type === '4KDeliveryOrder') {
+            setParamTemplate(null);
+            return;
+        }
         try{
             const res = await postInfo('/externalAccess/getParamDocTemplate',{
                 company_key: appInfo.company_key ?? params.company_key,
@@ -390,7 +402,19 @@ const getSellInvoiceServices = async(instance_id)=>{
                         </div>
                     )}
 
-                    {docInfo.document_type == 'JSON Parametrization' && paramTemplate && (
+                    {docInfo.document_type === 'JSON Parametrization' &&
+                        parseSpecialConfig(docInfo.specialConfig)?.type === '4KDeliveryOrder' && (
+                        <div className="detailsDocument">
+                            <DeliveryOrderPreview
+                                documentInfo={docInfo}
+                                specialConfig={parseSpecialConfig(docInfo.specialConfig)}
+                            />
+                        </div>
+                    )}
+
+                    {docInfo.document_type == 'JSON Parametrization' &&
+                        parseSpecialConfig(docInfo.specialConfig)?.type !== '4KDeliveryOrder' &&
+                        paramTemplate && (
                         <div className="detailsDocument">
                             <ParameterDocumentPreview template={paramTemplate} values={paramValues}/>
                         </div>
