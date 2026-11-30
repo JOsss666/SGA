@@ -13,6 +13,7 @@ import { RangeDate } from '../../../../Treasury/SGA - Treasuty/src/modules/userA
 import { useOtpProductionReport } from '../hooks/useOtpProductionReport';
 import { getOtpColumns, exportOtpRows, filterOtpRows } from '../data/otpReport.mjs';
 import './otpProductionReport.css';
+import { DescriptionSpan } from '../../../zjSAS.S/src/components/DescriptionSpan';
 
 const commitmentTypes = { 'A tiempo': 'active', 'Cerca de vencer': 'suspended', Vencido: 'disabled', 'Sin fecha': 'info' };
 
@@ -52,16 +53,16 @@ export function OtpProductionReport({ appInfo, useAlert, showClient = true, show
         <header>
             <PathLocation />
             <BoldTitle text="Producción de proveedores por OTP" />
-            <p className="otpProductionReportNote">Si una OTP agrupa varias órdenes, se muestra una fila por orden con sus medidas. El rango corresponde a la creación de la OTP.</p>
+            <DescriptionSpan text={"Informe de producción de proveedores por OTP"}/>
         </header>
         <div className="otpProductionReportTools">
-            <label className="otpProductionReportSearch"><span className="otpProductionReportVisuallyHidden">{searchLabel}</span><SearchBar placeholder={searchLabel} value={search} action={setSearch} /></label>
+            <SearchBar placeholder={'Buscar'}/>
             <div className="sgaTreasury"><RangeDate label="Creación de la OTP" updateRange={setDateRange} align="left" /></div>
             {!report.loading && !report.error && <ButtonDownload info={downloadRows} columns={exportColumns} title="Producción OTP NEXO 360" text="Descargar informe" />}
         </div>
         {report.error && <div role="alert" className="otpProductionReportError">{report.error}<button type="button" onClick={report.retry}>Reintentar</button></div>}
         {report.loading ? <LoadingSpace /> : !report.error && <section className="otpProductionReportTable" aria-label="Informe de producción por OTP">
-            <div className="sgaTreasury"><UniversalTable fitColumnsToContent columns={columns} results={visibleRows} onFilteredResultsChange={setFilteredRows} Row={UniversalRow} getRowKey={row => row.id} rowHeight={76} height="min(56vh, 580px)" rowProps={{ renderers }} emptyMessage="No hay OTP para los filtros seleccionados" /></div>
+            <div className="sgaTreasury"><UniversalTable fitColumnsToContent columns={columns} results={visibleRows} onFilteredResultsChange={setFilteredRows} Row={UniversalRow} getRowKey={row => row.id} rowHeight={76} height="65vh" rowProps={{ renderers }} emptyMessage="No hay OTP para los filtros seleccionados" /></div>
         </section>}
     </main>;
 }

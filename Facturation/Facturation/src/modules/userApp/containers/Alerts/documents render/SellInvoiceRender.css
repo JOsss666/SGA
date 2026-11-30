@@ -50,9 +50,3 @@
     overflow-y: visible;
     display: none;
 }
-
-/* Embebido en el preview solo debe existir el scroll de DocumentPreview. */
-.SellInvoiceRender .spaceRender .PreviewDocument{
-    height: fit-content;
-    overflow-y: visible;
-}
