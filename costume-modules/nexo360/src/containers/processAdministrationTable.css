@@ -123,6 +123,21 @@
     font-size: 1.15em;
 }
 
+.processAdministrationTable .processAdministrationRowUpdating .universalRow {
+    opacity: .8;
+}
+
+.processAdministrationTable .processAdministrationRowLoader {
+    display: inline-flex;
+    width: 2.5vh;
+    min-width: 2.5vh;
+    height: 2.5vh;
+    align-items: center;
+    justify-content: center;
+    color: var(--descriptionText);
+    font-size: clamp(.85rem, 2vh, 1.15rem);
+}
+
 .processAdministrationTable .processAdministrationSelectAll {
     width: fit-content;
     border-radius: .5vh;
@@ -131,12 +146,6 @@
 .processAdministrationTable .processAdministrationSelectAll:focus-visible {
     outline: 2px solid var(--mainText);
     outline-offset: 2px;
-}
-
-.processAdministrationTable .processAdministrationRowUpdating {
-    align-items: center;
-    color: var(--descriptionText);
-    font-size: .85em;
 }
 
 .processAdministrationTable .processAdministrationTableOrder:hover b,

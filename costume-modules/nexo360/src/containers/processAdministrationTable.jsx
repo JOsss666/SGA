@@ -81,6 +81,14 @@ const buildProviders = (order) => {
     return providers.length > 0 ? providers : ["Sin asignar"];
 };
 
+function UpdatingAwareRow({ info, disabled, loadingRowIds, UniversalRowComponent, ...rowProps }) {
+    const isUpdating = loadingRowIds?.has(String(info?.id));
+    const row = <UniversalRowComponent {...rowProps} info={info} disabled={disabled} />;
+    return isUpdating
+        ? <div className="processAdministrationRowUpdating" aria-busy="true">{row}</div>
+        : row;
+}
+
 export function ProcessAdministrationTable({ UniversalTable, UniversalRow, TagIndicator, SearchBar, CheckSquare, FormButton, loading, loadingRows = [], search, setSearch, orders, total, totalValue, selectedOrderIds, onToggleOrder, onToggleFilteredOrders, onBulkAssign, onOpen, onOpenProcess, onFilteredResultsChange }) {
     const loadingRowIds = useMemo(() => new Set(loadingRows.map(String)), [loadingRows]);
     const reportColumns = useMemo(() => columns.map((column) => column.key === "orderTotal"
@@ -103,31 +111,32 @@ export function ProcessAdministrationTable({ UniversalTable, UniversalRow, TagIn
     }), [orders]);
 
     const renderers = {
-        select: ({ info }) => <CheckSquare title="" checked={selectedOrderIds.includes(info.id)} action={() => onToggleOrder(info)} />,
-        order: ({ info }) => {
+        select: ({ info, disabled }) => loadingRowIds.has(String(info.id))
+            ? <span className="processAdministrationRowLoader" role="status" aria-label="Actualizando orden"><i className="fa-solid fa-spinner fa-spin" aria-hidden="true" /></span>
+            : <CheckSquare title="" checked={selectedOrderIds.includes(info.id)} action={() => !disabled && onToggleOrder(info)} />,
+        order: ({ info, disabled }) => {
             const isUpdating = loadingRowIds.has(String(info.id));
-            return <button type="button" className="processAdministrationTableOrder" onClick={() => onOpen(info)} aria-busy={isUpdating}>
+            return <button type="button" className="processAdministrationTableOrder" onClick={() => onOpen(info)} disabled={disabled} aria-busy={isUpdating}>
                 <b>Orden #{info.reference ?? info.id}</b>
                 <small>{info.itemsCount} ítem{info.itemsCount === 1 ? "" : "s"}</small>
-                {isUpdating && <small className="processAdministrationRowUpdating" role="status"><i className="fa-solid fa-spinner fa-spin" aria-hidden="true" /> Actualizando esta orden…</small>}
             </button>;
         },
         clientName: ({ value }) => <span>{value || "Sin cliente"}</span>,
         storeName: ({ value }) => <span title={value}>{value || "—"}</span>,
         storeCode: ({ value }) => <span title={value}>{value || "—"}</span>,
         city: ({ value }) => <span title={value}>{value || "—"}</span>,
-        processIdentifier: ({ info }) => info.parentInstanceId
-            ? <button type="button" className="processAdministrationTableProcess" onClick={() => onOpenProcess?.(info.parentInstanceId)}>{info.processIdentifier}</button>
+        processIdentifier: ({ info, disabled }) => info.parentInstanceId
+            ? <button type="button" className="processAdministrationTableProcess" onClick={() => onOpenProcess?.(info.parentInstanceId)} disabled={disabled}>{info.processIdentifier}</button>
             : <span>{info.processIdentifier}</span>,
         processInstanceName: ({ value }) => <span>{value || "—"}</span>,
         processStage: ({ value }) => <span>{value || "—"}</span>,
-        productionStates: ({ info }) => <div className="processAdministrationTags">
+        productionStates: ({ info, disabled }) => <div className="processAdministrationTags">
             {(info.productionTags || []).map((tag, index) => {
                 const style = productionStateTag(tag.name);
                 const chip = <TagIndicator title={tag.name} type={style.type} icon={style.icon} desc={`Subproceso: ${tag.name}`} />;
                 // Cada tag abre el ProcessStatusAlert de SU subproceso; "Por asignar" no tiene instancia.
                 return tag.instance_id
-                    ? <button type="button" key={`${tag.name}-${tag.instance_id}`} className="processAdministrationTagButton" onClick={() => onOpenProcess?.(tag.instance_id)}>{chip}</button>
+                    ? <button type="button" key={`${tag.name}-${tag.instance_id}`} className="processAdministrationTagButton" onClick={() => onOpenProcess?.(tag.instance_id)} disabled={disabled}>{chip}</button>
                     : <span key={`${tag.name}-${index}`}>{chip}</span>;
             })}
         </div>,
@@ -179,6 +188,6 @@ export function ProcessAdministrationTable({ UniversalTable, UniversalRow, TagIn
 
     return <section className="processAdministrationTable">
         {selectedOrderIds.length > 0 && <div className="processAdministrationTableBulk"><span>{selectedOrderIds.length} orden{selectedOrderIds.length > 1 ? 'es' : ''} seleccionada{selectedOrderIds.length > 1 ? 's' : ''}.</span><FormButton text="Acciones" onClick={onBulkAssign}/></div>}
-        <div className="sgaTreasury"><UniversalTable columns={reportColumns} results={results} loading={loading} onFilteredResultsChange={onFilteredResultsChange} searchValue={search} Row={UniversalRow} getRowKey={(order) => order.id} selectedRows={selectedOrderIds} rowHeight={76} rowProps={{ renderers }} headerRenderers={headerRenderers} /></div>
+        <div className="sgaTreasury"><UniversalTable columns={reportColumns} results={results} loading={loading} onFilteredResultsChange={onFilteredResultsChange} searchValue={search} Row={UpdatingAwareRow} getRowKey={(order) => order.id} selectedRows={selectedOrderIds} rowHeight={76} rowProps={{ renderers, loadingRowIds, UniversalRowComponent: UniversalRow }} headerRenderers={headerRenderers} /></div>
     </section>;
 }
