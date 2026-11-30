@@ -21,7 +21,8 @@ nexo360Controller.getOtpProductionReport =
 nexo360Controller.getProcessAdministrationReport =
     createNexoProcessReportHandler({ useDataBase });
 
-const isValidDatabaseId = (value) => /^[1-9]\d*$/.test(String(value ?? "").trim());
+const isValidDatabaseId = (value) =>
+    /^[1-9]\d*$/.test(String(value ?? "").trim());
 
 nexo360Controller.registerDeliveryOrder = async (req, res) => {
     try {
@@ -31,6 +32,7 @@ nexo360Controller.registerDeliveryOrder = async (req, res) => {
         ).trim();
         const userId = String(body.user_id ?? "").trim();
         const storeId = String(body.store_id ?? "").trim();
+
         const submittedValues =
             body.values && typeof body.values === "object"
                 ? body.values
@@ -70,9 +72,37 @@ nexo360Controller.registerDeliveryOrder = async (req, res) => {
         };
 
         const attachedFiles = Array.isArray(body.attached) ? body.attached : [];
-        const deliveryPdf = [...attachedFiles].reverse().find((file) =>
-            /\\.pdf(?:$|[?#])/i.test(`${file?.name ?? ""} ${file?.url ?? ""}`)
-        );
+
+        const deliveryPdf = [...attachedFiles]
+            .reverse()
+            .find((file) =>
+                /\.pdf(?:$|[?#])/i.test(
+                    `${file?.name ?? ""} ${file?.url ?? ""}`
+                )
+            );
+
+        const deliveryQuantityOverrides = (
+            Array.isArray(values.orders) ? values.orders : []
+        )
+            .flatMap((order) =>
+                Array.isArray(order.products) ? order.products : []
+            )
+            .filter((product) => {
+                if (product.productId == null) return false;
+
+                const orderedQuantity = Number(
+                    product.orderedQuantity ?? 0
+                );
+                const deliveredQuantity = Number(
+                    product.deliveredQuantity ?? orderedQuantity
+                );
+
+                return deliveredQuantity !== orderedQuantity;
+            })
+            .map((product) => [
+                String(product.productId),
+                Number(product.deliveredQuantity ?? 0),
+            ]);
 
         const compactSpecialConfig = {
             type: "4KDeliveryOrder",
@@ -98,8 +128,12 @@ nexo360Controller.registerDeliveryOrder = async (req, res) => {
             parentInstanceIds: Array.isArray(values.parentInstanceIds)
                 ? values.parentInstanceIds.map(String)
                 : [],
+            deliveryQuantityOverrides,
             attachmentName: values.attachmentName ?? null,
-            pdfUrl: typeof deliveryPdf?.url === "string" ? deliveryPdf.url : null,
+            pdfUrl:
+                typeof deliveryPdf?.url === "string"
+                    ? deliveryPdf.url
+                    : null,
             pdfFileName: deliveryPdf?.name ?? null,
         };
 
@@ -124,7 +158,9 @@ nexo360Controller.registerDeliveryOrder = async (req, res) => {
             );
 
             if (!document?.id) {
-                throw new Error("No se pudo registrar el documento de entrega.");
+                throw new Error(
+                    "No se pudo registrar el documento de entrega."
+                );
             }
 
             if (!values.deliveryNumber) {

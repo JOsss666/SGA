@@ -408,6 +408,7 @@ const getSellInvoiceServices = async(instance_id)=>{
                             <DeliveryOrderPreview
                                 documentInfo={docInfo}
                                 specialConfig={parseSpecialConfig(docInfo.specialConfig)}
+                                companyId={appInfo.company_id}
                             />
                         </div>
                     )}
