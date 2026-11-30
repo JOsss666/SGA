@@ -212,7 +212,7 @@ export async function uploadFileInChunks(file,setAdvancePercent){
         formData.append("totalChunks", totalChunks);
         formData.append("fileName", file.name);
 
-        const res = await fetch("http://localhost:3000/upload-chunk", {
+        const res = await fetch(`${urlSer}/upload-chunk`, {
         method: "POST",
         body: formData,
         });
@@ -222,7 +222,7 @@ export async function uploadFileInChunks(file,setAdvancePercent){
     }
 
     // Avisar al servidor que ya se subieron todos
-    const finalizeRes = await fetch("http://localhost:3000/merge-chunks", {
+    const finalizeRes = await fetch(`${urlSer}/merge-chunks`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ fileId, fileName: file.name }),
