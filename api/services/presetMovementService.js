@@ -313,3 +313,51 @@ export async function copyPresetMovements(client, { company_id, doc_id, source_d
     if (lines.length) await registerPresetMovements(client, { company_id, doc_id, lines, movementIds });
     return lines.length;
 }
+
+/**
+ * Convierte filas de ítems (id, units, unit_value, total, tax_rate) en líneas fiscales
+ * por preset y tarifa; los ítems sin preset se conservan. Si el total no se reparte
+ * exacto entre la cantidad, la línea va como una unidad por el total.
+ */
+export async function toPresetFiscalLines(client, company_id, rows) {
+    const result = await client.query(`
+        SELECT line.service_movement_id, preset.id AS preset_movement_id, preset.preset_id,
+            preset.preset_name, preset.quantity, preset.parameters
+        FROM "Inventory".preset_movement_lines line
+        JOIN "Inventory".preset_movements preset
+          ON preset.id = line.preset_movement_id AND preset.company_id = $1
+        WHERE line.service_movement_id = ANY($2::bigint[]);
+    `, [company_id, rows.map(row => row.id)]);
+    const presets = new Map(result.rows.map(row => [String(row.service_movement_id), row]));
+
+    const groups = new Map();
+    const lines = [];
+    for (const row of rows) {
+        const preset = presets.get(String(row.id));
+        if (!preset) { lines.push(row); continue; }
+        const key = `${preset.preset_movement_id}|${Number(row.tax_rate ?? 0)}`;
+        if (!groups.has(key)) {
+            groups.set(key, { preset, tax_rate: row.tax_rate, cents: 0, index: lines.push(null) - 1, id: row.id });
+        }
+        groups.get(key).cents += Math.round(Number(row.total ?? Number(row.units) * Number(row.unit_value)) * 100);
+    }
+    for (const { preset, tax_rate, cents, index, id: movementId } of groups.values()) {
+        const quantity = Number(preset.quantity);
+        const unitCents = cents / quantity;
+        const exact = Number.isInteger(unitCents);
+        const measures = (preset.parameters?.measures ?? [])
+            .map(measure => `${measure.label}: ${measure.value}${measure.unit ? ` ${measure.unit}` : ''}`).join(' · ');
+        lines[index] = {
+            id: movementId,
+            service_id: `PRESET-${preset.preset_id ?? preset.preset_movement_id}`,
+            service_code: `PRESET-${preset.preset_id ?? preset.preset_movement_id}`,
+            service_name: exact ? preset.preset_name : `${preset.preset_name} (x${quantity})`,
+            description: measures,
+            units: exact ? quantity : 1,
+            unit_value: (exact ? unitCents : cents) / 100,
+            total: cents / 100,
+            tax_rate
+        };
+    }
+    return lines;
+}

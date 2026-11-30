@@ -14,6 +14,7 @@ import { FacturationOrderPreview } from "./facturationOrderPreview";
 import { SelectOptions } from "./SelectOptions";
 import { PresetItemsList } from "./presetItemsList";
 import { buildPresetPreviewLines } from "./presetPreviewLines";
+import { usePresetViews } from "./usePresetViews";
 
 const getAllowedIds = (access) => {
     if (!access || access.overAll === true) return undefined;
@@ -53,8 +54,11 @@ export function FormNewFacturationOrder({clientOrders} = {}){
     const [creating,setCreating] = useState(false);
     const [resetKey,setResetKey] = useState(0);
     const [contentMode,setContentMode] = useState('Por ítem');
-    // Respuesta de getDocumentPresets por documento: { [doc_id]: data | { error } }.
-    const [presetViews,setPresetViews] = useState({});
+    const {views:presetViews,ready:presetsReady,retryFailed,reset:resetPresetViews} = usePresetViews({
+        companyId:appInfo.company_id,
+        documentIds:itemBlocks.map(block => block.docInfo?.id),
+        enabled:contentMode === PRESET_MODE
+    });
 
     const [info,setInfo] = useState({
         thirdParty_id:null,
@@ -319,43 +323,9 @@ export function FormNewFacturationOrder({clientOrders} = {}){
         await addDocuments([document]);
     };
 
-    const getPresetView = async (documentId) => {
-        try{
-            const res = await postInfo('/inventory/getDocumentPresets',{
-                company_id:appInfo.company_id,
-                doc_id:documentId
-            });
-            if(res?.status !== 'OK') throw new Error(res?.message);
-            return res.data;
-        }catch(error){
-            console.error('Error al consultar los presets de la orden:',error);
-            return {error:error?.message || 'No se pudieron consultar los presets de esta orden.'};
-        }
-    };
-
-    // Solo en modo presets se consulta la agrupación de las órdenes que aún no la tienen.
-    useEffect(() => {
-        if(contentMode !== PRESET_MODE) return undefined;
-        const pending = itemBlocks
-            .map(block => `${block.docInfo?.id}`)
-            .filter(documentId => !presetViews[documentId]);
-        if(pending.length === 0) return undefined;
-
-        let active = true;
-        Promise.all(pending.map(async documentId => [documentId,await getPresetView(documentId)]))
-            .then(entries => {
-                if(active) setPresetViews(previous => ({...previous,...Object.fromEntries(entries)}));
-            });
-        return () => { active = false; };
-        // getPresetView depende únicamente de la compañía activa.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    },[contentMode,itemBlocks,presetViews]);
-
     const handleContentMode = (mode) => {
         // Al volver a elegir presets se reintentan las consultas que fallaron.
-        setPresetViews(previous => Object.fromEntries(
-            Object.entries(previous).filter(([,view]) => !view.error)
-        ));
+        retryFailed();
         setContentMode(mode);
     };
 
@@ -416,10 +386,7 @@ export function FormNewFacturationOrder({clientOrders} = {}){
 
         // La vista previa respeta el modo elegido: por presets muestra una línea por preset.
         const byPreset = contentMode === PRESET_MODE;
-        if(byPreset && itemBlocks.some(block => {
-            const view = presetViews[`${block.docInfo?.id}`];
-            return !view || view.error;
-        })){
+        if(byPreset && !presetsReady){
             addNotification?.({
                 type:'error',
                 title:'Presets no disponibles',
@@ -459,7 +426,7 @@ export function FormNewFacturationOrder({clientOrders} = {}){
         }));
         setSelectedInstanceIds([]);
         setItemBlocks([]);
-        setPresetViews({});
+        resetPresetViews();
         setSelectionKey(previous => previous + 1);
         setResetKey(previous => previous + 1);
     };

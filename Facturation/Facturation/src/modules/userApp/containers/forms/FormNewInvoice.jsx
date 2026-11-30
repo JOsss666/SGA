@@ -7,6 +7,9 @@ import { FormInput } from "../../components/FormInput";
 import { InputFiles } from "../../components/InputFiles";
 import { FormButton } from "../../components/FormButton";
 import { FacturationOrderPreview } from "../../components/facturationOrderPreview";
+import { PresetItemsList } from "../../components/presetItemsList";
+import { buildPresetPreviewLines, exactAmounts } from "../../components/presetPreviewLines";
+import { usePresetViews } from "../../components/usePresetViews";
 import './FormNewCashRecipt.css'
 import './FormNewInvoice.css'
 import { FileInput } from "../../components/FileInput";
@@ -116,11 +119,19 @@ export function FormNewInvoice({InfoParams,reloadFun,process_instance_id,clientO
     const [numberingRangesBlocked,setNumberingRangesBlocked] = useState(false);
     const [shift_id,setShift_id] = useState();
     const [status,setStatus] = useState('active');
-    const [factMode,setFactMode] = useState('');
+    const [factMode,setFactMode] = useState('items');
     // Modo "Un único ítem": nombre digitado por el usuario; el precio se deriva (bloqueado) del total de los ítems.
     const [singleItemName,setSingleItemName] = useState('');
     const [singleItemDescription,setSingleItemDescription] = useState('');
     const isSingleItemMode = factMode === 'custome';
+    const isPresetMode = factMode === 'presets';
+    // Bloques que vienen de un documento: son los que pueden agruparse por preset.
+    const documentBlocks = itemBlocks.filter(block => block.docInfo != undefined);
+    const {views:presetViews,ready:presetsReady,retryFailed} = usePresetViews({
+        companyId:appInfo.company_id,
+        documentIds:documentBlocks.map(block => block.docInfo.id),
+        enabled:isPresetMode
+    });
 
 
     // Control to print
@@ -160,7 +171,9 @@ export function FormNewInvoice({InfoParams,reloadFun,process_instance_id,clientO
             paymentMethod[0]?.for_wallet === true
                 ? thirdPartyInfo.credit_term ?? 0
                 : 0
-        )
+        ),
+        // Modo con el que se creó: así se mostrará la factura guardada.
+        specialConfig:factMode === 'presets' ? {content_view:'presets'} : undefined
     }
 
     // Modo "Un único ítem": colapsa todos los ítems en una sola línea (cantidad 1, precio = suma de los ítems).
@@ -192,6 +205,17 @@ export function FormNewInvoice({InfoParams,reloadFun,process_instance_id,clientO
     };
     const allInvoiceItems = itemBlocks.flatMap(block => block.items ?? []);
     const singleItem = buildSingleItem(allInvoiceItems);
+
+    // Líneas de un bloque según el modo: por presets agrupa los bloques de documentos.
+    const getBlockLines = (block) => isPresetMode && block.docInfo != undefined && presetViews[`${block.docInfo.id}`]?.presets
+        ? buildPresetPreviewLines(presetViews[`${block.docInfo.id}`],block.items)
+        : block.items;
+
+    const handleFactMode = (mode) => {
+        // Al volver a elegir presets se reintentan las consultas que fallaron.
+        retryFailed();
+        setFactMode(mode);
+    };
 
     // PreProcess functions
 
@@ -568,12 +592,16 @@ const handleEditItemDetail = (blockIndex, itemIndex, key, value) => {
     const handlePreview = () => {
         const previewItems = isSingleItemMode
             ? (allInvoiceItems.length > 0 ? [singleItem] : [])
-            : itemBlocks.flatMap(block => block.items.map(item => ({
+            : itemBlocks.flatMap(block => getBlockLines(block).map(item => ({
                 ...item,
                 sourceDocument:block.docInfo?.ownSerial || block.docInfo?.id
             })));
         if(isSingleItemMode && allInvoiceItems.length > 0 && !singleItem.name){
             addNotification({type:'error',title:'Falta el nombre del ítem',description:'Digita el nombre del ítem único para previsualizar la factura.'});
+            return;
+        }
+        if(isPresetMode && !presetsReady){
+            addNotification({type:'error',title:'Presets no disponibles',description:'Espera a que carguen los presets de todos los documentos o cambia el modo.'});
             return;
         }
         if(!thirdParty_id){
@@ -1169,7 +1197,8 @@ const handleEditItemDetail = (blockIndex, itemIndex, key, value) => {
             electronInfo,
             totalTaxes,
             taxes,
-            attachedItems: isSingleItemMode ? [singleItem] : attachedItems
+            attachedItems: isSingleItemMode ? [singleItem]
+                : (isPresetMode ? itemBlocks.flatMap(getBlockLines) : attachedItems)
         }
         await printSellInvoice(infoToPrtint,appInfo,true);
         await printSellInvoice(infoToPrtint,appInfo,false);
@@ -1362,7 +1391,13 @@ const handleEditItemDetail = (blockIndex, itemIndex, key, value) => {
             });
         }
         else itemBlocks.forEach(element => {
-            element.items.forEach(item => {
+            getBlockLines(element).forEach(line => {
+                // Las líneas de preset se ajustan para que cantidad por precio cuadre exacto.
+                const isPresetLine = `${line.id}`.startsWith('preset-');
+                const exact = isPresetLine ? exactAmounts(line) : null;
+                const item = exact
+                    ? {...line,name:`${line.service_name}${exact.suffix}`,units:exact.quantity,unit_value:exact.price}
+                    : line;
                 const itemName = `${item.name ?? item.service_name ?? ''}`.trim();
                 const sellDescription = `${item.facturation_description ?? item.sell_desc ?? ''}`.trim();
 
@@ -1374,7 +1409,7 @@ const handleEditItemDetail = (blockIndex, itemIndex, key, value) => {
                         "discount": 0,
                         "discount_rate": 0,
                         "price": parseFloat(item.unit_value),
-                        "tax_rate": `${(item.tax_rate).toFixed(2) || "19.00"}`,
+                        "tax_rate": `${Number(item.tax_rate ?? 0).toFixed(2)}`,
                         //"tax_rate": "19.00",
                         "unit_measure_id": 70,
                         "standard_code_id": 1,
@@ -1442,6 +1477,11 @@ const handleEditItemDetail = (blockIndex, itemIndex, key, value) => {
             return;
         }
         setVisibleError(false);
+        if (isPresetMode && !presetsReady) {
+            setError('Error de validación: aún no se han cargado los presets de todos los documentos.');
+            setVisibleError(true);
+            return;
+        }
         if (isSingleItemMode) {
             if (allInvoiceItems.length === 0) {
                 setError('Error de validación: agrega ítems u órdenes para facturar en un único ítem.');
@@ -1654,7 +1694,7 @@ const handleEditItemDetail = (blockIndex, itemIndex, key, value) => {
                             <span>Seleccione como quiere facturar el contenido de la factura</span>
                         </p>
                         <div className="modeSelector">
-                            <SelectOptions action={setFactMode} objectC={true} title={'Modo'} disabled={disabled} options={[
+                            <SelectOptions action={handleFactMode} defaultValue={{value:factMode}} objectC={true} title={'Modo'} disabled={disabled} options={[
                                 {text:'Por item',value:'items'},
                                 {text:'Por Presets',value:'presets'},
                                 {text:'Un unico item',value:'custome'},
@@ -1699,7 +1739,17 @@ const handleEditItemDetail = (blockIndex, itemIndex, key, value) => {
                                 </div>
                             </div>
                         )}
-                        {!isSingleItemMode && itemBlocks?.map((element,index_block)=>(
+                        {isPresetMode && documentBlocks.length > 0 && (
+                            <PresetItemsList
+                                blocks={documentBlocks}
+                                views={presetViews}
+                                disabled={disabled}
+                                onRemoveBlock={documentId => handleDeleteBlock(
+                                    itemBlocks.findIndex(block => block.docInfo?.id === documentId)
+                                )}
+                            />
+                        )}
+                        {!isSingleItemMode && itemBlocks?.map((element,index_block)=> (isPresetMode && element.docInfo != undefined) ? null : (
                             <div key={index_block} className="itemBlock">
                                 <div className="headBlock">
                                     <strong>

@@ -3,6 +3,7 @@ import factusService from "./factusService.js";
 import electronicProviderCredentialsService from "./electronicProviderCredentialsService.js";
 import sessionRepository from "../repositories/sessionRepository.js";
 import { companyTimeZoneSql } from "./businessTimeZoneService.js";
+import { toPresetFiscalLines } from './presetMovementService.js';
 
 const sellInvoiceService = {};
 const DEFAULT_FACTUS_ENVIRONMENT = 'sandbox';
@@ -57,7 +58,7 @@ const loadInvoiceForElectronicEmission = async (client, docId, companyId) => {
     const result = await client.query(`
         SELECT
             d.id, d.company_id, d.store_id, d."thirdParty_id", d.document_type,
-            d.status, d."ownSerial", d.description, d.total,
+            d.status, d."ownSerial", d.description, d.total, d."specialConfig",
             COALESCE(d.instance_id, linked_process.instance_id) AS instance_id,
             tp.indentification_number, tp.names, tp."lastNames", tp.corporative_name,
             tp.address, tp.mail, tp.phone,
@@ -407,7 +408,11 @@ sellInvoiceService.reemitElectronicInvoice = async ({
             const linked = await findLinkedElectronicInvoice(client, companyId, docId);
             if (linked) return { alreadyLinked: true, linked };
 
-            const items = await loadAndValidateInvoiceItems(client, companyId, invoice, docId);
+            const itemRows = await loadAndValidateInvoiceItems(client, companyId, invoice, docId);
+            // La factura creada por presets se emite (o reemite) con una línea por preset.
+            const items = invoice.specialConfig?.content_view === 'presets'
+                ? await toPresetFiscalLines(client, companyId, itemRows)
+                : itemRows;
             validateInvoiceFiscalData(invoice);
 
             const environment = await sellInvoiceService.resolveElectronicEnvironment({ company_id: companyId });

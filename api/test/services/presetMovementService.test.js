@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { copyPresetMovements, getDocumentPresets, groupByPreset } from '../../services/presetMovementService.js';
+import { copyPresetMovements, getDocumentPresets, groupByPreset, toPresetFiscalLines } from '../../services/presetMovementService.js';
 
 const row = (id, preset, extra = {}) => ({
     id, preset_movement_id: preset, preset_id: preset ? '1' : null, preset_name: preset ? 'Caja' : null,
@@ -81,4 +81,18 @@ test('rechaza orígenes repetidos o de otro producto y no consulta sin orígenes
     await assert.rejects(copy(copyFixture().client, [first, first]), { statusCode: 422 });
     await assert.rejects(copy(copyFixture().client, items(200, 8).map(i => ({ ...i, service_id: '999' }))), { statusCode: 422 });
     assert.equal(await copy({ query: () => assert.fail('no debe consultar') }, [{ movement_id: 1 }]), 0);
+});
+
+test('las líneas fiscales agrupan por preset sin cambiar el total', async () => {
+    const client = { async query() { return { rows: [10, 11, 12].map(id => ({
+        service_movement_id: id, preset_movement_id: id === 12 ? 2 : 1, preset_id: 3, preset_name: 'Caja',
+        quantity: id === 12 ? '3' : '2', parameters: { measures: [{ label: 'Ancho', value: 5, unit: 'cm' }] }
+    })) }; } };
+    const lines = await toPresetFiscalLines(client, 7, [
+        { id: 10, total: '100', tax_rate: '19' }, { id: 11, total: '50', tax_rate: '19' },
+        { id: 12, total: '100', tax_rate: '19' }, { id: 13, total: '9', units: 1, unit_value: 9 }
+    ]);
+    assert.deepEqual(lines.map(l => [l.service_name, l.units, l.unit_value, l.total]), [
+        ['Caja', 2, 75, 150], ['Caja (x3)', 1, 100, 100], [undefined, 1, 9, '9']
+    ]);
 });
