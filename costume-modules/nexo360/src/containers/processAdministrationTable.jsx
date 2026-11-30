@@ -119,6 +119,14 @@ const buildProviders = (order) => {
     return providers.length > 0 ? providers : ["Sin asignar"];
 };
 
+function UpdatingAwareRow({ info, disabled, loadingRowIds, UniversalRowComponent, ...rowProps }) {
+    const isUpdating = loadingRowIds?.has(String(info?.id));
+    const row = <UniversalRowComponent {...rowProps} info={info} disabled={disabled} />;
+    return isUpdating
+        ? <div className="processAdministrationRowUpdating" aria-busy="true">{row}</div>
+        : row;
+}
+
 export function ProcessAdministrationTable({
     UniversalTable,
     UniversalRow,
@@ -200,14 +208,23 @@ export function ProcessAdministrationTable({
     );
 
     const renderers = {
-        select: ({ info }) => (
-            <CheckSquare
-                title=""
-                checked={selectedOrderIdSet.has(String(info.id))}
-                action={() => onToggleOrder(info)}
-            />
-        ),
-        order: ({ info }) => {
+        select: ({ info, disabled }) =>
+            loadingRowIds.has(String(info.id)) ? (
+                <span
+                    className="processAdministrationRowLoader"
+                    role="status"
+                    aria-label="Actualizando orden"
+                >
+                    <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
+                </span>
+            ) : (
+                <CheckSquare
+                    title=""
+                    checked={selectedOrderIdSet.has(String(info.id))}
+                    action={() => !disabled && onToggleOrder(info)}
+                />
+            ),
+        order: ({ info, disabled }) => {
             const isUpdating = loadingRowIds.has(String(info.id));
 
             return (
@@ -215,18 +232,13 @@ export function ProcessAdministrationTable({
                     type="button"
                     className="processAdministrationTableOrder"
                     onClick={() => onOpen(info)}
+                    disabled={disabled}
                     aria-busy={isUpdating}
                 >
                     <b>Orden #{info.reference ?? info.id}</b>
                     <small>
                         {info.itemsCount} ítem{info.itemsCount === 1 ? "" : "s"}
                     </small>
-                    {isUpdating && (
-                        <small className="processAdministrationRowUpdating" role="status">
-                            <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />{" "}
-                            Actualizando esta orden…
-                        </small>
-                    )}
                 </button>
             );
         },
@@ -234,12 +246,13 @@ export function ProcessAdministrationTable({
         storeName: ({ value }) => <span title={value}>{value || "—"}</span>,
         storeCode: ({ value }) => <span title={value}>{value || "—"}</span>,
         city: ({ value }) => <span title={value}>{value || "—"}</span>,
-        processIdentifier: ({ info }) =>
+        processIdentifier: ({ info, disabled }) =>
             info.parentInstanceId ? (
                 <button
                     type="button"
                     className="processAdministrationTableProcess"
                     onClick={() => onOpenProcess?.(info.parentInstanceId)}
+                    disabled={disabled}
                 >
                     {info.processIdentifier}
                 </button>
@@ -248,7 +261,7 @@ export function ProcessAdministrationTable({
             ),
         processInstanceName: ({ value }) => <span>{value || "—"}</span>,
         processStage: ({ value }) => <span>{value || "—"}</span>,
-        productionStates: ({ info }) => (
+        productionStates: ({ info, disabled }) => (
             <div className="processAdministrationTags">
                 {(info.productionTags || []).map((tag, index) => {
                     const style = productionStateTag(tag.name);
@@ -267,6 +280,7 @@ export function ProcessAdministrationTable({
                             key={`${tag.name}-${tag.instance_id}`}
                             className="processAdministrationTagButton"
                             onClick={() => onOpenProcess?.(tag.instance_id)}
+                            disabled={disabled}
                         >
                             {chip}
                         </button>
@@ -358,11 +372,15 @@ export function ProcessAdministrationTable({
                     loading={loading}
                     onFilteredResultsChange={onFilteredResultsChange}
                     searchValue={search}
-                    Row={UniversalRow}
+                    Row={UpdatingAwareRow}
                     getRowKey={(order) => order.id}
                     selectedRows={selectedVisibleRowIds}
                     rowHeight={76}
-                    rowProps={{ renderers }}
+                    rowProps={{
+                        renderers,
+                        loadingRowIds,
+                        UniversalRowComponent: UniversalRow,
+                    }}
                     headerRenderers={headerRenderers}
                 />
             </div>

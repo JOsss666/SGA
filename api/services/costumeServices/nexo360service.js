@@ -1,46 +1,6 @@
 // Dependencias inyectadas: reutiliza los helpers sin abrir conexiones al importar.
-function fail(message, statusCode = 400) {
-    throw Object.assign(new Error(message), { statusCode });
-}
-
-function id(value, field) {
-    if (typeof value === 'number' && !Number.isSafeInteger(value)) fail(`${field} no es válido.`);
-    if (!/^[1-9]\d*$/.test(String(value)) || BigInt(value) > 9223372036854775807n) fail(`${field} no es válido.`);
-    return String(value);
-}
-
-function decimal(value, field, positive = false) {
-    if (!['number', 'string'].includes(typeof value) || String(value).trim() === '') fail(`${field} es requerido.`);
-    const number = Number(value);
-    if (!Number.isFinite(number) || (positive ? number <= 0 : number < 0)) {
-        fail(`${field} debe ser un número ${positive ? 'positivo' : 'no negativo'}.`);
-    }
-    return number;
-}
-
-function money(value) {
-    if (!Number.isFinite(value) || value > Number.MAX_SAFE_INTEGER / 1000000) fail('El importe supera la precisión admitida.');
-    return Number(value.toFixed(6));
-}
-
-function normalizePresets(presets) {
-    if (!Array.isArray(presets) || !presets.length || presets.length > 1000) fail('items debe contener entre 1 y 1000 presets.');
-    return presets.map((preset, index) => {
-        const hasWidth = preset?.areaWidth !== undefined && preset.areaWidth !== null && preset.areaWidth !== '';
-        const hasHeight = preset?.areaHeight !== undefined && preset.areaHeight !== null && preset.areaHeight !== '';
-        if (hasWidth !== hasHeight) fail(`items[${index}] debe incluir ancho y alto juntos.`);
-        return {
-            id: id(preset?.preset_id ?? preset?.id, `items[${index}].id`),
-            units: decimal(preset?.units, `items[${index}].units`, true),
-            areaWidth: hasWidth ? decimal(preset.areaWidth, `items[${index}].areaWidth`, true) : null,
-            areaHeight: hasHeight ? decimal(preset.areaHeight, `items[${index}].areaHeight`, true) : null,
-            description: preset?.description ?? ''
-        };
-    });
-}
-
-const isAreaUnit = unit => ['mm2', 'cm2', 'm2', 'km2', 'in2', 'ft2', 'yd2', 'm2_sheet']
-    .includes(String(unit ?? '').trim().toLowerCase());
+import { decimal, fail, id, money } from '../inputValidators.js';
+import { buildPresetItems, expandPresets, normalizePresets, registerPresetMovements } from '../presetMovementService.js';
 
 // Modo products: los ítems ya son productos con su valor unitario diligenciado en
 // el formulario. No se expanden presets ni se leen precios de componentValues.
@@ -65,41 +25,12 @@ function normalizeProducts(products) {
  * En ambos casos los valores son por unidad de producto. No se infieren precios ni impuestos.
  */
 export function createNexo360Service({ withTransaction, registerDocument, registerPurchaseItems, linkDocumentInstances, advanceProcessInstance, createProcessInstance }) {
+    // La lógica de presets vive en presetMovementService; aquí solo se resuelve la transacción.
     async function transformPresets(presets, { company_id, client } = {}) {
         const companyId = id(company_id, 'company_id');
         const normalized = normalizePresets(presets);
-        const transform = async connection => {
-            const result = await connection.query(`
-                SELECT preset.id AS preset_id, relation.product_id, relation.units,
-                    product.units AS unit_measure,
-                    product.id AS available_product_id
-                FROM "Inventory".presets preset
-                LEFT JOIN "Inventory"."presetsProductRelations" relation ON relation.preset_id = preset.id
-                LEFT JOIN "Inventory"."products&services" product
-                    ON product.id = relation.product_id AND product.company_id = preset.company_id
-                    AND product.status = 'active'
-                WHERE preset.company_id = $1 AND preset.id = ANY($2::bigint[]) AND preset.is_active = true;
-            `, [companyId, [...new Set(normalized.map(preset => preset.id))]]);
-            return normalized.flatMap(preset => {
-                const components = result.rows.filter(row => String(row.preset_id) === preset.id);
-                if (!components.length || components.some(row => !row.available_product_id)) {
-                    fail(`El preset ${preset.id} no está disponible, está vacío o contiene productos no disponibles para la compañía.`, 422);
-                }
-                const areaComponents = components.filter(component => isAreaUnit(component.unit_measure));
-                if (areaComponents.length && (!preset.areaWidth || !preset.areaHeight)) {
-                    fail(`El preset ${preset.id} contiene productos por área y requiere ancho y alto.`, 422);
-                }
-                return components.map(component => ({
-                    preset_id: preset.id, product_id: String(component.product_id), service_id: String(component.product_id),
-                    units: decimal(
-                        Number(component.units) * preset.units
-                            * (isAreaUnit(component.unit_measure) ? preset.areaWidth * preset.areaHeight : 1),
-                        'Cantidad resultante', true
-                    ),
-                    description: preset.description
-                }));
-            });
-        };
+        const transform = async connection =>
+            (await expandPresets(connection, { company_id: companyId, presets: normalized })).components;
         return client ? transform(client) : withTransaction(transform);
     }
 
@@ -156,41 +87,14 @@ export function createNexo360Service({ withTransaction, registerDocument, regist
             }
             info.instance_id = info.instances[0]?.instance_id;
             info.step_id = info.instances[0]?.step_id;
+            let presetLines = null;
             if (usePresets) {
-                const components = await transformPresets(presets, { company_id: info.company_id, client });
-                // Precio por unidad del producto-componente desde la lista (sin escalones,
-                // descuentos ni vigencia por ahora): una fila por producto, la de menor
-                // tier_min_quantity y, en empate, la más reciente.
-                const listPrices = new Map();
-                if (priceListId) {
-                    // El id viene del navegador: solo vale si está asignada a este cliente en la compañía.
-                    const assigned = await client.query(`
-                        SELECT 1 FROM "Inventory"."thirdparties_pricesList"
-                        WHERE company_id = $1 AND "thirdParty_id" = $2 AND "priceList_id" = $3
-                        LIMIT 1;
-                    `, [info.company_id, info.thirdParty_id, priceListId]);
-                    if (!assigned.rows.length) fail(`La lista de precios ${priceListId} no está asignada a este cliente.`, 422);
-                    const productIds = [...new Set(components.map(component => component.product_id))];
-                    const priced = await client.query(`
-                        SELECT DISTINCT ON ("product&service_id") "product&service_id" AS product_id, unit_price
-                        FROM "Inventory"."priceList_items"
-                        WHERE company_id = $1 AND "priceList_id" = $2 AND "product&service_id" = ANY($3::bigint[])
-                        ORDER BY "product&service_id", tier_min_quantity ASC, id DESC;
-                    `, [info.company_id, priceListId, productIds]);
-                    priced.rows.forEach(row => listPrices.set(String(row.product_id), row.unit_price));
-                    const unpriced = productIds.filter(productId => !listPrices.has(productId));
-                    if (unpriced.length) {
-                        fail(`Productos sin precio en la lista ${priceListId}: ${unpriced.join(', ')}.`, 422);
-                    }
-                }
-                info.items = components.map(component => {
-                    const value = priceListId
-                        ? listPrices.get(component.product_id)
-                        : Object.hasOwn(componentValues, component.product_id) ? componentValues[component.product_id] : undefined;
-                    const unit_value = money(decimal(value, priceListId
-                        ? `unit_price[${component.product_id}]` : `componentValues[${component.product_id}]`));
-                    return { ...component, unit_value, total: money(component.units * unit_value) };
+                const built = await buildPresetItems(client, {
+                    company_id: info.company_id, thirdParty_id: info.thirdParty_id,
+                    priceListId, componentValues, presets
                 });
+                info.items = built.items;
+                presetLines = built.lines;
             } else {
                 // Modo products: validar existencia/estado de cada producto en la compañía,
                 // igual que transformPresets lo garantiza para los componentes de un preset.
@@ -220,6 +124,12 @@ export function createNexo360Service({ withTransaction, registerDocument, regist
             if (!document?.id) throw new Error('No se pudo registrar la orden de cliente.');
             const itemsResult = await registerPurchaseItems(info, document.id, { client });
             if (itemsResult?.status !== 'OK') throw new Error('No se pudieron registrar todos los ítems.');
+            if (presetLines) {
+                await registerPresetMovements(client, {
+                    company_id: info.company_id, doc_id: document.id, lines: presetLines,
+                    movementIds: (itemsResult.items ?? []).map(item => item.id)
+                });
+            }
             const processResult = await linkDocumentInstances(document.id, info, { client });
             if (processResult?.status === 'Error') throw new Error('No se pudieron vincular los procesos.');
             return {

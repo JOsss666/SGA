@@ -13,6 +13,15 @@ function fixture({ components, scope, instance, failure, prices, unassigned } = 
     const writes = [];
     const client = {
         async query(sql, values) {
+            if (sql.includes('preset_movement_lines')) {
+                assert.deepEqual(values.slice(1, 3), ['7', 100]);
+                writes.push(['presetLines', structuredClone(values)]);
+                return { rowCount: failure === 'presetLines' ? 0 : values[3].length };
+            }
+            if (sql.includes('"Inventory".preset_movements(')) {
+                writes.push(['preset', structuredClone(values)]);
+                return { rows: [{ id: 500 }] };
+            }
             assert.equal(values[0], '7', 'Cada lectura debe delimitar la compañía');
             if (sql.includes('thirdparties_pricesList')) {
                 assert.deepEqual(values, ['7', '212', '24']);
@@ -25,7 +34,7 @@ function fixture({ components, scope, instance, failure, prices, unassigned } = 
             }
             if (sql.includes('AS store_ok')) return { rows: [scope ?? { store_ok: true, third_party_ok: true, user_ok: true }] };
             if (sql.includes('process_instance')) return { rows: [instance ?? { id: 1000, thirdParty_id: 212, step_id: 70 }] };
-            assert.ok(sql.includes('preset.company_id = $1'));
+            assert.ok(sql.includes('preset.company_id = $1') || sql.includes('products&services'));
             return { rows: components ?? [
                 { preset_id: 1, product_id: 10, units: '3', available_product_id: 10 },
                 { preset_id: 1, product_id: 11, units: '0.5', available_product_id: 11 },
@@ -56,7 +65,10 @@ function fixture({ components, scope, instance, failure, prices, unassigned } = 
             assert.equal(options.client, client);
             assert.equal(docId, 100);
             writes.push(['items', structuredClone(info.items)]);
-            return { status: failure === 'items' ? 'Error' : 'OK' };
+            return {
+                status: failure === 'items' ? 'Error' : 'OK',
+                items: info.items.map((_item, index) => ({ id: 900 + index }))
+            };
         },
         async linkDocumentInstances(docId, info, options) {
             assert.equal(options.client, client);
@@ -80,7 +92,7 @@ test('expande presets, conserva fracciones y registra la orden con el mismo clie
     assert.equal(order.total, 42);
     assert.equal(order.id, 100);
     assert.equal(writes[0][1].doc_type, 'Client Order');
-    assert.deepEqual(writes[2][1], [{ instance_id: '1000', step_id: 70 }]);
+    assert.deepEqual(writes.at(-1)[1], [{ instance_id: '1000', step_id: 70 }]);
     assert.deepEqual(events, ['BEGIN', 'COMMIT']);
 });
 
@@ -138,11 +150,11 @@ test('no inventa precios ni descarta diferencias en el total de origen', async (
 });
 
 test('propaga fallos de cada escritura para que withTransaction revierta la operación', async () => {
-    for (const failure of ['document', 'items', 'instances']) {
+    for (const [failure, last] of [['document', 'document'], ['items', 'items'], ['presetLines', 'presetLines'], ['instances', 'instances']]) {
         const { service, events, writes } = fixture({ failure });
         await assert.rejects(service.generateClientOrder(payload()));
         assert.deepEqual(events, ['BEGIN', 'ROLLBACK']);
-        assert.equal(writes.length, ['document', 'items', 'instances'].indexOf(failure) + 1);
+        assert.equal(writes.at(-1)[0], last);
     }
 });
 
@@ -179,5 +191,30 @@ test('permite importes cero explícitos y órdenes sin instancia', async () => {
     const { service, writes } = fixture();
     const result = await service.generateClientOrder({ ...payload(), instance_id: undefined, componentValues: { 10: 0, 11: 0 }, total: 0 });
     assert.equal(result.total, 0);
-    assert.deepEqual(writes[2][1], []);
+    assert.deepEqual(writes.at(-1)[1], []);
+});
+
+test('registra una agrupación por línea de preset y relaciona cada ítem con su cálculo', async () => {
+    const { service, writes } = fixture({ components: [
+        { preset_id: 1, preset_name: 'Caja', product_id: 10, units: '1', unit_measure: 'cm2', available_product_id: 10 },
+        { preset_id: 1, preset_name: 'Caja', product_id: 11, units: '2', unit_measure: 'unit', available_product_id: 11 }
+    ] });
+    const order = await service.generateClientOrder({ ...payload(), items: [
+        { id: 1, units: 2, areaWidth: 10, areaHeight: 5 }, { id: 1, units: 3, areaWidth: 4, areaHeight: 2 }
+    ] });
+    assert.deepEqual(order.items.map(item => item.units), [100, 4, 24, 6]);
+    const headers = writes.filter(([name]) => name === 'preset').map(([, values]) => values);
+    assert.deepEqual(headers.map(values => [values[2], values[3], values[4]]), [['1', 'Caja', 2], ['1', 'Caja', 3]]);
+    assert.deepEqual(JSON.parse(headers[0][5]).measures.map(m => [m.key, m.value, m.unit]), [['width', 10, 'cm'], ['height', 5, 'cm']]);
+    const lines = writes.filter(([name]) => name === 'presetLines').map(([, values]) => values.slice(3));
+    assert.deepEqual(lines, [
+        [[900, 901], ['1', '2'], ['area', 'unit'], [50, 1]],
+        [[902, 903], ['1', '2'], ['area', 'unit'], [8, 1]]
+    ]);
+});
+
+test('las órdenes por productos no registran presets', async () => {
+    const { service, writes } = fixture({ components: [{ id: 10 }] });
+    await service.generateClientOrder({ ...payload(), componentValues: undefined, items: [{ product_id: 10, units: 1, unit_value: 3 }] });
+    assert.deepEqual(writes.map(([name]) => name), ['document', 'items', 'instances']);
 });

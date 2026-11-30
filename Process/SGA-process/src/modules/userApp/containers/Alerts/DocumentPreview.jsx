@@ -62,17 +62,18 @@ export function DocumentPreview({children}){
     },[previewInfo])
 
     return(
-        <div className="DocumentPreview">
+        <div className="DocumentPreviewOverlay">
+          <div className="DocumentPreview">
             <header>
-                <div className="CloseDocPrev" onClick={()=>{
+                <button type="button" className="CloseDocPrev" aria-label="Cerrar vista previa" onClick={()=>{
                         setOpenPreview(false)
                     }}>
                     <i className="fa-solid fa-xmark" />
-                </div>
+                </button>
                 <div className="docInfo">
                     {info.type == 'Document' && (
                         <>
-                            <i class="fa-solid fa-file-code "/>
+                            <i className="fa-solid fa-file-code "/>
                             <strong>{info.docType}#{info.id}</strong>
                         </>
                     )}
@@ -121,6 +122,7 @@ export function DocumentPreview({children}){
                     </>
                 )}
             </div>
+          </div>
         </div>
     )
 }

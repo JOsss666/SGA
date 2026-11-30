@@ -1,0 +1,176 @@
+// Todo lo relativo a presets en un documento: validación, descomposición en
+// componentes, precios y registro de la agrupación (preset_movements).
+// Las funciones reciben el cliente de la transacción en curso; no abren conexiones.
+import { decimal, fail, id, money } from './inputValidators.js';
+
+const AREA_UNITS = ['mm2', 'cm2', 'm2', 'km2', 'in2', 'ft2', 'yd2', 'm2_sheet'];
+const normalizeUnit = unit => String(unit ?? '').trim().toLowerCase();
+const isAreaUnit = unit => AREA_UNITS.includes(normalizeUnit(unit));
+
+/** Valida las líneas de preset recibidas: [{ id|preset_id, units, areaWidth?, areaHeight?, description? }]. */
+export function normalizePresets(presets) {
+    if (!Array.isArray(presets) || !presets.length || presets.length > 1000) fail('items debe contener entre 1 y 1000 presets.');
+    return presets.map((preset, index) => {
+        const hasWidth = preset?.areaWidth !== undefined && preset.areaWidth !== null && preset.areaWidth !== '';
+        const hasHeight = preset?.areaHeight !== undefined && preset.areaHeight !== null && preset.areaHeight !== '';
+        if (hasWidth !== hasHeight) fail(`items[${index}] debe incluir ancho y alto juntos.`);
+        return {
+            id: id(preset?.preset_id ?? preset?.id, `items[${index}].id`),
+            units: decimal(preset?.units, `items[${index}].units`, true),
+            areaWidth: hasWidth ? decimal(preset.areaWidth, `items[${index}].areaWidth`, true) : null,
+            areaHeight: hasHeight ? decimal(preset.areaHeight, `items[${index}].areaHeight`, true) : null,
+            description: preset?.description ?? ''
+        };
+    });
+}
+
+// Datos digitados por el cliente, con forma genérica. La unidad lineal se deduce
+// de los componentes por área; si no coinciden entre sí queda en null.
+function buildParameters(preset, areaComponents) {
+    if (!preset.areaWidth || !preset.areaHeight) return {};
+    const units = [...new Set(areaComponents.map(component =>
+        normalizeUnit(component.unit_measure).replace(/2(_sheet)?$/, '')))];
+    const unit = units.length === 1 ? units[0] : null;
+    return {
+        schemaVersion: 1,
+        measures: [
+            { key: 'width', label: 'Ancho', value: preset.areaWidth, unit },
+            { key: 'height', label: 'Alto', value: preset.areaHeight, unit }
+        ]
+    };
+}
+
+/**
+ * Descompone presets ya normalizados en sus productos-componente.
+ * components: ítems planos, en orden. lines: una por línea de preset, cuyos
+ * componentes apuntan a su posición (item_index) dentro de components.
+ */
+export async function expandPresets(client, { company_id, presets }) {
+    const result = await client.query(`
+        SELECT preset.id AS preset_id, preset.name AS preset_name,
+            relation.product_id, relation.units,
+            product.units AS unit_measure,
+            product.id AS available_product_id
+        FROM "Inventory".presets preset
+        LEFT JOIN "Inventory"."presetsProductRelations" relation ON relation.preset_id = preset.id
+        LEFT JOIN "Inventory"."products&services" product
+            ON product.id = relation.product_id AND product.company_id = preset.company_id
+            AND product.status = 'active'
+        WHERE preset.company_id = $1 AND preset.id = ANY($2::bigint[]) AND preset.is_active = true;
+    `, [company_id, [...new Set(presets.map(preset => preset.id))]]);
+
+    const components = [];
+    const lines = presets.map(preset => {
+        const rows = result.rows.filter(row => String(row.preset_id) === preset.id);
+        if (!rows.length || rows.some(row => !row.available_product_id)) {
+            fail(`El preset ${preset.id} no está disponible, está vacío o contiene productos no disponibles para la compañía.`, 422);
+        }
+        const areaComponents = rows.filter(row => isAreaUnit(row.unit_measure));
+        if (areaComponents.length && (!preset.areaWidth || !preset.areaHeight)) {
+            fail(`El preset ${preset.id} contiene productos por área y requiere ancho y alto.`, 422);
+        }
+        return {
+            preset_id: preset.id,
+            preset_name: rows[0].preset_name ?? `Preset ${preset.id}`,
+            quantity: preset.units,
+            parameters: buildParameters(preset, areaComponents),
+            description: preset.description,
+            components: rows.map(row => {
+                const byArea = isAreaUnit(row.unit_measure);
+                const factor = byArea ? preset.areaWidth * preset.areaHeight : 1;
+                const item_index = components.push({
+                    preset_id: preset.id, product_id: String(row.product_id), service_id: String(row.product_id),
+                    units: decimal(Number(row.units) * preset.units * factor, 'Cantidad resultante', true),
+                    description: preset.description
+                }) - 1;
+                return { item_index, component_units: row.units, calc_basis: byArea ? 'area' : 'unit', factor };
+            })
+        };
+    });
+    return { components, lines };
+}
+
+/**
+ * Asigna precio a cada componente. Con priceListId sale de la lista del cliente
+ * (por unidad de producto, sin escalones, descuentos ni vigencia: la fila de menor
+ * tier_min_quantity y, en empate, la más reciente). Sin lista usa componentValues
+ * ({ [product_id]: unit_value }) como modo legado.
+ */
+export async function priceComponents(client, { company_id, thirdParty_id, priceListId, componentValues, components }) {
+    const listPrices = new Map();
+    if (priceListId) {
+        // El id viene del navegador: solo vale si está asignada a este cliente en la compañía.
+        const assigned = await client.query(`
+            SELECT 1 FROM "Inventory"."thirdparties_pricesList"
+            WHERE company_id = $1 AND "thirdParty_id" = $2 AND "priceList_id" = $3
+            LIMIT 1;
+        `, [company_id, thirdParty_id, priceListId]);
+        if (!assigned.rows.length) fail(`La lista de precios ${priceListId} no está asignada a este cliente.`, 422);
+        const productIds = [...new Set(components.map(component => component.product_id))];
+        const priced = await client.query(`
+            SELECT DISTINCT ON ("product&service_id") "product&service_id" AS product_id, unit_price
+            FROM "Inventory"."priceList_items"
+            WHERE company_id = $1 AND "priceList_id" = $2 AND "product&service_id" = ANY($3::bigint[])
+            ORDER BY "product&service_id", tier_min_quantity ASC, id DESC;
+        `, [company_id, priceListId, productIds]);
+        priced.rows.forEach(row => listPrices.set(String(row.product_id), row.unit_price));
+        const unpriced = productIds.filter(productId => !listPrices.has(productId));
+        if (unpriced.length) {
+            fail(`Productos sin precio en la lista ${priceListId}: ${unpriced.join(', ')}.`, 422);
+        }
+    }
+    return components.map(component => {
+        const value = priceListId
+            ? listPrices.get(component.product_id)
+            : Object.hasOwn(componentValues, component.product_id) ? componentValues[component.product_id] : undefined;
+        const unit_value = money(decimal(value, priceListId
+            ? `unit_price[${component.product_id}]` : `componentValues[${component.product_id}]`));
+        return { ...component, unit_value, total: money(component.units * unit_value) };
+    });
+}
+
+/** Punto de entrada: recibe presets normalizados y devuelve ítems con precio + su agrupación. */
+export async function buildPresetItems(client, { company_id, thirdParty_id, priceListId, componentValues, presets }) {
+    const { components, lines } = await expandPresets(client, { company_id, presets });
+    const items = await priceComponents(client, { company_id, thirdParty_id, priceListId, componentValues, components });
+    return { items, lines };
+}
+
+/**
+ * Guarda la agrupación de un documento. movementIds[i] es el services_movement
+ * creado para items[i]. Debe ejecutarse en la misma transacción que los ítems.
+ */
+export async function registerPresetMovements(client, { company_id, doc_id, lines, movementIds }) {
+    const expected = lines.reduce((count, line) => count + line.components.length, 0);
+    if (movementIds.length !== expected || movementIds.some(movementId => movementId == null)) {
+        throw new Error('Los ítems registrados no coinciden con los componentes de los presets.');
+    }
+    for (const line of lines) {
+        const header = (await client.query(`
+            INSERT INTO "Inventory".preset_movements(
+                company_id, doc_id, preset_id, preset_name, quantity, parameters, description)
+            VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)
+            RETURNING id;
+        `, [company_id, doc_id, line.preset_id, line.preset_name, line.quantity,
+            JSON.stringify(line.parameters), line.description])).rows[0];
+        if (!header?.id) throw new Error('No se pudo registrar el preset del documento.');
+        // El JOIN garantiza que solo se agrupen ítems de esta compañía y documento.
+        const inserted = await client.query(`
+            INSERT INTO "Inventory".preset_movement_lines(
+                preset_movement_id, service_movement_id, component_units, calc_basis, factor)
+            SELECT $1::bigint, movement.id, line.component_units, line.calc_basis, line.factor
+            FROM unnest($4::bigint[], $5::numeric[], $6::text[], $7::numeric[])
+                AS line(service_movement_id, component_units, calc_basis, factor)
+            JOIN "Inventory".services_movement movement
+              ON movement.id = line.service_movement_id
+             AND movement.company_id = $2 AND movement.doc_id = $3;
+        `, [header.id, company_id, doc_id,
+            line.components.map(component => movementIds[component.item_index]),
+            line.components.map(component => component.component_units),
+            line.components.map(component => component.calc_basis),
+            line.components.map(component => component.factor)]);
+        if (inserted.rowCount !== line.components.length) {
+            throw new Error('No se pudieron relacionar todos los ítems con su preset.');
+        }
+    }
+}
