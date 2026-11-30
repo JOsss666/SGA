@@ -787,15 +787,10 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
                             : "No se pudo determinar la sede SGA de las órdenes. Recargue el informe antes de continuar."}
                     </p>
                 )}
-                <section className="deliverySelectedOrders">
-                    <h3>
-                        Órdenes y productos que se entregarán ({orders.length})
-                    </h3>
-                    <p>
-                        Se muestra una tabla por orden de cliente. Revise las
-                        cantidades antes de generar el documento.
-                    </p>
-
+                <section
+                    className="deliverySelectedOrders"
+                    aria-label="Órdenes de cliente que se entregarán"
+                >
                     {orders.map((order) => (
                         <article
                             className="deliverySelectedOrder"
@@ -803,18 +798,17 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
                         >
                             <header className="deliverySelectedOrderHeader">
                                 <strong>
+                                    <i className="bi bi-file-earmark-binary"/>
                                     Orden de cliente #{order.reference ?? order.id}
                                 </strong>
                                 <span>
-                                    Proceso SGA:{" "}
-                                    {order.processOwnSerial ??
-                                        order.processCode ??
-                                        "—"}
+                                    <i className="fa-solid fa-code-branch"/>
+                                    {`${order.processCode}#${order.processOwnSerial}`}
                                 </span>
                             </header>
 
                             <p className="deliverySelectedOrderClient">
-                                Cliente / tercero: {order.clientName || "—"} ·
+                                Cliente: {order.clientName || "—"} ·
                                 Tienda: {order.storeName || order.store || "—"} ·
                                 Ciudad: {order.city || "—"}
                             </p>
@@ -928,7 +922,7 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
                         action={(value) => updateField("issueDate", value)}
                     />
                     <FormInput
-                        title="Fecha prevista o real de entrega"
+                        title="Fecha de entrega"
                         type="date"
                         value={form.deliveryDate}
                         action={(value) => updateField("deliveryDate", value)}
@@ -970,7 +964,7 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
                         required={false}
                     />
                     <FormInput
-                        title="Bultos / cajas"
+                        title="No. de Bultos / cajas"
                         type="number"
                         min="0"
                         step="1"
@@ -1097,12 +1091,11 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
                     />
                 </section>
 
-                <div className="deliveryAttachmentOptions">
-                    <strong>Adjuntar foto o documento de soporte</strong>
-                    <small>
-                        Las imágenes se agregan al PDF como anexo. Los PDF se
-                        indican por nombre.
-                    </small>
+                <div
+                    className="deliveryAttachmentOptions"
+                    role="group"
+                    aria-label="Foto o documento de soporte"
+                >
                     <FileInput
                         category="files"
                         accept=".pdf,image/*"
