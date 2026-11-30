@@ -243,8 +243,11 @@ export function createParameterDocumentService({
 
                 const templateResult = await client.query(
                     `
-                        SELECT d.config
-                        FROM "Custom"."externalDocParameters" d
+                        SELECT t.config
+                        FROM "Custom"."parametricDocThirdPartyAccess" d
+                        JOIN "Custom"."docParametricTemplates" t
+                          ON t.id = d.template_id
+                         AND (t.company_id = d.company_id OR t.company_id = 0)
                         WHERE d.id = $1
                           AND (d.company_id = $2 OR d.company_id = 0)
                           AND (d.user_id = $3 OR d.user_id IS NULL OR d.user_id = 0)
@@ -502,8 +505,11 @@ export function createParameterDocumentService({
 
                 const templateResult = await client.query(
                     `
-                        SELECT d.config
-                        FROM "Custom"."externalDocParameters" d
+                        SELECT t.config
+                        FROM "Custom"."parametricDocThirdPartyAccess" d
+                        JOIN "Custom"."docParametricTemplates" t
+                          ON t.id = d.template_id
+                         AND (t.company_id = d.company_id OR t.company_id = 0)
                         WHERE d.id = $1
                           AND (d.company_id = $2 OR d.company_id = 0)
                           AND (

@@ -127,6 +127,7 @@ export function ProcessAdministrationTable({
     CheckSquare,
     FormButton,
     loading,
+    loadingRows = [],
     search,
     setSearch,
     orders,
@@ -134,6 +135,7 @@ export function ProcessAdministrationTable({
     totalValue,
     selectedOrderIds,
     onToggleOrder,
+    onToggleFilteredOrders,
     onBulkAssign,
     onOpen,
     onOpenProcess,
@@ -142,6 +144,11 @@ export function ProcessAdministrationTable({
     const selectedOrderIdSet = useMemo(
         () => new Set(selectedOrderIds.map(String)),
         [selectedOrderIds]
+    );
+
+    const loadingRowIds = useMemo(
+        () => new Set(loadingRows.map(String)),
+        [loadingRows]
     );
 
     const selectedVisibleRowIds = useMemo(
@@ -200,18 +207,29 @@ export function ProcessAdministrationTable({
                 action={() => onToggleOrder(info)}
             />
         ),
-        order: ({ info }) => (
-            <button
-                type="button"
-                className="processAdministrationTableOrder"
-                onClick={() => onOpen(info)}
-            >
-                <b>Orden #{info.reference ?? info.id}</b>
-                <small>
-                    {info.itemsCount} ítem{info.itemsCount === 1 ? "" : "s"}
-                </small>
-            </button>
-        ),
+        order: ({ info }) => {
+            const isUpdating = loadingRowIds.has(String(info.id));
+
+            return (
+                <button
+                    type="button"
+                    className="processAdministrationTableOrder"
+                    onClick={() => onOpen(info)}
+                    aria-busy={isUpdating}
+                >
+                    <b>Orden #{info.reference ?? info.id}</b>
+                    <small>
+                        {info.itemsCount} ítem{info.itemsCount === 1 ? "" : "s"}
+                    </small>
+                    {isUpdating && (
+                        <small className="processAdministrationRowUpdating" role="status">
+                            <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />{" "}
+                            Actualizando esta orden…
+                        </small>
+                    )}
+                </button>
+            );
+        },
         clientName: ({ value }) => <span>{value || "Sin cliente"}</span>,
         storeName: ({ value }) => <span title={value}>{value || "—"}</span>,
         storeCode: ({ value }) => <span title={value}>{value || "—"}</span>,
@@ -286,6 +304,40 @@ export function ProcessAdministrationTable({
         paramDocReference: ({ value }) => <span title={value}>{value || "—"}</span>,
     };
 
+    const headerRenderers = {
+        select: ({ filteredResults, selectedRows, disabled: tableDisabled, loading: tableLoading }) => {
+            const filteredIds = new Set(filteredResults.map(({ id }) => String(id)));
+            const allFilteredSelected = filteredResults.length > 0
+                && filteredResults.every(({ id }) => selectedRows.some((selectedId) => String(selectedId) === String(id)));
+            const toggleFilteredSelection = (selected) => {
+                if (!tableDisabled && !tableLoading && filteredIds.size > 0) {
+                    onToggleFilteredOrders?.(filteredResults, selected);
+                }
+            };
+            return <div
+                className="processAdministrationSelectAll"
+                role="checkbox"
+                tabIndex={tableDisabled || tableLoading || filteredIds.size === 0 ? -1 : 0}
+                aria-label="Seleccionar todas las filas filtradas"
+                aria-checked={allFilteredSelected}
+                aria-disabled={tableDisabled || tableLoading || filteredIds.size === 0}
+                onKeyDown={(event) => {
+                    if (event.key !== " " && event.key !== "Enter") return;
+                    event.preventDefault();
+                    if (!tableDisabled && !tableLoading && filteredIds.size > 0) {
+                        toggleFilteredSelection(!allFilteredSelected);
+                    }
+                }}
+            >
+                <CheckSquare
+                    title=""
+                    checked={allFilteredSelected}
+                    action={toggleFilteredSelection}
+                />
+            </div>;
+        }
+    };
+
     return (
         <section className="processAdministrationTable">
             {selectedOrderIds.length > 0 && (
@@ -304,14 +356,14 @@ export function ProcessAdministrationTable({
                     columns={reportColumns}
                     results={results}
                     loading={loading}
-                    onResultsChange={onFilteredResultsChange}
+                    onFilteredResultsChange={onFilteredResultsChange}
                     searchValue={search}
                     Row={UniversalRow}
                     getRowKey={(order) => order.id}
                     selectedRows={selectedVisibleRowIds}
-                    keepSelectedRowsVisible
                     rowHeight={76}
                     rowProps={{ renderers }}
+                    headerRenderers={headerRenderers}
                 />
             </div>
         </section>

@@ -132,7 +132,7 @@ const useDataBase = async (sentence, values, typeConsult) => {
     try {
         let result;
         try {
-            console.log(sentence,values)
+            console.log(sentence)
             result = await pool.query(sentence, values);
         } catch (err) {
             // Si la conexión se cayó (cliente muerto del pool), reintentamos UNA vez:

@@ -11,6 +11,13 @@ export const createNexoProcessReportHandler = ({ useDataBase }) => async (req, r
     if (companyId !== 7) {
         return res.status(403).json({ error: 'Este informe está disponible únicamente para la compañía 7.' });
     }
+    const rawProcessInstanceId = req.body?.process_instance_id;
+    const processInstanceId = rawProcessInstanceId == null || rawProcessInstanceId === ''
+        ? null
+        : Number(rawProcessInstanceId);
+    if (processInstanceId !== null && (!Number.isSafeInteger(processInstanceId) || processInstanceId <= 0)) {
+        return res.status(400).json({ error: 'process_instance_id debe ser un identificador válido.' });
+    }
     try {
         const sentence = `
             SELECT
@@ -157,9 +164,19 @@ export const createNexoProcessReportHandler = ({ useDataBase }) => async (req, r
             WHERE document.company_id = $1
                 AND document.document_type = 'Client Order'
                 AND document.status = 'active'
+                AND (
+                    $2::bigint IS NULL
+                    OR document.instance_id = $2
+                    OR EXISTS (
+                        SELECT 1
+                        FROM "Ecosystem".docs_instances changed_instance
+                        WHERE changed_instance.doc_id = document.id
+                            AND changed_instance.instance_id = $2
+                    )
+                )
             ORDER BY document.created_at DESC, document.id DESC;
         `;
-        const result = await useDataBase(sentence, [companyId], 1);
+        const result = await useDataBase(sentence, [companyId, processInstanceId], 1);
         return res.status(200).json(result);
     } catch (error) {
         console.error('Error al cargar informe NEXO 360:', error);

@@ -126,6 +126,14 @@ export function ProcessAdministrationReport({ appInfo, useAlert }) {
         );
     };
 
+    const toggleFilteredOrders = (filteredOrders, shouldSelect) => {
+        const filteredIds = new Set(filteredOrders.map(({ id }) => String(id)));
+        setSelectedOrderIds((current) => {
+            if (!shouldSelect) return current.filter((id) => !filteredIds.has(String(id)));
+            return [...new Set([...current.map(String), ...filteredIds])];
+        });
+    };
+
     const getSelectedOrders = () =>
         report.orders.filter(({ id }) => selectedOrderIdSet.has(String(id)));
 
@@ -371,6 +379,7 @@ export function ProcessAdministrationReport({ appInfo, useAlert }) {
                 CheckSquare={CheckSquare}
                 FormButton={FormButton}
                 loading={report.loading}
+                loadingRows={report.loadingRows}
                 search={report.search}
                 setSearch={report.setSearch}
                 orders={visibleOrders}
@@ -379,6 +388,7 @@ export function ProcessAdministrationReport({ appInfo, useAlert }) {
                 total={report.orders.length}
                 selectedOrderIds={selectedOrderIds}
                 onToggleOrder={toggleOrder}
+                onToggleFilteredOrders={toggleFilteredOrders}
                 onBulkAssign={openActionsPannel}
                 onOpen={openClientOrder}
                 onOpenProcess={openProcess}
