@@ -1795,7 +1795,19 @@ inventoryController.getServicesMovements = (req,res)=>{
                 ac.name AS tax_name,
 
                 c_exit.account_id AS exit_account,
-                c_entry.account_id AS entry_account
+                c_entry.account_id AS entry_account,
+
+                -- Preset al que pertenece el ítem; NULL en ítems sueltos.
+                pm.id AS preset_movement_id,
+                pm.preset_id,
+                pm.preset_name,
+                pm.quantity AS preset_quantity,
+                pm.parameters AS preset_parameters,
+                pm.description AS preset_description,
+                pm.source_preset_movement_id,
+                pml.component_units,
+                pml.calc_basis,
+                pml.factor AS calc_factor
 
             FROM
                 "Inventory".services_movement AS sm
@@ -1824,6 +1836,18 @@ inventoryController.getServicesMovements = (req,res)=>{
                 "Ecosystem".concepts AS c_entry
             ON
                 ps.entry_concept = c_entry.id
+
+            -- service_movement_id es único: estos JOIN no duplican ítems.
+            LEFT JOIN
+                "Inventory".preset_movement_lines AS pml
+            ON
+                pml.service_movement_id = sm.id
+
+            LEFT JOIN
+                "Inventory".preset_movements AS pm
+            ON
+                pm.id = pml.preset_movement_id
+                AND pm.company_id = sm.company_id
 
             ${whereQuery}
 
