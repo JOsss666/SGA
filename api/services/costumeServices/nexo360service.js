@@ -181,7 +181,133 @@ export function createNexo360Service({ withTransaction, registerDocument, regist
         `, [doc_id, order.id]);
         return { ...order, instance_id: orderContext.instance_id ?? null, step_instance: orderContext.step_id ?? null, subprocess };
     }
-    return { generateClientOrder, transformPresets, createCaralNexo360Order };
+
+    async function create4KDeliveryOrder({ payload, context, doc_id }, { client }) {
+        const values = payload?.values ?? {};
+        const parentInstanceIds = Array.isArray(values.parentInstanceIds)
+            ? [
+                  ...new Set(
+                      values.parentInstanceIds.map((value, index) =>
+                          id(value, `parentInstanceIds[${index}]`)
+                      )
+                  ),
+              ]
+            : [];
+
+        if (!parentInstanceIds.length || parentInstanceIds.length > 100) {
+            fail(
+                'La orden de entrega debe incluir entre 1 y 100 órdenes de producción.',
+                422
+            );
+        }
+
+        const deliveryNumber = String(values.deliveryNumber ?? '').trim();
+        const deliveredBy = String(values.authorizedName ?? '').trim();
+        const deliveryDate = String(values.deliveryDate ?? '').trim();
+        const deliveryTime = String(values.deliveryTime ?? '').trim();
+
+        if (!deliveryNumber) {
+            fail('El número de la orden de entrega es obligatorio.');
+        }
+        if (!deliveredBy) {
+            fail('El nombre de quien entrega es obligatorio.');
+        }
+        if (!deliveryDate) {
+            fail('La fecha de entrega es obligatoria.');
+        }
+
+        const instanceResult = await client.query(
+            `
+                SELECT
+                    id::text AS instance_id,
+                    process_id::text AS process_id
+                FROM "Process".process_instance
+                WHERE company_id = $1
+                  AND id = ANY($2::bigint[])
+                  AND parent_id IS NULL
+                ORDER BY id;
+            `,
+            [context.company_id, parentInstanceIds]
+        );
+
+        if (instanceResult.rows.length !== parentInstanceIds.length) {
+            fail(
+                'Una o más órdenes de producción no existen para esta empresa.',
+                404
+            );
+        }
+
+        const processIds = [
+            ...new Set(instanceResult.rows.map(({ process_id }) => process_id)),
+        ];
+
+        const deliveryStepResult = await client.query(
+            `
+                SELECT DISTINCT ON (process_id)
+                    process_id::text AS process_id,
+                    id::text AS step_id
+                FROM "Process".process_steps
+                WHERE company_id = $1
+                  AND process_id = ANY($2::bigint[])
+                  AND LOWER(BTRIM(name)) = LOWER($3)
+                ORDER BY process_id, "order" ASC, id ASC;
+            `,
+            [context.company_id, processIds, 'Entregado a cliente']
+        );
+
+        const deliveryStepByProcess = new Map(
+            deliveryStepResult.rows.map(({ process_id, step_id }) => [
+                process_id,
+                step_id,
+            ])
+        );
+
+        const instancesWithoutDeliveryStep = instanceResult.rows.filter(
+            ({ process_id }) => !deliveryStepByProcess.has(process_id)
+        );
+
+        if (instancesWithoutDeliveryStep.length) {
+            fail(
+                `No se encontró el paso "Entregado a cliente" en el proceso de la(s) orden(es) ${instancesWithoutDeliveryStep
+                    .map(({ instance_id }) => `#${instance_id}`)
+                    .join(', ')}. La orden de entrega no se registró.`,
+                409
+            );
+        }
+
+        const linked = await linkDocumentInstances(
+            doc_id,
+            {
+                company_id: context.company_id,
+                // Se muestra bajo "Entregado a cliente" en la línea de tiempo,
+                // sin modificar process_instance.step_id ni avanzar el proceso.
+                instances: instanceResult.rows.map(({ instance_id, process_id }) => ({
+                    instance_id,
+                    step_id: deliveryStepByProcess.get(process_id),
+                })),
+            },
+            { client }
+        );
+
+        if (linked?.status !== 'OK') {
+            fail('No se pudo vincular la orden de entrega con los procesos.', 500);
+        }
+
+        return {
+            id: doc_id,
+            doc_id,
+            deliveryNumber,
+            deliveredBy,
+            receiverName: String(values.receiverName ?? '').trim() || null,
+            deliveryDate,
+            deliveryTime: deliveryTime || null,
+            linkedInstances: instanceResult.rows.map(({ instance_id }) => instance_id),
+            linkedStep: 'Entregado a cliente',
+        };
+    }
+    return { generateClientOrder, transformPresets, createCaralNexo360Order, create4KDeliveryOrder };
 }
 
 export default createNexo360Service;
+
+

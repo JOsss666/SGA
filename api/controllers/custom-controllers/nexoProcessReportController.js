@@ -31,7 +31,12 @@ export const createNexoProcessReportHandler = ({ useDataBase }) => async (req, r
                 document.created_at AT TIME ZONE (${companyTimeZoneSql('$1')}) AS created_at_local,
                 ${companyTimeZoneSql('$1')} AS business_time_zone,
                 document."thirdParty_id" AS "thirdPartyId",
-                COALESCE(parent_process.client_name, customer.names) AS "clientName",
+                document.store_id AS "storeId",
+                COALESCE(NULLIF(customer.corporative_name, ''), parent_process.client_name, CONCAT_WS(' ', customer.names, customer."lastNames")) AS "clientName",
+                CONCAT_WS(' ', customer.names, customer."lastNames") AS "clientContact",
+                customer.indentification_number AS "clientTaxId",
+                customer.phone AS "clientPhone",
+                customer.address AS "clientAddress",
                 store.name AS store,
                 COALESCE(document.status, 'active') AS document_status,
                 COALESCE(items.components, '[]'::json) AS components,
@@ -82,6 +87,7 @@ export const createNexoProcessReportHandler = ({ useDataBase }) => async (req, r
                     JSON_AGG(JSON_BUILD_OBJECT(
                         'id', movement.id,
                         'name', COALESCE(service.name, 'Ítem de producción'),
+                        'units', movement.units,
                         'provider', supplier.names,
                         'workOrder', delegation_document."ownSerial",
                         'status', CASE WHEN assignment.id IS NULL THEN 'Por asignar' ELSE 'Asignado' END
@@ -177,3 +183,4 @@ export const createNexoProcessReportHandler = ({ useDataBase }) => async (req, r
         return res.status(500).json({ error: 'No fue posible cargar el informe NEXO 360.' });
     }
 };
+    
