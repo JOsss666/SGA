@@ -11,11 +11,21 @@ import { LoadingSpace } from "../containers/LoadingSpace";
 import { FileInput } from "./FileInput";
 import { FormButton } from "./FormButton";
 import { FacturationOrderPreview } from "./facturationOrderPreview";
+import { SelectOptions } from "./SelectOptions";
+import { PresetItemsList } from "./presetItemsList";
+import { buildPresetPreviewLines } from "./presetPreviewLines";
 
 const getAllowedIds = (access) => {
     if (!access || access.overAll === true) return undefined;
     return Array.isArray(access.enabled) ? access.enabled : [];
 };
+
+const CONTENT_MODES = [
+    // SelectOptions muestra el valor elegido, por eso coincide con el texto.
+    {text:'Por ítem',value:'Por ítem'},
+    {text:'Por presets',value:'Por presets'}
+];
+const PRESET_MODE = 'Por presets';
 
 const getLocalDate = () => {
     const date = new Date();
@@ -27,7 +37,7 @@ const getLocalDate = () => {
 export function FormNewFacturationOrder({clientOrders} = {}){
     const {appInfo,userInfo,userConfig} = useAppInfo();
     const {addNotification} = useNotifications();
-    const {popInAlert} = useAlert();
+    const {popInAlert,popOutAlert} = useAlert();
 
     const [loading,setLoading] = useState(false);
     const [loadingItems,setLoadingItems] = useState(false);
@@ -42,6 +52,9 @@ export function FormNewFacturationOrder({clientOrders} = {}){
     const [selectedInstanceIds,setSelectedInstanceIds] = useState([]);
     const [creating,setCreating] = useState(false);
     const [resetKey,setResetKey] = useState(0);
+    const [contentMode,setContentMode] = useState('Por ítem');
+    // Respuesta de getDocumentPresets por documento: { [doc_id]: data | { error } }.
+    const [presetViews,setPresetViews] = useState({});
 
     const [info,setInfo] = useState({
         thirdParty_id:null,
@@ -306,6 +319,50 @@ export function FormNewFacturationOrder({clientOrders} = {}){
         await addDocuments([document]);
     };
 
+    const getPresetView = async (documentId) => {
+        try{
+            const res = await postInfo('/inventory/getDocumentPresets',{
+                company_id:appInfo.company_id,
+                doc_id:documentId
+            });
+            if(res?.status !== 'OK') throw new Error(res?.message);
+            return res.data;
+        }catch(error){
+            console.error('Error al consultar los presets de la orden:',error);
+            return {error:error?.message || 'No se pudieron consultar los presets de esta orden.'};
+        }
+    };
+
+    // Solo en modo presets se consulta la agrupación de las órdenes que aún no la tienen.
+    useEffect(() => {
+        if(contentMode !== PRESET_MODE) return undefined;
+        const pending = itemBlocks
+            .map(block => `${block.docInfo?.id}`)
+            .filter(documentId => !presetViews[documentId]);
+        if(pending.length === 0) return undefined;
+
+        let active = true;
+        Promise.all(pending.map(async documentId => [documentId,await getPresetView(documentId)]))
+            .then(entries => {
+                if(active) setPresetViews(previous => ({...previous,...Object.fromEntries(entries)}));
+            });
+        return () => { active = false; };
+        // getPresetView depende únicamente de la compañía activa.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    },[contentMode,itemBlocks,presetViews]);
+
+    const handleContentMode = (mode) => {
+        // Al volver a elegir presets se reintentan las consultas que fallaron.
+        setPresetViews(previous => Object.fromEntries(
+            Object.entries(previous).filter(([,view]) => !view.error)
+        ));
+        setContentMode(mode);
+    };
+
+    const removeBlock = (documentId) => {
+        setItemBlocks(previous => previous.filter(block => `${block.docInfo?.id}` !== `${documentId}`));
+    };
+
     const paymentSummary = itemBlocks.reduce((summary,block) => {
         block.items.forEach(item => {
             const units = Number(item.units) || 0;
@@ -357,10 +414,27 @@ export function FormNewFacturationOrder({clientOrders} = {}){
             return;
         }
 
+        // La vista previa respeta el modo elegido: por presets muestra una línea por preset.
+        const byPreset = contentMode === PRESET_MODE;
+        if(byPreset && itemBlocks.some(block => {
+            const view = presetViews[`${block.docInfo?.id}`];
+            return !view || view.error;
+        })){
+            addNotification?.({
+                type:'error',
+                title:'Presets no disponibles',
+                description:'Espera a que carguen los presets de todas las órdenes o cambia a modo por ítem.'
+            });
+            return;
+        }
+
         popInAlert(<FacturationOrderPreview data={{
             docInfo:info,
             thirdParty_id:info.thirdParty_id,
-            items:itemBlocks.flatMap(block => block.items.map(item => ({
+            items:itemBlocks.flatMap(block => (byPreset
+                ? buildPresetPreviewLines(presetViews[`${block.docInfo?.id}`],block.items)
+                : block.items
+            ).map(item => ({
                 ...item,
                 sourceDocument:block.docInfo?.ownSerial || block.docInfo?.id
             }))),
@@ -373,7 +447,8 @@ export function FormNewFacturationOrder({clientOrders} = {}){
         }} />);
     };
 
-    const resetForm = () => {g
+    const resetForm = () => {
+        popOutAlert();
         setInfo(previous => ({
             ...previous,
             selectedDocs:[],
@@ -384,6 +459,7 @@ export function FormNewFacturationOrder({clientOrders} = {}){
         }));
         setSelectedInstanceIds([]);
         setItemBlocks([]);
+        setPresetViews({});
         setSelectionKey(previous => previous + 1);
         setResetKey(previous => previous + 1);
     };
@@ -409,8 +485,12 @@ export function FormNewFacturationOrder({clientOrders} = {}){
                 description:info.description,
                 attached:info.attached,
                 source_doc_ids:itemBlocks.map(block => block.docInfo?.id),
+                // Modo con el que se creó: así se mostrará la orden guardada.
+                content_view:contentMode === PRESET_MODE ? 'presets' : 'items',
                 instances:selectedInstanceIds.map(id => ({id})),
                 items:itemBlocks.flatMap(block => block.items.map(item => ({
+                    // Origen del ítem: permite conservar su preset en la orden nueva.
+                    source_movement_id:item.id,
                     service_id:item.service_id ?? item.product_id,
                     units:item.units,
                     unit_value:item.unit_value,
@@ -508,7 +588,31 @@ export function FormNewFacturationOrder({clientOrders} = {}){
                             {loadingItems && (
                                 <LoadingSpace title={'Cargando items...'} description={'no debe tardar mucho'}/>
                             )}
-                            {itemBlocks.length > 0 ? (
+                            {itemBlocks.length > 0 && (
+                                <div className="facturationOrderModeHeader">
+                                    <p>
+                                        <i className="bi bi-info-circle-fill" aria-hidden="true"/>
+                                        <span>Seleccione cómo quiere ver el contenido de la orden</span>
+                                    </p>
+                                    <SelectOptions
+                                        title={'Modo'}
+                                        objectC={true}
+                                        defaultValue={CONTENT_MODES.find(option => option.value === contentMode)}
+                                        options={CONTENT_MODES}
+                                        action={handleContentMode}
+                                        disabled={disabled || loadingItems}
+                                    />
+                                </div>
+                            )}
+                            {itemBlocks.length > 0 && contentMode === PRESET_MODE ? (
+                                <PresetItemsList
+                                    title={'Presets incluidos en la prefactura'}
+                                    blocks={itemBlocks}
+                                    views={presetViews}
+                                    onRemoveBlock={removeBlock}
+                                    disabled={disabled || loadingItems}
+                                />
+                            ) : itemBlocks.length > 0 ? (
                                 <ItemsList
                                     title={'Ítems incluidos en la prefactura'}
                                     blocks={itemBlocks}

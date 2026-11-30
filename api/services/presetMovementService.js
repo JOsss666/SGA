@@ -2,6 +2,7 @@
 // componentes, precios y registro de la agrupación (preset_movements).
 // Las funciones reciben el cliente de la transacción en curso; no abren conexiones.
 import { decimal, fail, id, money } from './inputValidators.js';
+import { serviceMovementsQuery } from './serviceMovementsQuery.js';
 
 const AREA_UNITS = ['mm2', 'cm2', 'm2', 'km2', 'in2', 'ft2', 'yd2', 'm2_sheet'];
 const normalizeUnit = unit => String(unit ?? '').trim().toLowerCase();
@@ -148,11 +149,13 @@ export async function registerPresetMovements(client, { company_id, doc_id, line
     for (const line of lines) {
         const header = (await client.query(`
             INSERT INTO "Inventory".preset_movements(
-                company_id, doc_id, preset_id, preset_name, quantity, parameters, description)
-            VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)
+                company_id, doc_id, preset_id, preset_name, quantity, parameters, description,
+                source_preset_movement_id)
+            VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8)
             RETURNING id;
         `, [company_id, doc_id, line.preset_id, line.preset_name, line.quantity,
-            JSON.stringify(line.parameters), line.description])).rows[0];
+            JSON.stringify(line.parameters), line.description,
+            line.source_preset_movement_id ?? null])).rows[0];
         if (!header?.id) throw new Error('No se pudo registrar el preset del documento.');
         // El JOIN garantiza que solo se agrupen ítems de esta compañía y documento.
         const inserted = await client.query(`
@@ -173,4 +176,140 @@ export async function registerPresetMovements(client, { company_id, doc_id, line
             throw new Error('No se pudieron relacionar todos los ítems con su preset.');
         }
     }
+}
+
+const sumTotals = items => money(items.reduce((sum, item) => sum + (Number(item.total) || 0), 0));
+
+// Totales del preset separados por impuesto: una factura puede necesitar una línea por tarifa.
+function taxBreakdown(items) {
+    const groups = new Map();
+    for (const item of items) {
+        const key = String(item.tax_id ?? '');
+        if (!groups.has(key)) groups.set(key, { tax_id: item.tax_id ?? null, tax_rate: item.tax_rate ?? null, items: [] });
+        groups.get(key).items.push(item);
+    }
+    return [...groups.values()].map(({ items: grouped, ...tax }) => ({ ...tax, total: sumTotals(grouped) }));
+}
+
+/**
+ * Transforma ítems (filas de serviceMovementsQuery) en presets + ítems sueltos.
+ * Cada preset conserva sus ítems originales; total y unit_value se calculan con ellos.
+ */
+export function groupByPreset(movements) {
+    const groups = new Map();
+    const items = [];
+    for (const movement of movements) {
+        if (movement.preset_movement_id == null) {
+            items.push(movement);
+            continue;
+        }
+        const key = String(movement.preset_movement_id);
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(movement);
+    }
+    const presets = [...groups.entries()]
+        .sort(([first], [second]) => (BigInt(first) < BigInt(second) ? -1 : 1))
+        .map(([presetMovementId, grouped]) => {
+            const [header] = grouped;
+            const quantity = Number(header.preset_quantity);
+            const total = sumTotals(grouped);
+            return {
+                preset_movement_id: presetMovementId,
+                preset_id: header.preset_id,
+                source_preset_movement_id: header.source_preset_movement_id,
+                name: header.preset_name,
+                description: header.preset_description,
+                quantity,
+                parameters: header.preset_parameters,
+                unit_value: money(total / quantity),
+                total,
+                taxes: taxBreakdown(grouped),
+                items: grouped
+            };
+        });
+    return { presets, items, total: sumTotals(movements) };
+}
+
+/** Recibe el doc_id de cualquier documento y devuelve { doc_id, presets, items, total }. */
+export async function getDocumentPresets(client, { company_id, doc_id }) {
+    const companyId = id(company_id, 'company_id');
+    const documentId = id(doc_id, 'doc_id');
+    const result = await client.query(
+        serviceMovementsQuery('WHERE sm.company_id = $1 AND sm.doc_id = $2'),
+        [companyId, documentId]
+    );
+    return { doc_id: documentId, ...groupByPreset(result.rows) };
+}
+
+/**
+ * Lleva los presets de los documentos de origen a un documento nuevo.
+ * items: [{ source_movement_id, movement_id, service_id, units }] del documento nuevo.
+ * Un preset se copia solo si llegan todos sus ítems en la misma proporción; la
+ * cantidad se ajusta a esa proporción. En otro caso sus ítems quedan sueltos.
+ */
+export async function copyPresetMovements(client, { company_id, doc_id, source_doc_ids, items }) {
+    const bySource = new Map();
+    for (const item of items) {
+        if (item.source_movement_id == null) continue;
+        const key = String(item.source_movement_id);
+        if (bySource.has(key)) fail('Un mismo ítem de origen no puede incluirse dos veces.', 422);
+        bySource.set(key, item);
+    }
+    if (!bySource.size) return 0;
+
+    // Se leen todas las líneas de cada preset afectado, para saber si llegó completo.
+    const result = await client.query(`
+        SELECT preset.id AS preset_movement_id, preset.preset_id, preset.preset_name, preset.quantity,
+            preset.parameters, preset.description,
+            line.service_movement_id, line.component_units, line.calc_basis, line.factor,
+            movement.service_id, movement.units
+        FROM "Inventory".preset_movements preset
+        JOIN "Inventory".preset_movement_lines line ON line.preset_movement_id = preset.id
+        JOIN "Inventory".services_movement movement
+          ON movement.id = line.service_movement_id
+         AND movement.company_id = preset.company_id AND movement.doc_id = preset.doc_id
+        WHERE preset.company_id = $1 AND preset.doc_id = ANY($3::bigint[])
+          AND preset.id IN (
+              SELECT preset_movement_id FROM "Inventory".preset_movement_lines
+              WHERE service_movement_id = ANY($2::bigint[]))
+        ORDER BY preset.id, line.service_movement_id;
+    `, [company_id, [...bySource.keys()], source_doc_ids]);
+
+    const groups = new Map();
+    for (const row of result.rows) {
+        const key = String(row.preset_movement_id);
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(row);
+    }
+
+    const lines = [];
+    const movementIds = [];
+    for (const [sourcePresetId, rows] of groups) {
+        const matched = rows.map(row => ({ row, item: bySource.get(String(row.service_movement_id)) }));
+        if (matched.some(({ item }) => !item)) continue;
+        if (matched.some(({ row, item }) => String(row.service_id) !== String(item.service_id))) {
+            fail('Un ítem no corresponde al producto de su ítem de origen.', 422);
+        }
+        const ratio = Number(matched[0].item.units) / Number(rows[0].units);
+        const sameRatio = ratio > 0 && matched.every(({ row, item }) =>
+            Math.abs(Number(item.units) - Number(row.units) * ratio) < 1e-6);
+        if (!sameRatio) continue;
+        const [header] = rows;
+        lines.push({
+            source_preset_movement_id: sourcePresetId,
+            preset_id: header.preset_id,
+            preset_name: header.preset_name,
+            quantity: Number(header.quantity) * ratio,
+            parameters: header.parameters,
+            description: header.description,
+            components: matched.map(({ row, item }) => ({
+                item_index: movementIds.push(item.movement_id) - 1,
+                component_units: row.component_units,
+                calc_basis: row.calc_basis,
+                factor: row.factor
+            }))
+        });
+    }
+    if (lines.length) await registerPresetMovements(client, { company_id, doc_id, lines, movementIds });
+    return lines.length;
 }

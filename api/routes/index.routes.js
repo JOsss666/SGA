@@ -241,6 +241,8 @@ router.post(`/inventory/getComercialProducts`,inventoryController.getComercialPr
 
 router.post('/inventory/getPresets',inventoryController.getPresets);
 
+router.post('/inventory/getDocumentPresets',inventoryController.getDocumentPresets);
+
 router.post('/inventory/createProduct',inventoryController.createProduct);
 
 router.post('/inventory/updateProduct',inventoryController.updateProduct);

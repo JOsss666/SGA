@@ -157,3 +157,11 @@ test('normaliza los adjuntos a una lista', () => {
     assert.deepEqual(normalizeAttached('a.pdf'), ['a.pdf']);
     assert.deepEqual(normalizeAttached(['a.pdf']), ['a.pdf']);
 });
+
+test('guarda el modo de visualización solo si es válido', async () => {
+    for (const [content_view, expected] of [['presets', 'presets'], ['items', 'items'], ['otro', undefined]]) {
+        const { client, find } = fixture();
+        await registerFacturationOrder(client, baseInfo({ content_view }));
+        assert.equal(JSON.parse(find('INSERT INTO "Ecosystem".documents(')[0].values[12]).content_view, expected);
+    }
+});

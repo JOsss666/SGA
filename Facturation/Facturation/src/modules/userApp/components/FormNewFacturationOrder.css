@@ -126,3 +126,29 @@
         max-width: none;
     }
 }
+
+.FormNewFacturationOrder .facturationOrderModeHeader{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1vh 2vh;
+    width: 100%;
+    padding: 1vh 2vh;
+    border-radius: 1vh;
+    background-color: var(--chatAccent);
+}
+
+.FormNewFacturationOrder .facturationOrderModeHeader p{
+    display: flex;
+    align-items: center;
+    gap: 1vh;
+    margin: 0;
+}
+
+.FormNewFacturationOrder .facturationOrderModeHeader p i,
+.FormNewFacturationOrder .facturationOrderModeHeader p span{
+    color: #fff;
+    font-size: clamp(14px,2vh,20px);
+    font-weight: 500;
+}

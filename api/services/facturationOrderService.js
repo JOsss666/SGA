@@ -1,4 +1,5 @@
 import { findDocumentRetry, saveDocumentRequest } from './customerAdvanceService.js';
+import { copyPresetMovements } from './presetMovementService.js';
 
 export const FACTURATION_ORDER_TYPE = 'Facturation Order';
 // Toda orden nace como borrador; la aprobación se controlará en una etapa posterior.
@@ -63,8 +64,11 @@ const validateRequest = (info) => {
         if (!isId(serviceId)) fail(`El ítem ${position} no tiene un producto o servicio válido.`);
         if (!Number.isInteger(units) || units <= 0) fail(`El ítem ${position} debe tener una cantidad entera mayor a cero.`);
         if (!Number.isFinite(unitValue) || unitValue < 0) fail(`El ítem ${position} tiene un valor unitario inválido.`);
+        const sourceMovementId = item?.source_movement_id ?? null;
+        if (sourceMovementId !== null && !isId(sourceMovementId)) fail(`El ítem ${position} tiene un origen inválido.`);
 
         return {
+            source_movement_id: sourceMovementId === null ? null : String(sourceMovementId),
             service_id: String(serviceId),
             units,
             unit_value: unitValue,
@@ -178,6 +182,8 @@ export async function registerFacturationOrder(client, info) {
 
     const primaryInstance = processInstances[0];
     const specialConfig = { source_documents: sourceDocIds };
+    // Preferencia de visualización elegida al crear la orden.
+    if (['items', 'presets'].includes(info.content_view)) specialConfig.content_view = info.content_view;
     const document = (await client.query(`
         INSERT INTO "Ecosystem".documents(
             company_id, store_id, "thirdParty_id", document_type, status,
@@ -204,12 +210,14 @@ export async function registerFacturationOrder(client, info) {
     if (document?.id === undefined) fail('No se pudo crear la orden de facturación.', 500);
     await saveDocumentRequest(client, requestInfo, document.id);
 
+    const movements = [];
     for (const item of items) {
-        await client.query(`
+        const inserted = await client.query(`
             INSERT INTO "Inventory".services_movement(
                 company_id, store_id, "thirdParty_id", service_id,
                 units, unit_value, total, description, instance_id, doc_id)
-            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10);
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+            RETURNING id;
         `, [
             info.company_id,
             info.store_id,
@@ -222,7 +230,13 @@ export async function registerFacturationOrder(client, info) {
             primaryInstance?.instance_id ?? null,
             document.id
         ]);
+        movements.push({ ...item, movement_id: inserted.rows?.[0]?.id });
     }
+    // Conserva los presets de las órdenes de cliente en la orden de facturación.
+    await copyPresetMovements(client, {
+        company_id: info.company_id, doc_id: document.id,
+        source_doc_ids: sourceDocIds, items: movements
+    });
 
     // Un registro por cada orden de cliente: ella es el documento principal del grupo.
     await client.query(`
