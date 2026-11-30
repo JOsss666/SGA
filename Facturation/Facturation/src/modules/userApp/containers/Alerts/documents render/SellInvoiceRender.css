@@ -47,5 +47,6 @@
 .SellInvoiceRender .spaceRender .CashReciptDesign{
     max-height: fit-content;
     height: fit-content;
+    overflow-y: visible;
     display: none;
 }

@@ -252,7 +252,7 @@ export function FormNewParameterDocument({ params, document: initialDocument, on
                 if (!source) {
                     if (!appInfo.company_id) return;
                     // App interna: se resuelve por company_id (+ user_id) contra la
-                    // plantilla guardada en "Custom"."externalDocParameters", no por
+                    // plantilla habilitada en "Custom"."parametricDocThirdPartyAccess", no por
                     // el acceso externo (accesKey), que no aplica a un usuario interno.
                     const response = await postInfo("/getParamDocsOptions", {
                         company_id: appInfo.company_id,

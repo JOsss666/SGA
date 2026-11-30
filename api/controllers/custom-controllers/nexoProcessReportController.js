@@ -11,6 +11,13 @@ export const createNexoProcessReportHandler = ({ useDataBase }) => async (req, r
     if (companyId !== 7) {
         return res.status(403).json({ error: 'Este informe está disponible únicamente para la compañía 7.' });
     }
+    const rawProcessInstanceId = req.body?.process_instance_id;
+    const processInstanceId = rawProcessInstanceId == null || rawProcessInstanceId === ''
+        ? null
+        : Number(rawProcessInstanceId);
+    if (processInstanceId !== null && (!Number.isSafeInteger(processInstanceId) || processInstanceId <= 0)) {
+        return res.status(400).json({ error: 'process_instance_id debe ser un identificador válido.' });
+    }
     try {
         const sentence = `
             SELECT
@@ -24,7 +31,12 @@ export const createNexoProcessReportHandler = ({ useDataBase }) => async (req, r
                 document.created_at AT TIME ZONE (${companyTimeZoneSql('$1')}) AS created_at_local,
                 ${companyTimeZoneSql('$1')} AS business_time_zone,
                 document."thirdParty_id" AS "thirdPartyId",
-                COALESCE(parent_process.client_name, customer.names) AS "clientName",
+                document.store_id AS "storeId",
+                COALESCE(NULLIF(customer.corporative_name, ''), parent_process.client_name, CONCAT_WS(' ', customer.names, customer."lastNames")) AS "clientName",
+                CONCAT_WS(' ', customer.names, customer."lastNames") AS "clientContact",
+                customer.indentification_number AS "clientTaxId",
+                customer.phone AS "clientPhone",
+                customer.address AS "clientAddress",
                 store.name AS store,
                 COALESCE(document.status, 'active') AS document_status,
                 COALESCE(items.components, '[]'::json) AS components,
@@ -75,6 +87,7 @@ export const createNexoProcessReportHandler = ({ useDataBase }) => async (req, r
                     JSON_AGG(JSON_BUILD_OBJECT(
                         'id', movement.id,
                         'name', COALESCE(service.name, 'Ítem de producción'),
+                        'units', movement.units,
                         'provider', supplier.names,
                         'workOrder', delegation_document."ownSerial",
                         'status', CASE WHEN assignment.id IS NULL THEN 'Por asignar' ELSE 'Asignado' END
@@ -151,12 +164,23 @@ export const createNexoProcessReportHandler = ({ useDataBase }) => async (req, r
             WHERE document.company_id = $1
                 AND document.document_type = 'Client Order'
                 AND document.status = 'active'
+                AND (
+                    $2::bigint IS NULL
+                    OR document.instance_id = $2
+                    OR EXISTS (
+                        SELECT 1
+                        FROM "Ecosystem".docs_instances changed_instance
+                        WHERE changed_instance.doc_id = document.id
+                            AND changed_instance.instance_id = $2
+                    )
+                )
             ORDER BY document.created_at DESC, document.id DESC;
         `;
-        const result = await useDataBase(sentence, [companyId], 1);
+        const result = await useDataBase(sentence, [companyId, processInstanceId], 1);
         return res.status(200).json(result);
     } catch (error) {
         console.error('Error al cargar informe NEXO 360:', error);
         return res.status(500).json({ error: 'No fue posible cargar el informe NEXO 360.' });
     }
 };
+    

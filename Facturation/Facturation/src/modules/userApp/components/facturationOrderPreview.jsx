@@ -3,6 +3,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { useAppInfo } from '../../../context/context';
 import { moneyFormat, postInfo } from '../../../utils/functions';
 import './facturationOrderPreview.css';
+import { buildPresetPreviewLines } from './presetPreviewLines';
 
 const currency = value => `$ ${moneyFormat(Number(value) || 0)}`;
 
@@ -20,6 +21,15 @@ const getCustomerName = thirdParty => thirdParty.names
     || [thirdParty.first_name, thirdParty.second_name, thirdParty.first_surname, thirdParty.second_surname]
         .filter(Boolean).join(' ')
     || '--';
+
+const parseSpecialConfig = (value) => {
+    if (typeof value !== 'string') return value ?? {};
+    try {
+        return JSON.parse(value) ?? {};
+    } catch {
+        return {};
+    }
+};
 
 // `variant`: 'sale' (prefactura al cliente) o 'purchase' (orden de compra al proveedor).
 // Comparten diseño; solo cambian los textos del encabezado y de las etiquetas.
@@ -57,6 +67,23 @@ export function FacturationOrderPreview({ data, documentId, documentType = 'Clie
                         doc_id:currentDoc.id
                     });
                     currentItems = itemResponse?.[0] ? itemResponse[1] ?? [] : [];
+
+                    // La orden guardada se muestra como se creó. Sin modo guardado, por
+                    // presets si los tiene. Si la consulta falla quedan los ítems.
+                    if (documentType === 'Facturation Order'
+                        && parseSpecialConfig(currentDoc.specialConfig).content_view !== 'items') {
+                        try {
+                            const presetResponse = await postInfo('/inventory/getDocumentPresets', {
+                                company_id:appInfo.company_id,
+                                doc_id:currentDoc.id
+                            });
+                            if (presetResponse?.status === 'OK' && presetResponse.data.presets.length > 0) {
+                                currentItems = buildPresetPreviewLines(presetResponse.data, currentItems);
+                            }
+                        } catch (presetError) {
+                            console.error('No fue posible consultar los presets del documento:', presetError);
+                        }
+                    }
                 }
 
                 const thirdPartyId = currentDoc?.thirdParty_id ?? data?.thirdParty_id;

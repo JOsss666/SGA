@@ -241,6 +241,8 @@ router.post(`/inventory/getComercialProducts`,inventoryController.getComercialPr
 
 router.post('/inventory/getPresets',inventoryController.getPresets);
 
+router.post('/inventory/getDocumentPresets',inventoryController.getDocumentPresets);
+
 router.post('/inventory/createProduct',inventoryController.createProduct);
 
 router.post('/inventory/updateProduct',inventoryController.updateProduct);
@@ -475,7 +477,9 @@ router.post('/analytics/getProcessStepsCycleTime',AnalyticController.getProcessS
         requireTrustedOrigin,
         nexo360Controller.getProcessAdministrationReport, sessionErrorHandler);
 
-
+    router.post( "/nexo360/registerDeliveryOrder",express.json({ limit: "2mb", strict: true }),
+        requireTrustedOrigin,
+        nexo360Controller.registerDeliveryOrder, sessionErrorHandler);
 
     // EXTERNAL SERVICES
 

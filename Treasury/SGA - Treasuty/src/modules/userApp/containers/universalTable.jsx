@@ -56,6 +56,7 @@ export function UniversalTable({
     selectedRows = [],
     getRowKey,
     rowProps = {},
+    headerRenderers = {},
     onFilteredResultsChange,
     fitColumnsToContent = false,
     emptyMessage = 'No hay resultados disponibles'
@@ -355,30 +356,34 @@ export function UniversalTable({
                                 }}
                                 data-status={column.status ?? undefined}
                             >
-                                <button
-                                    className="universalTableSortButton"
-                                    type="button"
-                                    disabled={disabled || loading || column.sortable === false}
-                                    onClick={() => handleSort(column)}
-                                >
-                                    <span>{column.label}</span>
-                                    <i
-                                        className={`${isSorted? 'sortedColumIcon':''} ${isSorted
-                                            ? `fa-solid fa-arrow-${sortConfig.order === 'ASC' ? 'down' : 'up'}-short-wide`
-                                            : 'bi bi-caret-down'}`}
-                                        aria-hidden="true"
-                                    />
-                                </button>
-                                <button
-                                    className={`universalTableFilterButton${isFiltered ? ' active' : ''}`}
-                                    type="button"
-                                    disabled={disabled || loading || column.filterable === false}
-                                    aria-label={`Filtrar columna ${column.label}`}
-                                    aria-expanded={openFilterKey === column.key}
-                                    onClick={(event) => openColumnFilter(event, column.key)}
-                                >
-                                    <i className="bi bi-funnel"/>
-                                </button>
+                                {headerRenderers[column.key]
+                                    ? headerRenderers[column.key]({ column, filteredResults, selectedRows, disabled, loading })
+                                    : <>
+                                        <button
+                                            className="universalTableSortButton"
+                                            type="button"
+                                            disabled={disabled || loading || column.sortable === false}
+                                            onClick={() => handleSort(column)}
+                                        >
+                                            <span>{column.label}</span>
+                                            <i
+                                                className={`${isSorted? 'sortedColumIcon':''} ${isSorted
+                                                    ? `fa-solid fa-arrow-${sortConfig.order === 'ASC' ? 'down' : 'up'}-short-wide`
+                                                    : 'bi bi-caret-down'}`}
+                                                aria-hidden="true"
+                                            />
+                                        </button>
+                                        <button
+                                            className={`universalTableFilterButton${isFiltered ? ' active' : ''}`}
+                                            type="button"
+                                            disabled={disabled || loading || column.filterable === false}
+                                            aria-label={`Filtrar columna ${column.label}`}
+                                            aria-expanded={openFilterKey === column.key}
+                                            onClick={(event) => openColumnFilter(event, column.key)}
+                                        >
+                                            <i className="bi bi-funnel"/>
+                                        </button>
+                                    </>}
                             </div>
                         );
                     })}

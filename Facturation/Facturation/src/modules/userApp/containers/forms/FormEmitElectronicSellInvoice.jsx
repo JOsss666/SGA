@@ -187,12 +187,22 @@ export function FormEmitElectronicSellInvoice(){
                 onClick:()=> bill.public_url && window.open(bill.public_url,'_blank','noopener,noreferrer')
             });
         } catch (error) {
+            const providerDetails = error?.errors == null
+                ? null
+                : typeof error.errors === 'string'
+                    ? error.errors
+                    : JSON.stringify(error.errors);
+            const errorDescription = error?.providerAccepted
+                ? 'Factus aceptó la factura, pero SGA no confirmó su asociación. Consulta el documento antes de intentar otra emisión.'
+                : [
+                    error?.message ?? 'Intenta nuevamente o consulta el estado de la factura en Factus.',
+                    error?.providerStatus ? `Código de Factus: ${error.providerStatus}` : null,
+                    providerDetails ? `Detalles: ${providerDetails}` : null
+                ].filter(Boolean).join('\n');
             addNotification({
                 type:'error',
                 title:'No se pudo emitir la factura electrónica',
-                description:error?.providerAccepted
-                    ? 'Factus aceptó la factura, pero SGA no confirmó su asociación. Vuelve a consultar el documento antes de intentar otra emisión.'
-                    : (error?.message ?? 'Intenta nuevamente o consulta el estado de la factura en Factus.')
+                description:errorDescription
             });
         } finally {
             setLoading(false);

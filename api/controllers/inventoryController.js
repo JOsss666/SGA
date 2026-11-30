@@ -1,4 +1,6 @@
-import { useDataBase } from "../app.js";
+import { useDataBase, withTransaction } from "../app.js";
+import { serviceMovementsQuery } from "../services/serviceMovementsQuery.js";
+import { getDocumentPresets } from "../services/presetMovementService.js";
 import productsServicesService from "../services/productsServicesService.js";
 const inventoryController = {};
 
@@ -1779,58 +1781,7 @@ inventoryController.getServicesMovements = (req,res)=>{
         ? `WHERE ${whereClauses.join(" AND ")}`
         : "";
 
-        let sentence = `
-            SELECT
-                sm.*,
-
-                ps.name AS service_name,
-                ps.img AS service_img,
-                ps.units AS service_units,
-                ps.type,
-
-                ps.tax_id,
-                t.rate AS tax_rate,
-                t.account_id AS tax_account,
-                t.base AS tax_base,
-                ac.name AS tax_name,
-
-                c_exit.account_id AS exit_account,
-                c_entry.account_id AS entry_account
-
-            FROM
-                "Inventory".services_movement AS sm
-
-            LEFT JOIN
-                "Inventory"."products&services" AS ps
-            ON
-                sm.service_id = ps.id
-
-            LEFT JOIN
-                "Ecosystem".taxes AS t
-            ON
-                ps.tax_id = t.id
-
-            LEFT JOIN
-                "Ecosystem".contable_accounts AS ac
-            ON
-                t.account_id = ac.id
-
-            LEFT JOIN
-                "Ecosystem".concepts AS c_exit
-            ON
-                ps.exit_concept = c_exit.id
-
-            LEFT JOIN
-                "Ecosystem".concepts AS c_entry
-            ON
-                ps.entry_concept = c_entry.id
-
-            ${whereQuery}
-
-            ORDER BY
-                ps.order_index ASC,
-                ps.name ASC;
-        `;
+        const sentence = serviceMovementsQuery(whereQuery);
 
         let consulta = await useDataBase(sentence,values,1);
 
@@ -1849,6 +1800,22 @@ inventoryController.getServicesMovements = (req,res)=>{
 
         res.end(JSON.stringify(err));
     });
+}
+
+// Ítems de un documento agrupados por preset; los que no pertenecen a uno van en items.
+inventoryController.getDocumentPresets = async (req, res) => {
+    try {
+        const info = await readJsonBody(req);
+        const data = await withTransaction(client => getDocumentPresets(client, info));
+        sendJson(res, 200, { status: 'OK', data });
+    } catch (err) {
+        console.error('Error en getDocumentPresets:', err);
+        const statusCode = err.statusCode ?? 500;
+        sendJson(res, statusCode, {
+            status: 'Error',
+            message: statusCode < 500 ? err.message : 'No fue posible consultar los presets del documento.'
+        });
+    }
 }
 
 inventoryController.updatePricesList = (req, res) => {

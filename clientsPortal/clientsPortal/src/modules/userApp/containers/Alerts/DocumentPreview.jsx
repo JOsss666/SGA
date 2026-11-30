@@ -65,7 +65,7 @@ export function DocumentPreview({data}){
         <div className="DocumentPreview">
             <header>
                 <div className="docInfo">
-                    <i class="fa-solid fa-file-code "/>
+                    <i className="fa-solid fa-file-code "/>
                     <strong>{`${info.doc_type} # ${info.ownSerial}`}</strong>
                     <span>{formatDate(info.created_at)}</span>
                 </div>

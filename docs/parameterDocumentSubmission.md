@@ -38,7 +38,9 @@ La compañía y la plantilla permitida se resuelven con el acceso externo vigent
 `destiny` debe coincidir con el configurado en la plantilla de la base de datos y
 existir en la lista de acciones del backend. No se ejecutan rutas dinámicas.
 
-La plantilla de `Custom.externalDocParameters` necesita configurar `execution`:
+Las plantillas viven en `Custom.docParametricTemplates` y los permisos por usuario
+o tercero en `Custom.parametricDocThirdPartyAccess`. `paramdoc_id` es el `id` del
+acceso, no el de la plantilla. La plantilla necesita configurar `execution`:
 
 ```json
 {

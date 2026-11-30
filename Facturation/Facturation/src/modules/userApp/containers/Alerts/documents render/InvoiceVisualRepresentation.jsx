@@ -3,6 +3,7 @@ import { useAppInfo } from '../../../../../context/context';
 import { moneyFormat, postInfo } from '../../../../../utils/functions';
 import { LoadingAppDataPage } from '../../LoadingAppDataPage';
 import './InvoiceVisualRepresentation.css';
+import { buildPresetPreviewLines } from '../../../components/presetPreviewLines';
 
 const formatInvoiceDate = (value) => {
     if (!value) return '--';
@@ -84,7 +85,30 @@ export function InvoiceVisualRepresentation({id}) {
                 setThirdPartyInfo(thirdPartyResponse?.[0] ? thirdPartyResponse[1]?.[0] ?? {} : {});
                 setPayments(paymentResponse?.[0] ? paymentResponse[1] ?? [] : []);
                 setElectronicInfo(electronicResponse?.[0] ? electronicResponse[1]?.[0] ?? {} : {});
-                setItems(serviceResponses.flatMap((response) => response?.[0] ? response[1] ?? [] : []));
+                let orderItems = serviceResponses.map((response) => response?.[0] ? response[1] ?? [] : []);
+
+                // La factura creada por presets se muestra igual. Si la consulta falla quedan los ítems.
+                const specialConfig = typeof invoice.specialConfig === 'string'
+                    ? invoice.specialConfig
+                    : JSON.stringify(invoice.specialConfig ?? {});
+                if (/"content_view":\s*"presets"/.test(specialConfig)) {
+                    orderItems = await Promise.all(clientOrders.map(async (order, index) => {
+                        try {
+                            const presetResponse = await postInfo('/inventory/getDocumentPresets', {
+                                company_id: appInfo.company_id,
+                                doc_id: order.id
+                            });
+                            return presetResponse?.status === 'OK'
+                                ? buildPresetPreviewLines(presetResponse.data, orderItems[index])
+                                : orderItems[index];
+                        } catch (presetError) {
+                            console.error('No fue posible consultar los presets de la orden:', presetError);
+                            return orderItems[index];
+                        }
+                    }));
+                    if (!active) return;
+                }
+                setItems(orderItems.flat());
             } catch (loadError) {
                 if (active) setError(loadError.message || 'No fue posible cargar la factura.');
             } finally {

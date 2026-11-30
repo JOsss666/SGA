@@ -26,6 +26,7 @@ import { FormNewFacturationOrder } from "../components/FormNewFacturationOrder";
 import { FormNewPurchaseOrder } from "./forms/FormNewPurchaseOrder";
 import { NewOptions } from "../components/newOptions";
 import { WarningOpenCashBox } from "../components/WarningOpenCashBox";
+import { FormDeliveryOrder } from "../../../../../../costume-modules/nexo360/src/containers/FormDeliveryOrder";
 
 export function New(){
     const {userConfig,appInfo,userInfo, appConfig} = useAppInfo();
@@ -202,6 +203,12 @@ export function New(){
             icon:<i className="bi bi-file-earmark-code-fill" />,
             action:() => popInAlert(<FormNewParameterDocument params={element} />)
         })),
+        ...(String(appInfo?.company_id) === '7' ? [{
+            id:'new-delivery-order',
+            text:'Orden de entrega',
+            icon:<i className="bi bi-truck"/>,
+            action:() => popInAlert(<FormDeliveryOrder onCancel={popOutAlert} />)
+        }] : []),
         ...(appConfig?.access?.services?.personalized?.['custom-modules']?.['z&j_clicksControl']?.access ? [
             {
                 id:'machine-use-report',
@@ -214,7 +221,7 @@ export function New(){
                 text:'Registro de clicks',
                 icon:<i className="fa-solid fa-arrow-pointer" />,
                 action:() => popInAlert(<FormClicksControl appInfo={appInfo} userConfig={userConfig} userInfo={userInfo} popOutAlert={popOutAlert} />)
-            }
+            },
         ] : [])
     ];
 
