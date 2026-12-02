@@ -86,7 +86,8 @@ export function FormNewBankAccount({ info = {}, reloadFun }) {
 
                 const accounts = ledgerRows.filter(
                     (account) =>
-                        String(account.company_id) === String(appInfo.company_id)
+                           String(account.company_id) === String(appInfo.company_id) ||
+                           String(account.company_id) === "0"   
                 
                 );
 
