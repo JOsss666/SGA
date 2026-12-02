@@ -5,7 +5,11 @@ import sellInvoiceService from "../services/sellInvoiceService.js";
 import cashReceiptService from "../services/cashReceiptService.js";
 import purchaseService from "../services/purchaseService.js";
 import utilsController from "./utilsController.js";
+import { createFacturationOrderService } from "../services/facturationOrderService.js";
+import { createPurchaseOrderService } from "../services/purchaseOrderService.js";
 const facturationController = {};
+const facturationOrderService = createFacturationOrderService({ withTransaction: utilsController.withTransaction });
+const purchaseOrderService = createPurchaseOrderService({ withTransaction: utilsController.withTransaction });
 
 
 facturationController.newClientOrder = (req,res)=>{
@@ -88,6 +92,42 @@ facturationController.newClientOrder = (req,res)=>{
     })
 }
 
+
+facturationController.newFacturationOrder = (req,res)=>{
+    utilsController.readJsonBody(req)
+        .then(async(info)=>{
+            const result = await facturationOrderService.register(info);
+            res.writeHead(200, {'Content-Type':'application/json'});
+            res.end(JSON.stringify(result));
+        })
+        .catch((err)=>{
+            console.error("Error al crear la orden de facturación:", err);
+            const statusCode = err.statusCode ?? 500;
+            res.writeHead(statusCode, {'Content-Type':'application/json'});
+            res.end(JSON.stringify({
+                status: "Error",
+                message: statusCode < 500 ? err.message : "No se pudo crear la orden de facturación."
+            }));
+        });
+}
+
+facturationController.newPurchaseOrder = (req,res)=>{
+    utilsController.readJsonBody(req)
+        .then(async(info)=>{
+            const result = await purchaseOrderService.register(info);
+            res.writeHead(200, {'Content-Type':'application/json'});
+            res.end(JSON.stringify(result));
+        })
+        .catch((err)=>{
+            console.error("Error al crear la orden de compra:", err);
+            const statusCode = err.statusCode ?? 500;
+            res.writeHead(statusCode, {'Content-Type':'application/json'});
+            res.end(JSON.stringify({
+                status: "Error",
+                message: statusCode < 500 ? err.message : "No se pudo crear la orden de compra."
+            }));
+        });
+}
 
 facturationController.updateThirdPartyPortfolio = async()=>{
     let consulta = await useDataBase('REFRESH MATERIALIZED VIEW CONCURRENTLY "Ecosystem".mv_thirdparty_account_balances;',[],2);
@@ -247,6 +287,10 @@ facturationController.getCashBoxes = (req,res)=>{
             values.push(info.allowedCashBoxes);
         }
 
+        if(info.status != undefined){
+            whereClauses.push(`"Treasury".cash_boxes.status = $${values.length +1}`);
+            values.push(info.status);
+        }
 
         const whereQuery = whereClauses.length > 0
             ? `WHERE ${whereClauses.join(" AND ")}`
@@ -295,8 +339,13 @@ facturationController.getRegisterShift = (req,res)=>{
         values.push(info.company_id);
 
         if(info.id != undefined){
-            whereClauses.push(`i"Facturation".register_shifts.id = $${values.length + 1}`);
+            whereClauses.push(`"Facturation".register_shifts.id = $${values.length + 1}`);
             values.push(info.id);
+        }
+
+        if(info.cashBox_id != undefined){
+            whereClauses.push(`"Facturation".register_shifts."cashBox_id" = $${values.length + 1}`);
+            values.push(info.cashBox_id);
         }
 
         const whereQuery = whereClauses.length > 0
@@ -304,8 +353,8 @@ facturationController.getRegisterShift = (req,res)=>{
             : "";
 
         let sentence = `
-            SELECT 
-                "Facturation".register_shifts.user_id, 
+            SELECT
+                "Facturation".register_shifts.user_id,
                 "Facturation".register_shifts.id, 
                 "Facturation".register_shifts."initialBalance", 
                 "Facturation".register_shifts."expectedBalance", 
@@ -361,50 +410,58 @@ facturationController.openCashRegister = (req,res)=>{
                 FROM
                     "Facturation".register_shifts
                 WHERE
-                    company_id = $1 AND cashBox_id = $2 AND status = 'open'
+                    company_id = $1 AND "cashBox_id" = $2
                 ORDER BY id DESC LIMIT 1 ;
             `;
+            // Solo cuenta el ultimo turno de la caja: turnos antiguos sin cerrar
+            // (legacy) no deben bloquear una nueva apertura.
             let v1 = await useDataBase(senV1,[
                 info.company_id,
                 info.cashBox_id
             ],1)
-            console.log(v1)
-            if(v1[0]){
+            if(v1[0] && v1[1]?.[0]?.status === 'open'){
                  res.writeHead(200,{'Content-Type':'text/plain'})
                 res.end(JSON.stringify({
-                    status:'false',
+                    status:false,
                     message:'La caja ya esta abierta y en uso.'
                 }));
                 return;
             }
-        let sentence = `
-            INSERT INTO "Facturation".register_shifts(
-                company_id, 
-                user_id,
-                "initialBalance", 
-                "expectedBalance",
-                actual_balance,
-                diference,
-                status,
-                opening_time,
-                "cashBox_id")
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
-        `;
-        let consulta = await useDataBase(sentence,[
-            info.company_id,
-            info.user_id,
-            0,
-            0,
-            0,
-            0,
-            'open',
-            info.opening_time,
-            info.cashBox_id
-        ],2);
+        const rowCount = await utilsController.withTransaction(async (client) => {
+            const inserted = await client.query(`
+                INSERT INTO "Facturation".register_shifts(
+                    company_id,
+                    user_id,
+                    "initialBalance",
+                    "expectedBalance",
+                    actual_balance,
+                    diference,
+                    status,
+                    opening_time,
+                    "cashBox_id")
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
+            `,[
+                info.company_id,
+                info.user_id,
+                0,
+                0,
+                0,
+                0,
+                'open',
+                info.opening_time,
+                info.cashBox_id
+            ]);
+            await client.query(`
+                UPDATE "Treasury".cash_boxes
+                SET status = 'open'
+                WHERE id = $1 AND company_id = $2;
+            `,[info.cashBox_id, info.company_id]);
+            return inserted.rowCount;
+        });
         res.writeHead(200,{'Content-Type':'text/plain'})
         res.end(JSON.stringify({
             status:true,
-            message:consulta[1]
+            message:rowCount
         }));
     })
     req.on('error',(err)=>{
@@ -420,21 +477,31 @@ facturationController.closeCashRegister = (req,res)=>{
     })
     req.on('end',async()=>{
         let info = JSON.parse(data);
-        let sentence = `
-            UPDATE 
-                "Facturation".register_shifts
-            SET
-                status = 'closed'
-            WHERE
-                company_id = $1 AND id = $2 ;
-        `;
-        let consulta = await useDataBase(sentence,[
-            info.company_id,
-            info.id
-        ],2);
+        const rowCount = await utilsController.withTransaction(async (client) => {
+            const closed = await client.query(`
+                UPDATE
+                    "Facturation".register_shifts
+                SET
+                    status = 'closed'
+                WHERE
+                    company_id = $1 AND id = $2
+                RETURNING "cashBox_id";
+            `,[
+                info.company_id,
+                info.id
+            ]);
+            for (const row of closed.rows) {
+                await client.query(`
+                    UPDATE "Treasury".cash_boxes
+                    SET status = 'closed'
+                    WHERE id = $1 AND company_id = $2;
+                `,[row.cashBox_id, info.company_id]);
+            }
+            return closed.rowCount;
+        });
         res.writeHead(200,{'Content-Type':'text/plain'})
         res.end(JSON.stringify({
-            status:consulta,
+            status:[true,rowCount],
             message:'Caja cerrada exitosamente'
         }));
     })

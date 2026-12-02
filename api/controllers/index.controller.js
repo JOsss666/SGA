@@ -2134,6 +2134,14 @@ controller.getDocuments = (req,res)=>{
             values.push(info.allowedTypes);
         }
 
+        // Las órdenes de facturación se consumen en el formulario de factura por estado
+        // (solo las activas). Se restringe a este tipo para no alterar a los demás consumidores,
+        // que históricamente envían `status` sin que este endpoint lo aplique.
+        if(info.status != undefined && Array.isArray(info.allowedTypes) && info.allowedTypes.includes('Facturation Order')){
+            whereClauses.push(`"Ecosystem".documents.status = $${values.length + 1}::comercial_state`);
+            values.push(info.status);
+        }
+
         if(info.instance_id != undefined){
             whereClauses.push(`"Ecosystem".docs_instances.instance_id = $${values.length +1}`);
             values.push(info.instance_id);
@@ -2205,22 +2213,26 @@ controller.getParamDocsOptions = (req,res)=>{
         let whereClauses = [];
 
         values.push(info.company_id);
-        whereClauses.push(`company_id = $${values.length}`);
+        whereClauses.push(`a.company_id = $${values.length}`);
 
         if(info.user_id != undefined){
             values.push(info.user_id);
-            whereClauses.push(`user_id = $${values.length}`);
+            whereClauses.push(`a.user_id = $${values.length}`);
         }
 
         const whereQuery = whereClauses.length > 0
             ? `WHERE ${whereClauses.join(" AND ")}`
             : "";
 
+        // El id devuelto es el del acceso (paramdoc_id); la plantilla aporta el contenido.
         let sentence = `
-            SELECT id, name, description, config
-                FROM "Custom"."externalDocParameters"
+            SELECT a.id, t.name, t.description, t.config
+                FROM "Custom"."parametricDocThirdPartyAccess" a
+                JOIN "Custom"."docParametricTemplates" t
+                  ON t.id = a.template_id
+                 AND (t.company_id = a.company_id OR t.company_id = 0)
             ${whereQuery}
-            ORDER BY id;
+            ORDER BY a.id;
         `;
 
         let consulta = await useDataBase(sentence,values,1);

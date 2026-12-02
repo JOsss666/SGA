@@ -1,0 +1,478 @@
+.FormDeliveryOrder {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    width: min(88vw, 1320px);
+    max-height: 88vh;
+    overflow: auto;
+    padding: clamp(1.1rem, 2.75vw, 2.2rem);
+    box-sizing: border-box;
+    color: var(--mainText);
+    background: var(--bg);
+    border: 1px solid var(--inputsBorder);
+    border-radius: 1rem;
+}
+
+.FormDeliveryOrder *,
+.FormDeliveryOrder *::before,
+.FormDeliveryOrder *::after {
+    box-sizing: border-box;
+}
+
+.FormDeliveryOrder .deliveryOrderHeader h2 {
+    margin: 0;
+    color: var(--sectionTitle);
+    font-size: clamp(1.4rem, 2.5vw, 2rem);
+    font-weight: 600;
+}
+
+.FormDeliveryOrder .deliveryOrderHeader p {
+    margin: 0.5rem 0 0;
+    color: var(--descriptionText);
+    line-height: 1.5;
+}
+
+.FormDeliveryOrder form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 1.25rem;
+    width: 100%;
+    min-width: 0;
+}
+
+.FormDeliveryOrder .deliveryOrderGrid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.1rem 1.25rem;
+    width: 100%;
+    min-width: 0;
+    margin-top: 2vh;
+}
+
+.FormDeliveryOrder .deliveryOrderGrid > *,
+.FormDeliveryOrder .deliveryStoreField {
+    min-width: 0;
+}
+
+.FormDeliveryOrder .deliveryStoreField,
+.FormDeliveryOrder .deliveryStoreField .FacturationSearchinList {
+    width: 100%;
+    max-width: 100%;
+}
+
+.FormDeliveryOrder .deliveryOrderGrid .FacturationFormInput {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.FormDeliveryOrder .FacturationFormInput label {
+    margin-bottom: 0.55rem;
+    padding-left: 0;
+    color: var(--mainText);
+    font-size: clamp(2.2px, 2.2vh, 22px);
+    line-height: 1.35;
+}
+
+.FormDeliveryOrder .FacturationFormInput .inputContainer {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.FormDeliveryOrder .FacturationFormInput .inputContainer input,
+.FormDeliveryOrder .FacturationFormInput .inputContainer textarea {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    color: var(--descriptionText);
+    background-color: var(--inputsBg);
+    border-color: var(--inputsBorder);
+}
+
+.FormDeliveryOrder .deliverySelectedOrders {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    width: 100%;
+    min-width: 0;
+    color: var(--mainText);
+}
+
+.FormDeliveryOrder .deliverySelectedOrderClient {
+    color: var(--descriptionText);
+    font-size: 1.1rem;
+    line-height: 1.45;
+}
+
+.FormDeliveryOrder .deliverySelectedOrder {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    min-width: 0;
+    padding: 1.25rem;
+    background: var(--bg);
+    border: 1px solid var(--inputsBorder);
+    border-radius: 0.65rem;
+}
+
+.FormDeliveryOrder .deliverySelectedOrderHeader {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    color: var(--sectionTitle);
+    font-size: 1.3rem;
+}
+
+.FormDeliveryOrder .deliverySelectedOrderHeader span{
+    color: var(--chatAccent);
+}
+
+.FormDeliveryOrder .deliverySelectedOrderHeader strong{
+    font-weight: 500;
+    margin-right: 2vw;
+}
+
+.FormDeliveryOrder .deliverySelectedOrderHeader span i,
+.FormDeliveryOrder .deliverySelectedOrderHeader strong i{
+    margin-right: 1vh;
+}
+
+.FormDeliveryOrder .deliverySelectedOrderClient {
+    margin: 0;
+}
+
+.FormDeliveryOrder .deliveryOrderTableWrap {
+    width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    border: 1px solid var(--inputsBorder);
+    border-radius: 0.55rem;
+    margin-top: 1vh;
+}
+
+.FormDeliveryOrder .deliveryOrderTable {
+    width: 100%;
+    min-width: 850px;
+    border-collapse: collapse;
+    color: var(--mainText);
+    background: var(--bg);
+}
+
+.FormDeliveryOrder .deliveryOrderTable th,
+.FormDeliveryOrder .deliveryOrderTable td {
+    padding: 0.9rem 0.75rem;
+    border-bottom: 1px solid var(--inputsBorder);
+    text-align: left;
+    vertical-align: middle;
+    font-size: 1.1rem;
+}
+
+.FormDeliveryOrder .deliveryOrderTable th {
+    color: var(--sectionTitle);
+    background: var(--inputsBg);
+    font-weight: 400 !important;
+    white-space: nowrap;
+}
+
+.FormDeliveryOrder .deliveryOrderTable tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.FormDeliveryOrder .deliveryOrderTable .FacturationFormInput {
+    width: 9rem;
+    min-width: 9rem;
+}
+
+.FormDeliveryOrder .deliveryOrderTable .FacturationFormInput label {
+    display: none;
+}
+
+.FormDeliveryOrder .deliveryOrderTable .FacturationFormInput .inputContainer input {
+    min-height: 2.9rem;
+    padding: 0.5rem 0.75rem;
+    font-size: 1.1rem;
+}
+
+.FormDeliveryOrder .deliveryChecks {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.8rem 1.25rem;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 0.9rem 1rem;
+    color: var(--mainText);
+    border: 1px solid var(--inputsBorder);
+    border-radius: 0.7rem;
+}
+
+.FormDeliveryOrder .deliveryChecks legend {
+    padding: 0 0.35rem;
+    color: var(--sectionTitle);
+    font-weight: 600;
+}
+
+.FormDeliveryOrder .deliveryChecks label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--mainText);
+    font-size: 0.99rem;
+    cursor: pointer;
+}
+
+.FormDeliveryOrder .deliveryChecks input {
+    accent-color: var(--chatAccent);
+}
+
+.FormDeliveryOrder > form > .FacturationFormInput,
+.FormDeliveryOrder .deliveryNotes {
+    width: 100%;
+    min-width: 0;
+}
+
+.FormDeliveryOrder .deliverySignatures {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+    width: 100%;
+    min-width: 0;
+}
+
+.FormDeliveryOrder .deliverySignature {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    padding: 0.9rem;
+    border: 1px solid var(--inputsBorder);
+    border-radius: 0.7rem;
+    background: var(--inputsBg);
+}
+
+.FormDeliveryOrder .deliverySignature > * {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.FormDeliveryOrder .deliverySignature strong {
+    color: var(--sectionTitle);
+    font-size: 0.99rem;
+}
+
+.FormDeliveryOrder .deliverySignature canvas {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: 7rem;
+    border: 1px dashed var(--inputsBorder);
+    border-radius: 0.5rem;
+    background: var(--bg);
+    touch-action: none;
+}
+
+.FormDeliveryOrder .deliverySignature .FacturationFormInput {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    flex: 0 1 100%;
+}
+
+.FormDeliveryOrder .deliverySignature .FacturationFormInput .inputContainer {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.FormDeliveryOrder .deliverySignature .FacturationFormInput input {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.FormDeliveryOrder .deliverySignature small {
+    color: var(--descriptionText);
+}
+
+.FormDeliveryOrder .deliveryAttachmentOptions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    width: 100%;
+    min-width: 0;
+    color: var(--mainText);
+}
+
+.FormDeliveryOrder .deliveryFormError {
+    width: 100%;
+    margin: 0;
+    color: var(--statusError);
+}
+
+.FormDeliveryOrder .deliveryOrderActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    width: 100%;
+    padding-top: 0.5rem;
+}
+
+.FormDeliveryOrder .deliveryOrderActions button,
+.FormDeliveryOrder .deliverySignature button {
+    min-height: 2.6rem;
+    padding: 0.6rem 1rem;
+    color: var(--mainText);
+    background: var(--inputsBg);
+    border: 1px solid var(--inputsBorder);
+    border-radius: 0.55rem;
+    font: inherit;
+    cursor: pointer;
+}
+
+.FormDeliveryOrder .deliveryOrderActions button[type="submit"] {
+    color: var(--bg);
+    background: var(--mainText);
+    border-color: var(--mainText);
+}
+
+.FormDeliveryOrder button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+@media (max-width: 900px) {
+    .FormDeliveryOrder {
+        width: min(94vw, 760px);
+    }
+
+    .FormDeliveryOrder .deliveryOrderGrid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .FormDeliveryOrder .deliverySignatures {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 560px) {
+    .FormDeliveryOrder {
+        width: 96vw;
+        max-height: 92vh;
+        padding: 1rem;
+    }
+
+    .FormDeliveryOrder .deliveryOrderGrid,
+    .FormDeliveryOrder .deliverySignatures {
+        grid-template-columns: 1fr;
+    }
+
+    .FormDeliveryOrder .deliveryOrderActions {
+        flex-direction: column-reverse;
+    }
+
+    .FormDeliveryOrder .deliveryOrderActions button {
+        width: 100%;
+    }
+}
+
+/* Ajustes de tema para componentes compartidos de SGA. */
+.FormDeliveryOrder .deliveryChecks .CheckSquare span {
+    color: var(--mainText);
+}
+
+.FormDeliveryOrder .deliveryChecks .CheckSquare {
+    align-items: center;
+    padding: 0.25rem;
+}
+
+.FormDeliveryOrder .deliveryChecks .SwitchOption {
+    min-height: 2.6rem;
+    align-items: center;
+    color: var(--mainText);
+    background: var(--inputsBg);
+    border: 1px solid var(--inputsBorder);
+    box-shadow: none;
+}
+
+.FormDeliveryOrder .deliveryChecks .SwitchOption span {
+    color: var(--mainText);
+    font-size: 0.99rem;
+}
+
+.FormDeliveryOrder .deliveryChecks .SwitchOption .switch {
+    background: var(--bg);
+}
+
+.FormDeliveryOrder .deliveryChecks .switchedSwitch {
+    background: var(--chatAccent);
+}
+
+
+.FormDeliveryOrder .deliverySelectedOrderHeader,
+.FormDeliveryOrder .deliveryOrderTable th {
+    color: var(--sectionTitle);
+}
+
+.FormDeliveryOrder .deliverySelectedOrderClient {
+    color: var(--descriptionText);
+}
+
+/* Ajustes de inputs y botones de firma solicitados para la entrega. */
+.FormDeliveryOrder .deliverySignature .FacturationFormInput,
+.FormDeliveryOrder .deliverySignature .FacturationFormInput .inputContainer,
+.FormDeliveryOrder .deliverySignature .FacturationFormInput input {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.FormDeliveryOrder .deliverySignature .FormButton,
+.FormDeliveryOrder .deliverySignature button {
+    color: #fff;
+    background: var(--chatAccent);
+    border-color: var(--chatAccent);
+}
+
+
+/* Alinea el selector de sede con los FormInput de la cuadrícula. */
+.FormDeliveryOrder .deliveryStoreField .FacturationSearchinList {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    padding: 0;
+}
+
+.FormDeliveryOrder .deliveryStoreField .FacturationSearchinList label {
+    margin: 0 0 0.55rem;
+    padding-left: 0;
+    color: var(--mainText);
+    font-size: clamp(2.2px, 2.2vh, 22px);
+    line-height: 1.35;
+}
+
+.FormDeliveryOrder .deliveryStoreField .SlistC,
+.FormDeliveryOrder .deliveryStoreField .SlistC input {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+
+/* Aviso cuando las órdenes no permiten determinar una sede única. */
+.FormDeliveryOrder .deliveryStoreNotice {
+    margin: 0;
+    padding: 0.75rem 1rem;
+    color: var(--statusError);
+    background: var(--inputsBg);
+    border: 1px solid var(--inputsBorder);
+    border-radius: 0.65rem;
+    font-size: clamp(2.2px, 2.2vh, 22px);
+}

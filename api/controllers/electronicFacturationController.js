@@ -497,6 +497,24 @@ electronicFacturationController.sellinvoiceReemision = async (req, res, next) =>
             electronicDocument: result.linked
         });
     } catch (error) {
+        if (error.source === 'factus') {
+            const providerStatus = Number(error.providerStatus ?? error.statusCode) || 502;
+            const httpStatus = providerStatus === 401 || providerStatus === 403 ? 502 : providerStatus;
+            console.error('Error de Factus al reemitir factura electrónica:', {
+                status: providerStatus,
+                message: error.message,
+                details: error.details ?? null
+            });
+            return res.status(httpStatus).json({
+                status: 'Error',
+                code: 'FACTUS_PROVIDER_ERROR',
+                provider: 'factus',
+                providerStatus,
+                message: error.message || 'Factus rechazó la emisión de la factura.',
+                errors: error.details ?? null,
+                providerAccepted: error.providerAccepted === true
+            });
+        }
         if (next && (error.statusCode === 401 || error.statusCode === 403)) return next(error);
         console.error('Error reemitiendo factura electrónica:', error.message);
         return res.status(error.statusCode ?? 500).json({

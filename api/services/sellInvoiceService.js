@@ -3,6 +3,7 @@ import factusService from "./factusService.js";
 import electronicProviderCredentialsService from "./electronicProviderCredentialsService.js";
 import sessionRepository from "../repositories/sessionRepository.js";
 import { companyTimeZoneSql } from "./businessTimeZoneService.js";
+import { toPresetFiscalLines } from './presetMovementService.js';
 
 const sellInvoiceService = {};
 const DEFAULT_FACTUS_ENVIRONMENT = 'sandbox';
@@ -57,7 +58,7 @@ const loadInvoiceForElectronicEmission = async (client, docId, companyId) => {
     const result = await client.query(`
         SELECT
             d.id, d.company_id, d.store_id, d."thirdParty_id", d.document_type,
-            d.status, d."ownSerial", d.description, d.total,
+            d.status, d."ownSerial", d.description, d.total, d."specialConfig",
             COALESCE(d.instance_id, linked_process.instance_id) AS instance_id,
             tp.indentification_number, tp.names, tp."lastNames", tp.corporative_name,
             tp.address, tp.mail, tp.phone,
@@ -206,30 +207,46 @@ const loadAndValidateInvoiceItems = async (client, companyId, invoice, docId) =>
     return result.rows;
 };
 
-const buildFactusItems = (items) => items.map(item => ({
-    code_reference: item.service_code ?? `${item.service_id}`,
-    name: [item.service_name, item.description]
+const buildFactusItems = (items) => items.map(item => {
+    const itemName = [item.service_name, item.description]
         .map(value => `${value ?? ''}`.trim())
         .filter(Boolean)
-        .join(' + '),
-    quantity: Number(item.units),
-    discount: 0,
-    discount_rate: 0,
-    price: Number(item.unit_value),
-    tax_rate: Number(item.tax_rate ?? 0).toFixed(2),
-    unit_measure_id: 70,
-    standard_code_id: 1,
-    is_excluded: 0,
-    tribute_id: 1,
-    withholding_taxes: []
-}));
+        .join(' + ');
+
+    return {
+        code_reference: item.service_code ?? `${item.service_id}`,
+        // Factus limita el nombre del ítem a 250 caracteres. Truncamos solo el
+        // payload fiscal; la descripción original persistida en SGA se conserva.
+        name: Array.from(itemName).slice(0, 250).join('').trim(),
+        quantity: Number(item.units),
+        discount: 0,
+        discount_rate: 0,
+        price: Number(item.unit_value),
+        tax_rate: Number(item.tax_rate ?? 0).toFixed(2),
+        unit_measure_id: 70,
+        standard_code_id: 1,
+        is_excluded: 0,
+        tribute_id: 1,
+        withholding_taxes: []
+    };
+});
 
 const ensureSuccessfulFactusResponse = (response) => {
     const invoiceResponse = response.data ?? {};
     if (!response.ok || invoiceResponse.status !== 'Created' || !invoiceResponse.data?.bill) {
         const error = new Error(invoiceResponse.message ?? 'Factus no pudo validar la factura electrónica.');
         error.statusCode = response.status >= 400 ? response.status : 502;
-        error.details = invoiceResponse.errors;
+        error.source = 'factus';
+        error.provider = 'factus';
+        error.providerStatus = response.status;
+        error.details = invoiceResponse.errors
+            ?? invoiceResponse.data?.errors
+            ?? invoiceResponse.error
+            ?? invoiceResponse.data?.error
+            ?? null;
+        if (invoiceResponse.data?.message) {
+            error.message = invoiceResponse.data.message;
+        }
         throw error;
     }
     return invoiceResponse;
@@ -244,6 +261,14 @@ const getExistingFactusBill = async ({ companyId, environment, referenceCode }) 
     if (!result.ok) {
         const error = new Error(result.data?.message ?? 'No se pudo comprobar el estado del documento en Factus.');
         error.statusCode = result.status >= 400 ? result.status : 502;
+        error.source = 'factus';
+        error.provider = 'factus';
+        error.providerStatus = result.status;
+        error.details = result.data?.errors
+            ?? result.data?.data?.errors
+            ?? result.data?.error
+            ?? result.data?.data?.error
+            ?? null;
         throw error;
     }
 
@@ -383,7 +408,11 @@ sellInvoiceService.reemitElectronicInvoice = async ({
             const linked = await findLinkedElectronicInvoice(client, companyId, docId);
             if (linked) return { alreadyLinked: true, linked };
 
-            const items = await loadAndValidateInvoiceItems(client, companyId, invoice, docId);
+            const itemRows = await loadAndValidateInvoiceItems(client, companyId, invoice, docId);
+            // La factura creada por presets se emite (o reemite) con una línea por preset.
+            const items = invoice.specialConfig?.content_view === 'presets'
+                ? await toPresetFiscalLines(client, companyId, itemRows)
+                : itemRows;
             validateInvoiceFiscalData(invoice);
 
             const environment = await sellInvoiceService.resolveElectronicEnvironment({ company_id: companyId });

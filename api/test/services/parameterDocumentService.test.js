@@ -19,8 +19,10 @@ function fixture(failure) {
         execution: { store_id: 23, created_by: 83, componentValues: { 10: 5 }, allowedClientIds: [212] }
     };
     const client = { async query(sql, params) {
+        if (sql.includes('preset_movement_lines')) return { rowCount: params[3].length };
+        if (sql.includes('"Inventory".preset_movements(')) return { rows: [{ id: 500 }] };
         if (sql.includes('externalThirdPatiesAccess')) return { rows: failure === 'access' ? [] : [{ company_id: 7, thirdParty_id: 212 }] };
-        if (sql.includes('externalDocParameters')) {
+        if (sql.includes('parametricDocThirdPartyAccess')) {
             assert.deepEqual(params, ['5', 7, 212]);
             return { rows: failure === 'template' ? [] : [{ config }] };
         }
@@ -93,7 +95,7 @@ function fixture(failure) {
         registerPurchaseItems: async (_info, _id, options) => {
             assert.equal(options.client, client);
             if (failure === 'items') throw new Error('items failed');
-            return { status: 'OK' };
+            return { status: 'OK', items: _info.items.map((_item, index) => ({ id: 900 + index })) };
         },
         linkDocumentInstances
     });

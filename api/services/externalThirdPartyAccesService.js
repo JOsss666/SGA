@@ -180,8 +180,11 @@ externalThirdPartyAccesService.getParamsDocs = async (info = {}) => {
     if (!access) return null;
 
     const [ok, rows] = await useDataBase(`
-        SELECT d.id, d.name, d.description, d.config
-        FROM "Custom"."externalDocParameters" d
+        SELECT d.id, t.name, t.description, t.config
+        FROM "Custom"."parametricDocThirdPartyAccess" d
+        JOIN "Custom"."docParametricTemplates" t
+          ON t.id = d.template_id
+         AND (t.company_id = d.company_id OR t.company_id = 0)
         WHERE (d.company_id = $1 OR d.company_id = 0)
           AND (d."thirdParty_id" = $2 OR d."thirdParty_id" IS NULL OR d."thirdParty_id" = 0)
           -- Portal externo: excluir plantillas atadas a un usuario interno (user_id);
@@ -212,15 +215,18 @@ externalThirdPartyAccesService.getParamDocTemplate = async (info = {}) => {
     }
 
     const [ok, rows] = await useDataBase(`
-        SELECT t.id, t.name, t.description, t.config
+        SELECT a.id, t.name, t.description, t.config
         FROM "Ecosystem".documents d
         JOIN "Ecosystem".companies c ON c.company_id = d.company_id
-        JOIN "Custom"."externalDocParameters" t
-          ON t.id = COALESCE(
+        JOIN "Custom"."parametricDocThirdPartyAccess" a
+          ON a.id = COALESCE(
                 NULLIF(d."specialConfig"->>'paramdoc_id', ''),
                 NULLIF(d."specialConfig"->>'paramDoc_id', '')
              )::bigint
-         AND (t.company_id = d.company_id OR t.company_id = 0)
+         AND (a.company_id = d.company_id OR a.company_id = 0)
+        JOIN "Custom"."docParametricTemplates" t
+          ON t.id = a.template_id
+         AND (t.company_id = a.company_id OR t.company_id = 0)
         WHERE c.company_key = $1
           AND d.id = $2
           AND d.document_type = 'JSON Parametrization'
