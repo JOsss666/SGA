@@ -274,9 +274,9 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
             appInfo?.company_name ||
             "Empresa";
         const companyTaxId =
-            appInfo?.nit || appInfo?.identification || appInfo?.document_number || "";
+            appInfo?.indentification_number || appInfo?.nit || appInfo?.identification || appInfo?.document_number || "";
         const companyPhone = appInfo?.phone || appInfo?.company_phone || "";
-        const companyAddress = appInfo?.address || appInfo?.company_address || "";
+        const companyAddress = appInfo?.city || appInfo?.address || appInfo?.company_address || "";
         const clients = [
             ...new Map(
                 orders.map((order) => [
@@ -301,7 +301,7 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
             ? Math.min(4, Math.ceil(form.notes.trim().length / 92))
             : 1;
         const estimatedHeight =
-            225 +
+            229 +
             Math.max(0, clients.length - 1) * 14 +
             Math.max(0, orders.length - 1) * 7 +
             Math.max(0, productCount - 3) * 4.2 +
@@ -350,7 +350,7 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
         const logoWidth = mm(34);
         if (logo) {
             const logoScale = Math.min(logoWidth / logo.width, mm(20) / logo.height);
-            pdf.addImage(logo.dataUrl, "PNG", margin, y, logo.width * logoScale, logo.height * logoScale);
+            pdf.addImage(logo.dataUrl, "PNG", margin, y + mm(2), logo.width * logoScale, logo.height * logoScale);
         }
 
         // Encabezado compacto con los datos legales disponibles en la empresa activa.
@@ -359,24 +359,23 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
         font(6.6, [84, 94, 108]);
         const companyMeta = [
             companyTaxId ? `NIT ${companyTaxId}` : "",
-            companyPhone,
-            companyAddress,
+            [companyPhone ? `Tel. ${companyPhone}` : "", companyAddress].filter(Boolean).join(" · "),
         ].filter(Boolean);
-        if (companyMeta.length) {
+        companyMeta.forEach((line, index) => {
             pdf.text(
-                pdf.splitTextToSize(companyMeta.join(" · "), contentWidth - (logoWidth + mm(2)) * 2).slice(0, 1),
+                pdf.splitTextToSize(line, contentWidth - (logoWidth + mm(2)) * 2).slice(0, 1),
                 pageWidth / 2,
-                y + mm(8),
+                y + mm(8.5 + index * 3.3),
                 { align: "center" }
             );
-        }
+        });
         font(15, [22, 43, 75], true);
-        pdf.text("ORDEN DE ENTREGA", pageWidth / 2, y + mm(15), { align: "center" });
+        pdf.text("ORDEN DE ENTREGA", pageWidth / 2, y + mm(19), { align: "center" });
         font(7.1, [78, 89, 104]);
         pdf.text(
             `Emisión ${formatDate(form.issueDate)}  ·  Entrega ${formatDate(form.deliveryDate)}  ·  ${form.deliveryTime || "Hora pendiente"}`,
             pageWidth / 2,
-            y + mm(19),
+            y + mm(23),
             { align: "center" }
         );
         const orderReferences = orders
@@ -387,10 +386,10 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
         pdf.text(
             `Órdenes de cliente: ${orderReferences || "—"}`,
             pageWidth / 2,
-            y + mm(23),
+            y + mm(27),
             { align: "center" }
         );
-        y += mm(27);
+        y += mm(31);
         rule(y, [35, 43, 55], 0.55);
         y += mm(3);
 
