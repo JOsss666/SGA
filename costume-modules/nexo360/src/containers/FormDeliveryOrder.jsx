@@ -45,6 +45,11 @@ const createInitialForm = () => ({
     receiverId: "",
 });
 
+const requiredStage = "Terminando";
+
+const isFinishedStage = (stage) =>
+    String(stage ?? "").trim().toLowerCase() === requiredStage.toLowerCase();
+
 const formatDate = (value) => {
     if (!value) return "—";
 
@@ -207,6 +212,16 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
         () => orders.filter((order) => !order.parentInstanceId),
         [orders]
     );
+
+    const unfinishedOrders = useMemo(
+        () => orders.filter((order) => !isFinishedStage(order.processStage)),
+        [orders]
+    );
+    const unfinishedOrdersMessage = unfinishedOrders.length
+        ? `Para crear la entrega, todos los procesos deben estar en la etapa "${requiredStage}". Pendientes: ${unfinishedOrders
+              .map((order) => `orden #${order.reference ?? order.id} (${order.processStage || "sin etapa"})`)
+              .join(", ")}.`
+        : "";
 
     const orderStoreIds = useMemo(
         () => [...new Set(orders.map((order) => String(order.storeId ?? order.store_id ?? "").trim()).filter(Boolean))],
@@ -622,6 +637,11 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
             return;
         }
 
+        if (unfinishedOrders.length) {
+            setError(unfinishedOrdersMessage);
+            return;
+        }
+
         if (hasMixedOrderStores) {
             setError("Las órdenes seleccionadas pertenecen a sedes diferentes. Seleccione órdenes de una misma sede para registrar una sola entrega.");
             return;
@@ -787,6 +807,11 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
                             : "No se pudo determinar la sede SGA de las órdenes. Recargue el informe antes de continuar."}
                     </p>
                 )}
+                {unfinishedOrders.length > 0 && (
+                    <p className="deliveryStoreNotice" role="alert">
+                        {unfinishedOrdersMessage}
+                    </p>
+                )}
                 <section
                     className="deliverySelectedOrders"
                     aria-label="Órdenes de cliente que se entregarán"
@@ -803,7 +828,7 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
                                 </strong>
                                 <span>
                                     <i className="fa-solid fa-code-branch"/>
-                                    {`${order.processCode}#${order.processOwnSerial}`}
+                                    {`${order.processCode}#${order.processOwnSerial} · ${order.processStage || "Sin etapa"}`}
                                 </span>
                             </header>
 
@@ -1142,6 +1167,7 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
                         disabled={
                             saving ||
                             !orders.length ||
+                            unfinishedOrders.length > 0 ||
                             !storeId
                         }
                     />

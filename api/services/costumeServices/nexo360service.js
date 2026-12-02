@@ -219,13 +219,20 @@ export function createNexo360Service({ withTransaction, registerDocument, regist
         const instanceResult = await client.query(
             `
                 SELECT
-                    id::text AS instance_id,
-                    process_id::text AS process_id
-                FROM "Process".process_instance
-                WHERE company_id = $1
-                  AND id = ANY($2::bigint[])
-                  AND parent_id IS NULL
-                ORDER BY id;
+                    instance.id::text AS instance_id,
+                    instance.process_id::text AS process_id,
+                    instance."ownSerial"::text AS own_serial,
+                    step.name AS step_name
+                FROM "Process".process_instance instance
+                LEFT JOIN "Process".process_steps step
+                  ON step.id = instance.step_id
+                 AND step.process_id = instance.process_id
+                 AND step.company_id = instance.company_id
+                WHERE instance.company_id = $1
+                  AND instance.id = ANY($2::bigint[])
+                  AND instance.parent_id IS NULL
+                ORDER BY instance.id
+                FOR SHARE OF instance;
             `,
             [context.company_id, parentInstanceIds]
         );
@@ -234,6 +241,23 @@ export function createNexo360Service({ withTransaction, registerDocument, regist
             fail(
                 'Una o más órdenes de producción no existen para esta empresa.',
                 404
+            );
+        }
+
+        // Requisito obligatorio: solo se entrega lo que está en la etapa de terminado.
+        const unfinishedInstances = instanceResult.rows.filter(
+            ({ step_name }) =>
+                String(step_name ?? '').trim().toLowerCase() !== 'terminando'
+        );
+
+        if (unfinishedInstances.length) {
+            fail(
+                `Todas las órdenes de producción deben estar en la etapa "Terminando". Pendientes: ${unfinishedInstances
+                    .map(({ instance_id, own_serial, step_name }) =>
+                        `#${own_serial ?? instance_id} (${step_name ?? 'sin etapa'})`
+                    )
+                    .join(', ')}. La orden de entrega no se registró.`,
+                409
             );
         }
 

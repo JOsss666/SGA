@@ -218,3 +218,53 @@ test('las órdenes por productos no registran presets', async () => {
     await service.generateClientOrder({ ...payload(), componentValues: undefined, items: [{ product_id: 10, units: 1, unit_value: 3 }] });
     assert.deepEqual(writes.map(([name]) => name), ['document', 'items', 'instances']);
 });
+
+const deliveryFixture = (stages) => {
+    const linked = [];
+    const client = {
+        async query(sql, values) {
+            assert.equal(values[0], '7', 'Cada lectura debe delimitar la compañía');
+            if (sql.includes('"Process".process_instance')) {
+                return { rows: stages.map((step_name, index) => ({
+                    instance_id: String(1000 + index), process_id: '9',
+                    own_serial: String(50 + index), step_name
+                })) };
+            }
+            return { rows: [{ process_id: '9', step_id: '73' }] };
+        }
+    };
+    const service = createNexo360Service({
+        async linkDocumentInstances(docId, info) {
+            linked.push([docId, info.instances]);
+            return { status: 'OK' };
+        }
+    });
+    const run = () => service.create4KDeliveryOrder({
+        payload: { values: {
+            parentInstanceIds: stages.map((_, index) => 1000 + index),
+            deliveryNumber: '1', authorizedName: 'Entrega', deliveryDate: '2026-12-02'
+        } },
+        context: { company_id: '7', user_id: '83' },
+        doc_id: 900
+    }, { client });
+    return { run, linked };
+};
+
+test('la orden de entrega se vincula cuando todos los procesos están en Terminando', async () => {
+    const { run, linked } = deliveryFixture(['Terminando', ' terminando ']);
+    await run();
+    assert.equal(linked.length, 1);
+});
+
+test('la orden de entrega se rechaza si algún proceso no está en Terminando', async () => {
+    for (const stage of ['En ejecución', 'Entregado a cliente', 'Facturado', null]) {
+        const { run, linked } = deliveryFixture(['Terminando', stage]);
+        await assert.rejects(run, (error) => {
+            assert.equal(error.statusCode, 409);
+            assert.match(error.message, /#51/);
+            assert.doesNotMatch(error.message, /#50/);
+            return true;
+        });
+        assert.equal(linked.length, 0);
+    }
+});
