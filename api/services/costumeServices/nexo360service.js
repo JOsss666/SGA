@@ -14,6 +14,9 @@ function normalizeProducts(products) {
     }));
 }
 
+// Tarea exclusiva de 4K 360: su entrega total avanza el proceso OP.
+const DELIVERY_ADVANCE_COMPANY_ID = '7';
+
 /**
  * paramDoc: company_id, store_id, thirdParty_id, created_by, description, attached e
  * instancias opcionales. El manejo de items depende del modo:
@@ -182,6 +185,35 @@ export function createNexo360Service({ withTransaction, registerDocument, regist
         return { ...order, instance_id: orderContext.instance_id ?? null, step_instance: orderContext.step_id ?? null, subprocess };
     }
 
+    // Avance del sistema dentro de la transacción de la entrega: si una orden no
+    // puede avanzar, tampoco se registra la entrega.
+    async function advanceDeliveredInstances(client, { context, doc_id, instances }) {
+        for (const { instance_id, own_serial, step_id } of instances) {
+            const rejected = reason => fail(
+                `No se pudo avanzar la orden #${own_serial ?? instance_id}: ${reason} La orden de entrega no se registró.`,
+                409
+            );
+            let progress;
+            try {
+                progress = await advanceProcessInstance(client, {
+                    company_id: context.company_id,
+                    instance_id,
+                    previous_step: step_id,
+                    user_id: context.user_id ?? context.created_by,
+                    // Quien registra la entrega no necesita el rol del paso siguiente.
+                    bypassRoll: true,
+                    description: `Orden de entrega #${doc_id} registrada.`,
+                });
+            } catch (error) {
+                // Los errores de base de datos traen code; solo las reglas del proceso se muestran.
+                if (error.code) throw error;
+                rejected(error.message);
+            }
+            if (!progress.success) rejected(progress.message);
+        }
+        return instances.map(({ instance_id }) => instance_id);
+    }
+
     async function create4KDeliveryOrder({ payload, context, doc_id }, { client }) {
         const values = payload?.values ?? {};
         const parentInstanceIds = Array.isArray(values.parentInstanceIds)
@@ -222,6 +254,7 @@ export function createNexo360Service({ withTransaction, registerDocument, regist
                     instance.id::text AS instance_id,
                     instance.process_id::text AS process_id,
                     instance."ownSerial"::text AS own_serial,
+                    instance.step_id::text AS step_id,
                     step.name AS step_name
                 FROM "Process".process_instance instance
                 LEFT JOIN "Process".process_steps step
@@ -232,7 +265,7 @@ export function createNexo360Service({ withTransaction, registerDocument, regist
                   AND instance.id = ANY($2::bigint[])
                   AND instance.parent_id IS NULL
                 ORDER BY instance.id
-                FOR SHARE OF instance;
+                FOR UPDATE OF instance;
             `,
             [context.company_id, parentInstanceIds]
         );
@@ -317,10 +350,17 @@ export function createNexo360Service({ withTransaction, registerDocument, regist
             fail('No se pudo vincular la orden de entrega con los procesos.', 500);
         }
 
+        // Una entrega parcial deja el proceso en "Terminando" para entregar el resto.
+        const advancedInstances =
+            String(context.company_id) === DELIVERY_ADVANCE_COMPANY_ID && values.deliveryType === 'Total'
+                ? await advanceDeliveredInstances(client, { context, doc_id, instances: instanceResult.rows })
+                : [];
+
         return {
             id: doc_id,
             doc_id,
             deliveryNumber,
+            advancedInstances,
             deliveredBy,
             receiverName: String(values.receiverName ?? '').trim() || null,
             deliveryDate,

@@ -268,3 +268,67 @@ test('la orden de entrega se rechaza si algún proceso no está en Terminando', 
         assert.equal(linked.length, 0);
     }
 });
+
+const advanceFixture = ({ company_id = '7', deliveryType = 'Total', advance } = {}) => {
+    const advanced = [];
+    const client = {
+        async query(sql) {
+            if (sql.includes('"Process".process_instance')) {
+                assert.match(sql, /FOR UPDATE OF instance/);
+                return { rows: [1000, 1001].map((instance_id, index) => ({
+                    instance_id: String(instance_id), process_id: '9', own_serial: String(50 + index),
+                    step_id: '72', step_name: 'Terminando'
+                })) };
+            }
+            return { rows: [{ process_id: '9', step_id: '73' }] };
+        }
+    };
+    const service = createNexo360Service({
+        async linkDocumentInstances() { return { status: 'OK' }; },
+        async advanceProcessInstance(received, info) {
+            assert.equal(received, client, 'El avance usa la transacción de la entrega');
+            advanced.push(info);
+            return advance ? advance(info) : { success: true, nextStepId: '73' };
+        }
+    });
+    const run = () => service.create4KDeliveryOrder({
+        payload: { values: {
+            parentInstanceIds: [1000, 1001, 1000], deliveryType,
+            deliveryNumber: '1', authorizedName: 'Entrega', deliveryDate: '2026-12-03'
+        } },
+        context: { company_id, user_id: '83' },
+        doc_id: 900
+    }, { client });
+    return { run, advanced };
+};
+
+test('la entrega total de 4K 360 avanza una vez cada proceso desde su etapa actual', async () => {
+    const { run, advanced } = advanceFixture();
+    const result = await run();
+    assert.deepEqual(result.advancedInstances, ['1000', '1001']);
+    assert.deepEqual(advanced.map(info => [info.company_id, info.instance_id, info.previous_step, info.user_id, info.bypassRoll]),
+        [['7', '1000', '72', '83', true], ['7', '1001', '72', '83', true]]);
+});
+
+test('no avanza en entregas parciales ni para otras compañías', async () => {
+    for (const options of [{ deliveryType: 'Parcial' }, { deliveryType: null }, { company_id: '8' }]) {
+        const { run, advanced } = advanceFixture({ deliveryType: 'Total', ...options });
+        assert.deepEqual((await run()).advancedInstances, []);
+        assert.equal(advanced.length, 0);
+    }
+});
+
+test('si un proceso no puede avanzar la entrega falla para que se revierta', async () => {
+    for (const advance of [
+        () => ({ success: false, message: 'El proceso ya ha finalizado.' }),
+        () => { throw new Error('Hay ítems pendientes.'); }
+    ]) {
+        await assert.rejects(advanceFixture({ advance }).run, error => {
+            assert.equal(error.statusCode, 409);
+            assert.match(error.message, /#50: .*no se registró/);
+            return true;
+        });
+    }
+    const databaseError = Object.assign(new Error('deadlock detected'), { code: '40P01' });
+    await assert.rejects(advanceFixture({ advance: () => { throw databaseError; } }).run, error => error === databaseError);
+});

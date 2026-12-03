@@ -274,7 +274,7 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
             appInfo?.company_name ||
             "Empresa";
         const companyTaxId =
-            appInfo?.indentification_number || appInfo?.nit || appInfo?.identification || appInfo?.document_number || "";
+            appInfo?.identification_number || appInfo?.nit || appInfo?.identification || appInfo?.document_number || "";
         const companyPhone = appInfo?.phone || appInfo?.company_phone || "";
         const companyAddress = appInfo?.city || appInfo?.address || appInfo?.company_address || "";
         const clients = [
