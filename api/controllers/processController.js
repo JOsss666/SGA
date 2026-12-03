@@ -3,7 +3,7 @@ import { useDataBase, withTransaction } from "../app.js";
 import { appendBusinessDateRange, companyTimeZoneSql } from "../services/businessTimeZoneService.js";
 import { createProcessInstance, createProcessEvidenceService, isExternalAccess, resolveExternalAccessUser } from "../services/processInstanceService.js";
 import utilsController from './utilsController.js';
-import { advanceProcessStep } from "../services/processStepService.js";
+import { advanceErrorResponse, advanceProcessStep } from "../services/processStepService.js";
 const processController = {};
 
 const handleEvidence = method => async (req, res) => {
@@ -1524,8 +1524,9 @@ processController.nextProcessStep = async (req, res) => {
             res.end(JSON.stringify(result));
         } catch (error) {
             console.error(error);
-            res.writeHead(500);
-            res.end(JSON.stringify({ error: error.message }));
+            const { status, body } = advanceErrorResponse(error);
+            res.writeHead(status,{'Content-Type':'application/json'});
+            res.end(JSON.stringify(body));
         }
     });
 };

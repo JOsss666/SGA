@@ -1,5 +1,14 @@
 import { validateDelegationProgress } from './delegationProgressService.js';
 
+// Respuesta HTTP de un avance fallido. Una restricción del proceso (Error sin code
+// ni statusCode) responde 200 con success:false, que es lo que leen los clientes
+// para cerrar la alerta y notificar; los fallos técnicos conservan su error HTTP.
+export function advanceErrorResponse(error) {
+    if (error?.statusCode) return { status: error.statusCode, body: { success: false, error: error.message } };
+    if (error?.constructor === Error && !error.code) return { status: 200, body: { success: false, error: error.message } };
+    return { status: 500, body: { success: false, error: 'No fue posible avanzar el proceso.' } };
+}
+
 // Reutiliza la transacción del llamador; no confirma cambios por su cuenta.
 export async function advanceProcessStep(client, info, validateFullProcessRequirements) {
     // Flujos del sistema (p. ej. crear la Client Order tras un paramDoc) pueden avanzar
