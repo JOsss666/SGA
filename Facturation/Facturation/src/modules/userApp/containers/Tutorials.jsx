@@ -8,6 +8,7 @@ import { Video } from '../components/media/video';
 import { ShortVideo } from '../components/media/shortVideo';
 import { toVideo, tutorialsApi } from './tutorialsData';
 import './Tutorials.css';
+import { LoadingSpace } from './LoadingSpace';
 
 const pageSize = 24;
 
@@ -121,10 +122,6 @@ export function Tutorials() {
 
     return (
         <main className="Tutorials">
-            <header className="TutorialsHeader">
-                <BoldTitle text="Tutoriales" />
-                <DescriptionSpan text="Aprende, consulta y resuelve tus dudas con nuestros tutoriales." />
-            </header>
 
             <section className="findC" aria-label="Buscar y filtrar tutoriales">
                 <div className="tutorialSearch">
@@ -145,25 +142,10 @@ export function Tutorials() {
                         ))}
                     </nav>
                 )}
-                {keywords.length > 0 && (
-                    <div className="tagsContainer" role="group" aria-label="Palabras clave">
-                        {keywords.map(({ keyword }) => (
-                            <button
-                                className={`tutorialTag${selectedKeywords.includes(keyword) ? ' isSelected' : ''}`}
-                                type="button"
-                                key={keyword}
-                                aria-pressed={selectedKeywords.includes(keyword)}
-                                onClick={() => toggleKeyword(keyword)}
-                            >
-                                <TagIndicator title={`#${keyword}`} type="category" icon={null} />
-                            </button>
-                        ))}
-                    </div>
-                )}
             </section>
 
             <div className="videoGrids" aria-busy={status === 'loading'}>
-                {status === 'loading' && <p className="emptyTutorials" role="status">Cargando tutoriales…</p>}
+                {status === 'loading' && <LoadingSpace title={'Cargando tutoriales'} description={'esto no debe tardar mucho...'}/>}
 
                 {status === 'error' && (
                     <div className="emptyTutorials" role="alert">

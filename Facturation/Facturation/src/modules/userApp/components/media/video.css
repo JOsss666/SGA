@@ -128,17 +128,3 @@
     color: var(--descriptionText);
     font-size: 2.4rem;
 }
-
-.video .videoCopy h3 a {
-    color: inherit;
-    text-decoration: none;
-}
-
-.video .videoCopy h3 a:hover {
-    text-decoration: underline;
-}
-
-.video .videoCopy h3 a:focus-visible {
-    outline: 2px solid var(--chatAccent);
-    outline-offset: -2px;
-}

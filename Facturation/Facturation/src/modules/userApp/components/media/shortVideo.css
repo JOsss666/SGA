@@ -26,25 +26,10 @@
     transform: scale(1.035);
 }
 
-.shortVideo .shortVideoBadge {
-    position: absolute;
-    top: .65rem;
-    left: .65rem;
-    display: flex;
-    width: 30px;
-    height: 30px;
-    align-items: center;
-    justify-content: center;
-    border-radius: 50%;
-    color: var(--bg);
-    background: color-mix(in srgb, var(--mainText) 82%, transparent);
-    font-size: .7rem;
-}
-
 .shortVideo .shortVideoDetails {
     position: relative;
     display: flex;
-    align-items: flex-start;
+    flex-direction: column;
     gap: .55rem;
     padding: .65rem 0 0;
 }
@@ -68,7 +53,9 @@
 }
 
 .shortVideo .MoreOptions {
-    flex: 0 0 auto;
+    position: absolute;
+    top: 1vh;
+    right: 1vh;
     color: var(--descriptionText);
 }
 
@@ -95,18 +82,4 @@
     transform: translate(-50%, -50%);
     color: var(--descriptionText);
     font-size: 2.4rem;
-}
-
-.shortVideo .shortVideoDetails h3 a {
-    color: inherit;
-    text-decoration: none;
-}
-
-.shortVideo .shortVideoDetails h3 a:hover {
-    text-decoration: underline;
-}
-
-.shortVideo .shortVideoDetails h3 a:focus-visible {
-    outline: 2px solid var(--chatAccent);
-    outline-offset: -2px;
 }

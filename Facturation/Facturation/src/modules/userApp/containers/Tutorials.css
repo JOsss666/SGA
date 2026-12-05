@@ -1,30 +1,12 @@
 .Tutorials {
-    --tutorialSurface: color-mix(in srgb, var(--mainText) 5%, var(--bg));
-    --tutorialBorder: color-mix(in srgb, var(--mainText) 12%, transparent);
-    --tutorialMuted: var(--descriptionText);
     width: 100%;
     height: 100%;
     overflow-y: auto;
-    padding: clamp(1rem, 2.3vw, 2rem) clamp(1rem, 3vw, 3rem) 3rem;
     color: var(--mainText);
     background: var(--bg);
-}
-
-.Tutorials .TutorialsHeader {
-    display: flex;
-    flex-direction: column;
-    gap: .35rem;
-    margin: 0 auto 1.5rem;
-    max-width: 1500px;
-}
-
-.Tutorials .TutorialsHeader .BoldTitle {
-    color: var(--mainText);
-    font-size: clamp(1.5rem, 2.2vw, 2rem);
-}
-
-.Tutorials .TutorialsHeader .DescriptionSpan {
-    color: var(--tutorialMuted);
+    transition: .3s;
+    padding:10vw;
+    padding-top: 0;
 }
 
 .Tutorials .findC {
@@ -32,7 +14,6 @@
     flex-direction: column;
     gap: .9rem;
     max-width: 1500px;
-    margin: 0 auto 2rem;
     padding: .75rem 0 1rem;
     border-bottom: 1px solid var(--tutorialBorder);
 }
@@ -52,8 +33,8 @@
     display: flex;
     gap: .5rem;
     overflow-x: auto;
-    padding: .1rem .1rem .3rem;
     scrollbar-width: thin;
+    margin-bottom: 5vh;
 }
 
 .Tutorials .tutorialTag {
@@ -74,8 +55,8 @@
 .Tutorials .videoGrids {
     display: flex;
     flex-direction: column;
-    gap: clamp(2rem, 4vw, 3.5rem);
-    max-width: 1500px;
+    width: 100%;
+    gap: 5vh 0 ;
     margin: 0 auto;
 }
 

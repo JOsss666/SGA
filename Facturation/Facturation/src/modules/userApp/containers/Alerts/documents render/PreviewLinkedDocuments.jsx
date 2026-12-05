@@ -5,6 +5,7 @@ import { SearchBar } from "../../../components/SearchBar";
 import { MoreOptions } from "../../../components/MoreOptions";
 import { getElectronicDocumentOptions } from "../../../components/ElectronicDocumentCard";
 import { PreviewFile } from "../../Preview/PreviewFile";
+import { MediaPreview, isMediaAttachmentType } from "../../Preview/mediaPreview";
 import './PreviewLinkedDocuments.css';
 import { LoadingSpace } from "../../LoadingSpace";
 
@@ -221,7 +222,11 @@ export function PreviewLinkedDocument({id}){
                             <h6>Archivos adjuntos</h6>
                             <div className="linkedList">
                                 {filteredContent.files.map((file) => (
-                                    <button className="linkedCard linkedFile" key={file.id} onClick={() => popInAlert(<PreviewFile id={file.id}/>)}>
+                                    <button className="linkedCard linkedFile" key={file.id} onClick={() => popInAlert(
+                                        isMediaAttachmentType(file.type)
+                                            ? <MediaPreview id={file.id}/>
+                                            : <PreviewFile id={file.id}/>
+                                    )}>
                                         <i className={`fa-regular ${fileIcons[file.type] || 'fa-file'}`}/>
                                         <div>
                                             <strong>{file.name}</strong>
