@@ -57,62 +57,18 @@
 }
 
 .Tutorials .tutorialTag {
+    display: inline-flex;
     flex: 0 0 auto;
-    min-height: 40px;
     padding: 0;
-    border: 1px solid transparent;
-    border-radius: .6rem;
-    color: inherit;
+    border: 0;
     background: transparent;
     font: inherit;
-    white-space: nowrap;
     cursor: pointer;
-    transition: background-color .18s ease, color .18s ease, transform .18s ease;
-}
-
-.Tutorials .tutorialTag .TagIndicator {
-    min-height: 36px;
-    padding: .4rem .8rem;
-    border-color: transparent;
-    border-radius: .55rem;
-    font-size: .78rem;
-    font-weight: 650;
-    line-height: 1.2;
-    white-space: nowrap;
-    transition: background-color .18s ease, color .18s ease;
-}
-
-.Tutorials .tutorialTag .TagIndicator h5 {
-    font-size: clamp(2px,2vh,20px);
-    font-weight: 400;
-}
-
-.Tutorials .tutorialTag:hover {
-    background: transparent;
-}
-
-.Tutorials .tutorialTag:hover .TagIndicator {
-    background: var(--cardHover);
-}
-
-.Tutorials .tutorialTag:active {
-    transform: scale(.98);
 }
 
 .Tutorials .tutorialTag:focus-visible {
     outline: 2px solid var(--chatAccent);
     outline-offset: 2px;
-}
-
-.Tutorials .tutorialTag.isSelected {
-    --tagBackground: var(--mainText);
-    --tagForeground: var(--bg);
-}
-
-.Tutorials .tutorialTag.isSelected .TagIndicator {
-    border-color: transparent;
-    background: var(--mainText);
-    color: var(--bg);
 }
 
 .Tutorials .videoGrids {

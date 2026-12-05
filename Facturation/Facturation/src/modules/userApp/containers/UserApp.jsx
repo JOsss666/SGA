@@ -53,6 +53,7 @@ import { Analytics2 } from './Analytics2';
 import { QuickActions } from './QuickActions';
 import { ElectronicDocuments } from './ElectronicDocuments';
 import { SearchResultsPannel } from './Alerts/SearchResultsPannel';
+import { Tutorials } from './Tutorials';
 
 export function UserApp(){
 
@@ -273,12 +274,7 @@ export function UserApp(){
                             <Route path='/concepts' element={<ConceptsPlan/>} />
                             <Route path='/accounts' element={!appInfo.accountPlanId != null? <AcountsPlan/>:<TutorialAccountsPlan/>} />
                             <Route path='/settings/*' element={<Settings/>} />
-                            <Route path='/tutorials' element={<NoAccess 
-                                title={'Seccion no disponible'}
-                                description={`Estamos trabajando para ofrecer esta seccion lo mas pronto posible :)`}
-                                img={'https://cdnmain.sga360.co/static/Grupo5logos_4_rhapbp.webp'}
-                                noExit={true}
-                                />} />
+                            <Route path='/tutorials' element={<Tutorials/>}/>
                             <Route path='/help' element={<NoAccess 
                                 title={'Seccion no disponible'}
                                 description={`Estamos trabajando para ofrecer esta seccion lo mas pronto posible :)`}
