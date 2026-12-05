@@ -35,11 +35,11 @@ function getExternalVideoEmbedUrl(value) {
         if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtube-nocookie.com') {
             videoId = url.searchParams.get('v') || url.pathname.match(/^\/(?:embed|shorts)\/([^/?]+)/)?.[1] || '';
         }
-        if (/^[\w-]{6,}$/.test(videoId)) return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}`;
+        if (/^[\w-]{6,}$/.test(videoId)) return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?autoplay=1`;
 
         if (host === 'vimeo.com') {
             const vimeoId = url.pathname.split('/').filter(Boolean)[0] || '';
-            if (/^\d+$/.test(vimeoId)) return `https://player.vimeo.com/video/${vimeoId}`;
+            if (/^\d+$/.test(vimeoId)) return `https://player.vimeo.com/video/${vimeoId}?autoplay=1`;
         }
     } catch {
         return '';
@@ -180,7 +180,7 @@ export function MediaPreview({ id, media }) {
                         className="mediaEmbed"
                         src={embedUrl}
                         title={info.name || 'Video tutorial'}
-                        allow="encrypted-media; picture-in-picture; web-share"
+                        allow="autoplay; encrypted-media; picture-in-picture; web-share"
                         allowFullScreen
                     />
                 );
@@ -189,6 +189,7 @@ export function MediaPreview({ id, media }) {
                 <video
                     className="mediaVideo"
                     src={info.url}
+                    autoPlay
                     controls
                     playsInline
                     preload="metadata"
