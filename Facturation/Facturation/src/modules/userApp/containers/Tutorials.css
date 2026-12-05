@@ -1,0 +1,227 @@
+.Tutorials {
+    --tutorialSurface: color-mix(in srgb, var(--mainText) 5%, var(--bg));
+    --tutorialBorder: color-mix(in srgb, var(--mainText) 12%, transparent);
+    --tutorialMuted: var(--descriptionText);
+    width: 100%;
+    height: 100%;
+    overflow-y: auto;
+    padding: clamp(1rem, 2.3vw, 2rem) clamp(1rem, 3vw, 3rem) 3rem;
+    color: var(--mainText);
+    background: var(--bg);
+}
+
+.Tutorials .TutorialsHeader {
+    display: flex;
+    flex-direction: column;
+    gap: .35rem;
+    margin: 0 auto 1.5rem;
+    max-width: 1500px;
+}
+
+.Tutorials .TutorialsHeader .BoldTitle {
+    color: var(--mainText);
+    font-size: clamp(1.5rem, 2.2vw, 2rem);
+}
+
+.Tutorials .TutorialsHeader .DescriptionSpan {
+    color: var(--tutorialMuted);
+}
+
+.Tutorials .findC {
+    display: flex;
+    flex-direction: column;
+    gap: .9rem;
+    max-width: 1500px;
+    margin: 0 auto 2rem;
+    padding: .75rem 0 1rem;
+    border-bottom: 1px solid var(--tutorialBorder);
+}
+
+.Tutorials .tutorialSearch .SearchBar input {
+    border-radius: 4vh;
+}
+
+.Tutorials .tutorialSearch .SearchBar i {
+    left: 1rem;
+    font-size: clamp(2px,2vh,20px);
+    color: var(--tutorialMuted);
+    padding-left: 1vh;
+}
+
+.Tutorials .tagsContainer {
+    display: flex;
+    gap: .5rem;
+    overflow-x: auto;
+    padding: .1rem .1rem .3rem;
+    scrollbar-width: thin;
+}
+
+.Tutorials .tutorialTag {
+    flex: 0 0 auto;
+    min-height: 40px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: .6rem;
+    color: inherit;
+    background: transparent;
+    font: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color .18s ease, color .18s ease, transform .18s ease;
+}
+
+.Tutorials .tutorialTag .TagIndicator {
+    min-height: 36px;
+    padding: .4rem .8rem;
+    border-color: transparent;
+    border-radius: .55rem;
+    font-size: .78rem;
+    font-weight: 650;
+    line-height: 1.2;
+    white-space: nowrap;
+    transition: background-color .18s ease, color .18s ease;
+}
+
+.Tutorials .tutorialTag .TagIndicator h5 {
+    font-size: clamp(2px,2vh,20px);
+    font-weight: 400;
+}
+
+.Tutorials .tutorialTag:hover {
+    background: transparent;
+}
+
+.Tutorials .tutorialTag:hover .TagIndicator {
+    background: var(--cardHover);
+}
+
+.Tutorials .tutorialTag:active {
+    transform: scale(.98);
+}
+
+.Tutorials .tutorialTag:focus-visible {
+    outline: 2px solid var(--chatAccent);
+    outline-offset: 2px;
+}
+
+.Tutorials .tutorialTag.isSelected {
+    --tagBackground: var(--mainText);
+    --tagForeground: var(--bg);
+}
+
+.Tutorials .tutorialTag.isSelected .TagIndicator {
+    border-color: transparent;
+    background: var(--mainText);
+    color: var(--bg);
+}
+
+.Tutorials .videoGrids {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(2rem, 4vw, 3.5rem);
+    max-width: 1500px;
+    margin: 0 auto;
+}
+
+.Tutorials .tutorialSection {
+    min-width: 0;
+}
+
+.Tutorials .tutorialSectionHeading {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: .65rem;
+    margin-bottom: 1rem;
+}
+
+.Tutorials .tutorialSectionHeading h2 {
+    margin: 0;
+    color: var(--mainText);
+    font-size: clamp(1.1rem, 1.5vw, 1.35rem);
+    font-weight: 750;
+}
+
+.Tutorials .tutorialSectionHeading span {
+    color: var(--tutorialMuted);
+    font-size: .82rem;
+}
+
+.Tutorials .videoGrid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.4rem 1rem;
+}
+
+.Tutorials .shortVideoRow {
+    display: flex;
+    gap: 1rem;
+    overflow-x: auto;
+    padding: 0 .1rem .65rem;
+    scrollbar-width: thin;
+}
+
+.Tutorials .emptyTutorials {
+    padding: 1.2rem;
+    border: 1px dashed var(--tutorialBorder);
+    border-radius: .75rem;
+    color: var(--tutorialMuted);
+    font-size: .9rem;
+}
+
+.Tutorials .emptyTutorials p {
+    margin: 0;
+}
+
+.Tutorials .tutorialAction {
+    min-height: 44px;
+    margin-top: .75rem;
+    padding: .55rem 1.1rem;
+    border: 1px solid var(--tutorialBorder);
+    border-radius: 999px;
+    color: var(--mainText);
+    background: var(--tutorialSurface);
+    font: inherit;
+    font-size: .85rem;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.Tutorials .tutorialAction:hover {
+    background: var(--cardHover);
+}
+
+.Tutorials .tutorialAction:focus-visible {
+    outline: 2px solid var(--chatAccent);
+    outline-offset: 2px;
+}
+
+.Tutorials .tutorialAction:disabled {
+    opacity: .6;
+    cursor: default;
+}
+
+.Tutorials .loadMore {
+    align-self: center;
+}
+
+@media (max-width: 640px) {
+    .Tutorials {
+        padding: 1.1rem .85rem 2rem;
+    }
+
+    .Tutorials .findC {
+        margin-bottom: 1.5rem;
+    }
+
+    .Tutorials .videoGrid {
+        gap: 1.2rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .Tutorials .tutorialSearch .SearchBar input,
+    .Tutorials .tutorialTag {
+        transition: none;
+    }
+}
