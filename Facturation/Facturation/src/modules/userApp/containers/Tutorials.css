@@ -92,7 +92,7 @@
 
 .Tutorials .shortVideoRow {
     display: flex;
-    gap: 1rem;
+    gap: 2vw;
     overflow-x: auto;
     padding: 0 .1rem .65rem;
     scrollbar-width: thin;
