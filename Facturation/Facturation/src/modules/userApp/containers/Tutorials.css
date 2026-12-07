@@ -1,0 +1,164 @@
+.Tutorials {
+    width: 100%;
+    height: 100%;
+    overflow-y: auto;
+    color: var(--mainText);
+    background: var(--bg);
+    transition: .3s;
+    padding:10vw;
+    padding-top: 0;
+}
+
+.Tutorials .findC {
+    display: flex;
+    flex-direction: column;
+    gap: .9rem;
+    max-width: 1500px;
+    padding: .75rem 0 1rem;
+    border-bottom: 1px solid var(--tutorialBorder);
+}
+
+.Tutorials .tutorialSearch .SearchBar input {
+    border-radius: 4vh;
+}
+
+.Tutorials .tutorialSearch .SearchBar i {
+    left: 1rem;
+    font-size: clamp(2px,2vh,20px);
+    color: var(--tutorialMuted);
+    padding-left: 1vh;
+}
+
+.Tutorials .tagsContainer {
+    display: flex;
+    gap: .5rem;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    margin-bottom: 5vh;
+}
+
+.Tutorials .tutorialTag {
+    display: inline-flex;
+    flex: 0 0 auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    cursor: pointer;
+}
+
+.Tutorials .tutorialTag:focus-visible {
+    outline: 2px solid var(--chatAccent);
+    outline-offset: 2px;
+}
+
+.Tutorials .videoGrids {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    gap: 5vh 0 ;
+    margin: 0 auto;
+}
+
+.Tutorials .tutorialSection {
+    min-width: 0;
+}
+
+.Tutorials .tutorialSectionHeading {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: .65rem;
+    margin-bottom: 1rem;
+}
+
+.Tutorials .tutorialSectionHeading h2 {
+    margin: 0;
+    color: var(--mainText);
+    font-size: clamp(1.1rem, 1.5vw, 1.35rem);
+    font-weight: 750;
+}
+
+.Tutorials .tutorialSectionHeading span {
+    color: var(--tutorialMuted);
+    font-size: .82rem;
+}
+
+.Tutorials .videoGrid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.4rem 1rem;
+}
+
+.Tutorials .shortVideoRow {
+    display: flex;
+    gap: 2vw;
+    overflow-x: auto;
+    padding: 0 .1rem .65rem;
+    scrollbar-width: thin;
+}
+
+.Tutorials .emptyTutorials {
+    padding: 1.2rem;
+    border: 1px dashed var(--tutorialBorder);
+    border-radius: .75rem;
+    color: var(--tutorialMuted);
+    font-size: .9rem;
+}
+
+.Tutorials .emptyTutorials p {
+    margin: 0;
+}
+
+.Tutorials .tutorialAction {
+    min-height: 44px;
+    margin-top: .75rem;
+    padding: .55rem 1.1rem;
+    border: 1px solid var(--tutorialBorder);
+    border-radius: 999px;
+    color: var(--mainText);
+    background: var(--tutorialSurface);
+    font: inherit;
+    font-size: .85rem;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.Tutorials .tutorialAction:hover {
+    background: var(--cardHover);
+}
+
+.Tutorials .tutorialAction:focus-visible {
+    outline: 2px solid var(--chatAccent);
+    outline-offset: 2px;
+}
+
+.Tutorials .tutorialAction:disabled {
+    opacity: .6;
+    cursor: default;
+}
+
+.Tutorials .loadMore {
+    align-self: center;
+}
+
+@media (max-width: 640px) {
+    .Tutorials {
+        padding: 1.1rem .85rem 2rem;
+    }
+
+    .Tutorials .findC {
+        margin-bottom: 1.5rem;
+    }
+
+    .Tutorials .videoGrid {
+        gap: 1.2rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .Tutorials .tutorialSearch .SearchBar input,
+    .Tutorials .tutorialTag {
+        transition: none;
+    }
+}

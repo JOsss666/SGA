@@ -136,15 +136,22 @@ export function ProcessStatusAlert({instance_id,reloadFun}){
     const advanceNextStep = async()=>{
         setDisabled(true);
         setLoading(true);
-        let res = await postInfo('/process/nextProcessStep',{
-            company_id:appInfo.company_id,
-            user_id:userInfo.user_id,
-            instance_id:info.id,
-            previous_step:currentStepData.id,
-            next_step:nextStepData.id,
-            user_roll:userInfo.role,
-            description
-        })
+        let res;
+        try{
+            res = await postInfo('/process/nextProcessStep',{
+                company_id:appInfo.company_id,
+                user_id:userInfo.user_id,
+                instance_id:info.id,
+                previous_step:currentStepData.id,
+                next_step:nextStepData.id,
+                user_roll:userInfo.role,
+                description
+            })
+        }catch(error){
+            // postInfo rechaza las respuestas HTTP de error y los fallos de red.
+            console.error('Error al avanzar el proceso:',error);
+            res = {success:false,error:error?.error || error?.message || 'No fue posible avanzar el proceso.'};
+        }
         if(res.success){
             addNotification({
                 type:'aproved',

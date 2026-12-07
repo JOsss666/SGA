@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advanceProcessStep } from '../../services/processStepService.js';
+import { advanceErrorResponse, advanceProcessStep } from '../../services/processStepService.js';
 
 function fixture({ role = 3, next = true, end = false, current = 70, pending = false } = {}) {
     const writes = [];
@@ -52,4 +52,16 @@ test('conserva la validación de requisitos al entrar en una etapa final', async
         return {success:false,error:'Falta documento requerido'};
     }),/Falta documento/);
     assert.deepEqual(writes,[]);
+});
+
+test('una restricción del proceso responde success:false sin error HTTP', () => {
+    const message = 'Todos los subprocesos de proveedor deben estar entregados para salir de producción.';
+    assert.deepEqual(advanceErrorResponse(new Error(message)), { status: 200, body: { success: false, error: message } });
+});
+
+test('los fallos de acceso y los técnicos conservan un error HTTP', () => {
+    assert.equal(advanceErrorResponse(Object.assign(new Error('Acceso externo no válido o vencido.'), { statusCode: 401 })).status, 401);
+    for (const error of [Object.assign(new Error('deadlock detected'), { code: '40P01' }), new TypeError('x'), new SyntaxError('y')]) {
+        assert.deepEqual(advanceErrorResponse(error), { status: 500, body: { success: false, error: 'No fue posible avanzar el proceso.' } });
+    }
 });

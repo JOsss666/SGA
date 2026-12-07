@@ -67,13 +67,7 @@
     max-width: 100%;
 }
 
-.FormDeliveryOrder .FacturationFormInput label {
-    margin-bottom: 0.55rem;
-    padding-left: 0;
-    color: var(--mainText);
-    font-size: clamp(2.2px, 2.2vh, 22px);
-    line-height: 1.35;
-}
+
 
 .FormDeliveryOrder .FacturationFormInput .inputContainer {
     width: 100%;
@@ -412,7 +406,6 @@
 .FormDeliveryOrder .deliveryChecks .switchedSwitch {
     background: var(--chatAccent);
 }
-
 
 .FormDeliveryOrder .deliverySelectedOrderHeader,
 .FormDeliveryOrder .deliveryOrderTable th {

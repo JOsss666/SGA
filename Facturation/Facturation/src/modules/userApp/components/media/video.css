@@ -1,0 +1,130 @@
+.video {
+    flex: 1 1 280px;
+    min-width: 240px;
+    max-width: 430px;
+    color: var(--mainText);
+}
+
+.video .videoThumbnail {
+    display: block;
+    position: relative;
+    overflow: hidden;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: .65rem;
+    background: var(--lightSelected);
+}
+
+.video .videoThumbnail img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform .25s ease;
+}
+
+.video:hover .videoThumbnail img {
+    transform: scale(1.035);
+}
+
+.video .videoDuration {
+    position: absolute;
+    right: .45rem;
+    bottom: .45rem;
+    padding: .15rem .35rem;
+    border-radius: .25rem;
+    color: var(--bg);
+    background: color-mix(in srgb, var(--mainText) 88%, transparent);
+    font-size: .7rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.video .videoDetails {
+    display: flex;
+    align-items: flex-start;
+    gap: .7rem;
+    padding-top: .7rem;
+    position: relative;
+    padding-right: 4vh;
+}
+
+.video .videoDetails .MoreOptions{
+    position: absolute;
+    top: 1vh;
+    right: 1vh;
+}
+
+.video .videoAvatar {
+    display: flex;
+    flex: 0 0 34px;
+    width: 34px;
+    height: 34px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    color: var(--bg);
+    background: var(--chatAccent);
+    font-size: .85rem;
+    font-weight: 750;
+}
+
+.video .videoCopy {
+    flex: 1;
+    min-width: 0;
+}
+
+.video .videoCopy h3 {
+    display: -webkit-box;
+    overflow: hidden;
+    margin: 0 0 .35rem;
+    color: var(--mainText);
+    font-size: clamp(14px, 2vh, 20px);
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.video .videoCopy p {
+    overflow: hidden;
+    margin: .2rem 0 0;
+    color: var(--descriptionText);
+    font-size: clamp(12px, 1.8vh, 18px);
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.video .videoCopy .videoChannel {
+    color: var(--mainText);
+    font-weight: 550;
+}
+
+.video .MoreOptions {
+    flex: 0 0 auto;
+    color: var(--descriptionText);
+}
+
+.video .MoreOptions .ButtonMenu {
+    width: 36px;
+    height: 36px;
+}
+
+.video .MoreOptions .options {
+    width: max-content;
+    min-width: 180px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .video .videoThumbnail img {
+        transition: none;
+    }
+}
+
+.video .videoPlaceholder {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: var(--descriptionText);
+    font-size: 2.4rem;
+}

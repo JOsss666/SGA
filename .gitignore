@@ -39,6 +39,9 @@ coverage/
 # Local DB backups (contain sensitive data — never commit)
 db/backups/
 
+# Migraciones SQL (se mantienen solo en local)
+db/migrations/
+
 # Agentes de flujo de trabajo e instalaciones locales de skills
 .agents/workFlowAgents/
 .agents/skills/archify/

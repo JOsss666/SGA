@@ -7,6 +7,8 @@ import { CheckSquare } from "../../../../Facturation/Facturation/src/modules/use
 import { SwitchOption } from "../../../../Facturation/Facturation/src/modules/userApp/components/SwitchOption";
 import { FormButton } from "../../../../Facturation/Facturation/src/modules/userApp/components/FormButton";
 import { postInfo, uploadFiles } from "../../../../Facturation/Facturation/src/utils/functions";
+import { usePresetViews } from "../../../../Facturation/Facturation/src/modules/userApp/components/usePresetViews";
+import { buildDeliveryRows, getComponentDeliveries, getProductQuantity } from "../services/deliveryPresetRows.mjs";
 import "./FormDeliveryOrder.css";
 
 const getToday = () => {
@@ -45,6 +47,11 @@ const createInitialForm = () => ({
     receiverId: "",
 });
 
+const requiredStage = "Terminando";
+
+const isFinishedStage = (stage) =>
+    String(stage ?? "").trim().toLowerCase() === requiredStage.toLowerCase();
+
 const formatDate = (value) => {
     if (!value) return "—";
 
@@ -58,17 +65,15 @@ const getProductName = (product) =>
     product?.description ??
     `Producto #${product?.id ?? "—"}`;
 
-const getProductQuantity = (product) =>{
-    const rawQuantity =
-        product?.units ??
-        product?.quantity ??
-        product?.orderedUnits ??
-        product?.requestedUnits;
-
-        const quantity = Number(rawQuantity);
-
-         return Number.isFinite(quantity) && quantity >= 0 ? quantity : 0;
-
+// El logo es opcional: si no se puede obtener, el PDF sale sin él.
+const loadCompanyLogo = async (companyId) => {
+    try {
+        const response = await postInfo("/nexo360/getCompanyLogo", { company_id: companyId });
+        return response?.data ?? null;
+    } catch (logoError) {
+        console.error("No fue posible cargar el logo de la compañía:", logoError);
+        return null;
+    }
 };
 
 function SignatureField({
@@ -208,6 +213,16 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
         [orders]
     );
 
+    const unfinishedOrders = useMemo(
+        () => orders.filter((order) => !isFinishedStage(order.processStage)),
+        [orders]
+    );
+    const unfinishedOrdersMessage = unfinishedOrders.length
+        ? `Para crear la entrega, todos los procesos deben estar en la etapa "${requiredStage}". Pendientes: ${unfinishedOrders
+              .map((order) => `orden #${order.reference ?? order.id} (${order.processStage || "sin etapa"})`)
+              .join(", ")}.`
+        : "";
+
     const orderStoreIds = useMemo(
         () => [...new Set(orders.map((order) => String(order.storeId ?? order.store_id ?? "").trim()).filter(Boolean))],
         [orders]
@@ -216,12 +231,35 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
     const hasMixedOrderStores = orderStoreIds.length > 1;
     const storeId = !hasMissingOrderStore && orderStoreIds.length === 1 ? orderStoreIds[0] : "";
 
+    // Las órdenes de cliente se muestran agrupadas por sus presets registrados.
+    // Si la consulta falla, la orden queda por ítems sin interrumpir al usuario.
+    const getDocumentId = (order) => order.doc_id ?? order.documentId ?? order.id;
+    const { views: presetViews } = usePresetViews({
+        companyId: appInfo?.company_id,
+        documentIds: orders.map(getDocumentId),
+        enabled: Boolean(appInfo?.company_id),
+    });
+    const isLoadingOrder = (order) => !presetViews[String(getDocumentId(order))];
+    const loadingProducts = Boolean(appInfo?.company_id) && orders.some(isLoadingOrder);
+    const getRows = (order) =>
+        buildDeliveryRows(order.components ?? [], presetViews[String(getDocumentId(order))]);
+    const getDeliveries = (order) => {
+        const rows = getRows(order);
+
+        return getComponentDeliveries(
+            order.components ?? [],
+            rows,
+            Object.fromEntries(
+                rows.map((row) => [row.key, deliveredQuantities[getQuantityKey(order, row)]])
+            )
+        );
+    };
+
     const updateField = (key, value) => {
         setForm((current) => ({ ...current, [key]: value }));
     };
 
-    const getQuantityKey = (order, product, index) =>
-        `${order.id}-${product.id ?? index}`;
+    const getQuantityKey = (order, row) => `${order.id}-${row.key}`;
 
     const buildPdf = async () => {
         const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -236,9 +274,9 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
             appInfo?.company_name ||
             "Empresa";
         const companyTaxId =
-            appInfo?.nit || appInfo?.identification || appInfo?.document_number || "";
+            appInfo?.identification_number || appInfo?.nit || appInfo?.identification || appInfo?.document_number || "";
         const companyPhone = appInfo?.phone || appInfo?.company_phone || "";
-        const companyAddress = appInfo?.address || appInfo?.company_address || "";
+        const companyAddress = appInfo?.city || appInfo?.address || appInfo?.company_address || "";
         const clients = [
             ...new Map(
                 orders.map((order) => [
@@ -256,14 +294,14 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
 
         // El tamaño se reduce solo si la cantidad real de datos lo requiere.
         const productCount = orders.reduce(
-            (count, order) => count + (order.components?.length ?? 0),
+            (count, order) => count + getRows(order).length,
             0
         );
         const noteLines = form.notes?.trim()
             ? Math.min(4, Math.ceil(form.notes.trim().length / 92))
             : 1;
         const estimatedHeight =
-            225 +
+            229 +
             Math.max(0, clients.length - 1) * 14 +
             Math.max(0, orders.length - 1) * 7 +
             Math.max(0, productCount - 3) * 4.2 +
@@ -307,30 +345,37 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
 
         let y = margin;
 
+        // Logo de la compañía arriba a la izquierda, sin deformarlo.
+        const logo = await loadCompanyLogo(appInfo?.company_id);
+        const logoWidth = mm(34);
+        if (logo) {
+            const logoScale = Math.min(logoWidth / logo.width, mm(20) / logo.height);
+            pdf.addImage(logo.dataUrl, "PNG", margin, y + mm(2), logo.width * logoScale, logo.height * logoScale);
+        }
+
         // Encabezado compacto con los datos legales disponibles en la empresa activa.
         font(11.5, [22, 43, 75], true);
         pdf.text(companyName, pageWidth / 2, y + mm(4.5), { align: "center" });
         font(6.6, [84, 94, 108]);
         const companyMeta = [
             companyTaxId ? `NIT ${companyTaxId}` : "",
-            companyPhone,
-            companyAddress,
+            [companyPhone ? `Tel. ${companyPhone}` : "", companyAddress].filter(Boolean).join(" · "),
         ].filter(Boolean);
-        if (companyMeta.length) {
+        companyMeta.forEach((line, index) => {
             pdf.text(
-                pdf.splitTextToSize(companyMeta.join(" · "), contentWidth * 0.8).slice(0, 1),
+                pdf.splitTextToSize(line, contentWidth - (logoWidth + mm(2)) * 2).slice(0, 1),
                 pageWidth / 2,
-                y + mm(8),
+                y + mm(8.5 + index * 3.3),
                 { align: "center" }
             );
-        }
+        });
         font(15, [22, 43, 75], true);
-        pdf.text("ORDEN DE ENTREGA", pageWidth / 2, y + mm(15), { align: "center" });
+        pdf.text("ORDEN DE ENTREGA", pageWidth / 2, y + mm(19), { align: "center" });
         font(7.1, [78, 89, 104]);
         pdf.text(
             `Emisión ${formatDate(form.issueDate)}  ·  Entrega ${formatDate(form.deliveryDate)}  ·  ${form.deliveryTime || "Hora pendiente"}`,
             pageWidth / 2,
-            y + mm(19),
+            y + mm(23),
             { align: "center" }
         );
         const orderReferences = orders
@@ -341,10 +386,10 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
         pdf.text(
             `Órdenes de cliente: ${orderReferences || "—"}`,
             pageWidth / 2,
-            y + mm(23),
+            y + mm(27),
             { align: "center" }
         );
-        y += mm(27);
+        y += mm(31);
         rule(y, [35, 43, 55], 0.55);
         y += mm(3);
 
@@ -381,11 +426,12 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
         y += mm(12);
 
         // Cada orden de cliente conserva su propio bloque de tabla.
-        const columnWidths = [8, 21, 23, 48, 36, 20, 18, 20];
+        const columnWidths = [8, 18, 18, 22, 48, 32, 18, 14, 16];
         const columnHeaders = [
             "ÍTEM",
+            "ORDEN DE CLIENTE",
             "PROCESO SGA",
-            "CÓDIGO",
+            "CÓDIGO TIENDA",
             "DESCRIPCIÓN",
             "TIENDA",
             "CIUDAD",
@@ -421,15 +467,17 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
             });
             y += headerHeight;
 
-            (order.components ?? []).forEach((product, index) => {
-                const key = getQuantityKey(order, product, index);
+            getRows(order).forEach((row, index) => {
+                const { product } = row;
+                const key = getQuantityKey(order, row);
                 const ordered = getProductQuantity(product);
                 const delivered = deliveredQuantities[key] ?? String(ordered);
                 font(6.25, [35, 43, 53]);
                 const values = [
                     String(index + 1).padStart(2, "0"),
+                    String(order.reference ?? order.id),
                     String(order.processOwnSerial ?? "—"),
-                    String(product.code ?? product.productCode ?? order.storeCode ?? "—"),
+                    String(order.storeCode || "—"),
                     getProductName(product),
                     String(order.storeName ?? order.store ?? "—"),
                     String(order.city ?? "—"),
@@ -612,6 +660,8 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
         event.preventDefault();
         setError("");
 
+        if (loadingProducts) return;
+
         if (!orders.length) {
             setError("Seleccione al menos una orden de cliente.");
             return;
@@ -619,6 +669,11 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
 
         if (ordersWithoutProcess.length || !parentInstanceIds.length) {
             setError("Una o más órdenes no tienen un proceso SGA asociado.");
+            return;
+        }
+
+        if (unfinishedOrders.length) {
+            setError(unfinishedOrdersMessage);
             return;
         }
 
@@ -720,30 +775,17 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
                             parentInstanceId: order.parentInstanceId,
                             thirdPartyId: order.thirdPartyId,
                             thirdPartyName: order.clientName,
-                            products: (order.components ?? []).map(
-                                (product, index) => {
-                                    const key = getQuantityKey(
-                                        order,
-                                        product,
-                                        index
-                                    );
-
-                                    return {
-                                        productId: product.id,
-                                        code:
-                                            product.code ??
-                                            product.productCode ??
-                                            null,
-                                        description: getProductName(product),
-                                        orderedQuantity:
-                                            getProductQuantity(product),
-                                        deliveredQuantity:
-                                            deliveredQuantities[key] ??
-                                            String(
-                                                getProductQuantity(product)
-                                            ),
-                                    };
-                                }
+                            products: getDeliveries(order).map(
+                                ({ component, orderedQuantity, deliveredQuantity }) => ({
+                                    productId: component.id,
+                                    code:
+                                        component.code ??
+                                        component.productCode ??
+                                        null,
+                                    description: getProductName(component),
+                                    orderedQuantity,
+                                    deliveredQuantity,
+                                })
                             ),
                         })),
                     },
@@ -787,6 +829,11 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
                             : "No se pudo determinar la sede SGA de las órdenes. Recargue el informe antes de continuar."}
                     </p>
                 )}
+                {unfinishedOrders.length > 0 && (
+                    <p className="deliveryStoreNotice" role="alert">
+                        {unfinishedOrdersMessage}
+                    </p>
+                )}
                 <section
                     className="deliverySelectedOrders"
                     aria-label="Órdenes de cliente que se entregarán"
@@ -803,7 +850,7 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
                                 </strong>
                                 <span>
                                     <i className="fa-solid fa-code-branch"/>
-                                    {`${order.processCode}#${order.processOwnSerial}`}
+                                    {`${order.processCode}#${order.processOwnSerial} · ${order.processStage || "Sin etapa"}`}
                                 </span>
                             </header>
 
@@ -818,8 +865,9 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
                                     <thead>
                                         <tr>
                                             <th>Ítem</th>
+                                            <th>Orden de cliente</th>
                                             <th>Proceso SGA</th>
-                                            <th>Código</th>
+                                            <th>Código tienda</th>
                                             <th>Descripción</th>
                                             <th>Tienda</th>
                                             <th>Ciudad</th>
@@ -828,20 +876,23 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {(order.components ?? []).length ? (
-                                            order.components.map(
-                                                (product, index) => {
-                                                    const key = getQuantityKey(
-                                                        order,
-                                                        product,
-                                                        index
-                                                    );
+                                        {loadingProducts && isLoadingOrder(order) ? (
+                                            <tr>
+                                                <td colSpan="9" role="status">
+                                                    Cargando productos…
+                                                </td>
+                                            </tr>
+                                        ) : (order.components ?? []).length ? (
+                                            getRows(order).map(
+                                                (row, index) => {
+                                                    const { product } = row;
+                                                    const key = getQuantityKey(order, row);
                                                     const ordered =
                                                         getProductQuantity(product);
 
                                                     return (
                                                         <tr
-                                                            key={`${order.id}-${product.id ?? index}`}
+                                                            key={key}
                                                         >
                                                             <td>
                                                                 {String(
@@ -849,14 +900,15 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
                                                                 ).padStart(2, "0")}
                                                             </td>
                                                             <td>
+                                                                {order.reference ?? order.id}
+                                                            </td>
+                                                            <td>
                                                                 {order.processOwnSerial ??
                                                                     order.processCode ??
                                                                     "—"}
                                                             </td>
                                                             <td>
-                                                                {product.code ??
-                                                                    product.productCode ??
-                                                                    "—"}
+                                                                {order.storeCode || "—"}
                                                             </td>
                                                             <td>
                                                                 {getProductName(product)}
@@ -901,7 +953,7 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
                                             )
                                         ) : (
                                             <tr>
-                                                <td colSpan="8">
+                                                <td colSpan="9">
                                                     El informe no incluyó
                                                     productos para esta orden.
                                                 </td>
@@ -1141,7 +1193,9 @@ export function FormDeliveryOrder({ orders = [], onCancel }) {
                         }
                         disabled={
                             saving ||
+                            loadingProducts ||
                             !orders.length ||
+                            unfinishedOrders.length > 0 ||
                             !storeId
                         }
                     />

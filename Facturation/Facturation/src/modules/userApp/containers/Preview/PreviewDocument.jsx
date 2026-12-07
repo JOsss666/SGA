@@ -9,6 +9,7 @@ import { MoreOptions } from "../../components/MoreOptions";
 import { useParams } from "react-router-dom";
 import { LoadingAppDataPage } from "../LoadingAppDataPage";
 import { PreviewFile } from "./PreviewFile";
+import { MediaPreview, isMediaAttachmentType } from "./mediaPreview";
 import { getElectronicDocumentOptions } from "../../components/ElectronicDocumentCard";
 import { ParameterDocumentPreview } from "./ParameterDocumentPreview";
 import { DeliveryOrderPreview } from "./DeliveryOrderPreview";
@@ -426,7 +427,8 @@ const getSellInvoiceServices = async(instance_id)=>{
                         <div className="attachedDocumentsGrid">
                             {attachedFiles.map((element,index)=>(
                                 <div className="attDocCard" key={index} onClick={()=>{
-                                    popInAlert(<PreviewFile id={element.id}/>)
+                                    const PreviewComponent = isMediaAttachmentType(element.type) ? MediaPreview : PreviewFile;
+                                    popInAlert(<PreviewComponent id={element.id}/>);
                                 }}>
                                     {iconDocsContainer[`${element.type}`]}
                                     <strong className="fileName">{element.name}</strong>

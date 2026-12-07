@@ -26,6 +26,7 @@ import integrationRouter from './integration.routes.js';
 import { systemAIRouter } from '../systemAI/index.js';
 import mcpSettingsRouter from '../systemAI/mcp/mcpSettings.routes.js';
 import sessionRouter from './session.routes.js';
+import tutorialsRouter from './tutorials.routes.js';
 import sessionAuthController from '../controllers/sessionAuthController.js';
 import { authenticateSession } from '../middleware/authenticateSession.js';
 import { sessionErrorHandler } from '../middleware/sessionErrorHandler.js';
@@ -69,6 +70,7 @@ router.use('/api/integrations/v1', integrationRouter);
 router.use('/api/system-ai/v1', systemAIRouter);
 router.use('/api/mcp/v1/settings', mcpSettingsRouter);
 router.use('/api/auth/v1', sessionRouter);
+router.use('/api/tutorials/v1', tutorialsRouter);
 
 
 // SGA General
@@ -476,6 +478,10 @@ router.post('/analytics/getProcessStepsCycleTime',AnalyticController.getProcessS
     router.post('/nexo360/getProcessAdministrationReport', express.json({ limit: '16kb' }),
         requireTrustedOrigin,
         nexo360Controller.getProcessAdministrationReport, sessionErrorHandler);
+
+    router.post('/nexo360/getCompanyLogo', express.json({ limit: '4kb' }),
+        requireTrustedOrigin,
+        nexo360Controller.getCompanyLogo, sessionErrorHandler);
 
     router.post( "/nexo360/registerDeliveryOrder",express.json({ limit: "2mb", strict: true }),
         requireTrustedOrigin,

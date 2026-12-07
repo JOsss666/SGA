@@ -1,4 +1,6 @@
+import sharp from "sharp";
 import { useDataBase } from "../../app.js";
+import { getCompanyLogo } from "../../services/companyLogoService.js";
 import { createNexoOtpReportHandler } from "./nexoOtpReportController.js";
 import { createNexoProcessReportHandler } from "./nexoProcessReportController.js";
 import utilsController from "../utilsController.js";
@@ -23,6 +25,22 @@ nexo360Controller.getProcessAdministrationReport =
 
 const isValidDatabaseId = (value) =>
     /^[1-9]\d*$/.test(String(value ?? "").trim());
+
+nexo360Controller.getCompanyLogo = async (req, res) => {
+    try {
+        const logo = await getCompanyLogo(
+            { useDataBase, sharp },
+            { company_id: req.get?.("X-SGA-Company-Id") ?? req.body?.company_id }
+        );
+        return res.status(200).json({ status: "OK", data: logo });
+    } catch (error) {
+        console.error("getCompanyLogo falló:", error);
+        return res.status(error.statusCode ?? 500).json({
+            status: "ERROR",
+            message: "No fue posible consultar el logo de la compañía.",
+        });
+    }
+};
 
 nexo360Controller.registerDeliveryOrder = async (req, res) => {
     try {
