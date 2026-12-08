@@ -1,16 +1,17 @@
 import crypto from 'node:crypto';
 import express from 'express';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import { authenticateIntegration, requireScope } from '../../middleware/integrationAuth.js';
+import { requireScope } from '../../middleware/integrationAuth.js';
+import { authenticateMcp } from './mcpKeyAuth.js';
 import { createMcpServer } from './mcpServerFactory.js';
 
 const mcpRouter = express.Router();
 
 // Modo sin estado: cada petición crea su servidor y su transporte, ya
-// acotados a la compañía del JWT. No hay sesiones compartidas entre empresas.
+// acotados a la compañía de la llave MCP o del JWT. No hay sesiones compartidas entre empresas.
 mcpRouter.post(
     '/',
-    authenticateIntegration,
+    authenticateMcp,
     requireScope('mcp:read'),
     express.json({ limit: '256kb', strict: true }),
     async (req, res, next) => {

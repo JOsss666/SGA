@@ -1,0 +1,55 @@
+.ChatAiOption{
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: .625rem .75rem;
+    border-radius: 1vh;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--descriptionText);
+    gap: .75rem;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color .16s ease, color .16s ease, border-color .16s ease;
+}
+
+.ChatAiOption i{
+    flex: 0 0 1.1rem;
+    text-align: center;
+    font-size: clamp(2.2px,2.2vh,22px);
+    color: var(--descriptionText);
+    margin-right: 1vh;
+}
+
+.ChatAiOption span{
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: clamp(2px,2vh,20px);
+    font-weight: 400;
+}
+
+.ChatAiOption:hover,
+.ChatAiOption.activeChatAiOption{
+    background: var(--cardHover);
+    color: var(--mainText);
+}
+
+.ChatAiOption:hover i,
+.ChatAiOption.activeChatAiOption i{
+    color: var(--mainText);
+}
+
+.ChatAiOption:focus-visible{
+    outline: 2px solid var(--mainText);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce){
+    .ChatAiOption{
+        transition: none;
+    }
+}

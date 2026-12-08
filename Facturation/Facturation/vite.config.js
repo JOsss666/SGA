@@ -20,6 +20,15 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react()],
+    resolve: {
+      // Guías de uso centralizadas fuera del módulo (GeneralDocmentation).
+      alias: {
+        '@appGuides': resolve(__dirname, '../../GeneralDocmentation/userGuides/appGuides')
+      },
+      // Los archivos fuera del módulo deben usar el React de este módulo y no
+      // el de la raíz del repo (otra versión), o los hooks fallan.
+      dedupe: ['react', 'react-dom']
+    },
     // Si estás en producción para Web (Render), '/' es lo más seguro.
     base: isElectron ? './' : '/', 
     build: {
@@ -31,7 +40,10 @@ export default defineConfig(({ mode }) => {
       emptyOutDir: true,
     },
     server: {
-      port: 5173
+      port: 5173,
+      fs: {
+        allow: [resolve(__dirname), resolve(__dirname, '../../GeneralDocmentation/userGuides/appGuides')]
+      }
     }
   };
 });

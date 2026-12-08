@@ -1,0 +1,523 @@
+.userGuide{
+    display: flex;
+    flex-direction: column;
+    gap: 2.5vh;
+    margin-top: 4vh;
+    padding-top: 3vh;
+    border-top: solid .1vh var(--inputsBorder);
+    max-width: 120vh;
+    color: var(--mainText);
+}
+
+.userGuide h3{
+    margin: 0 0 .8vh;
+    font-size: clamp(14px, 2.2vh, 22px);
+    color: var(--sectionTitle);
+}
+
+.userGuide h4{
+    margin: 0 0 .6vh;
+    font-size: clamp(2.5px, 2.5vh, 25px);
+    color: var(--sectionTitle);
+    font-weight: 500;
+}
+
+.userGuide p{
+    margin: 0;
+    line-height: 1.5;
+    font-size: clamp(12px, 2vh, 20px);
+    font-weight: 400;
+}
+
+.userGuide p b{
+    color: var(--mainText);
+    font-weight: 500;
+}
+
+.userGuideHeader p,
+.guideStepText p{
+    color: var(--descriptionText);
+}
+
+.userGuide code{
+    padding: .1vh .6vh;
+    border-radius: .6vh;
+    background: var(--lightSelected);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: .92em;
+    color: var(--mainText);
+}
+
+.guideSteps{
+    display: flex;
+    flex-direction: column;
+    gap: 6vh;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.guideStep{
+    display: flex;
+    flex-direction: column;
+    gap: 3vh;
+    max-width: 80%;
+    margin: 0 auto;
+}
+
+/* Capturas reales con marcadores superpuestos. */
+.guideImage{
+    position: relative;
+    border-radius: 1.2vh;
+    overflow: hidden;
+    border: solid .1vh var(--inputsBorder);
+    box-shadow: 0 .4vh 1.6vh #0000001a;
+}
+
+.guideImage img{
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.guideImageMarker{
+    position: absolute;
+    transform: translate(-1.2vh, -50%);
+}
+
+.guideImageMarker .guideMarker{
+    margin-left: 0;
+}
+
+.guideImageMissing{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .8vh;
+    min-height: 22vh;
+    padding: 2vh;
+    border-radius: 1.2vh;
+    border: dashed .2vh var(--inputsBorder);
+    background: var(--menuAside);
+    color: var(--descriptionText);
+    text-align: center;
+    font-size: clamp(12px, 1.6vh, 15px);
+}
+
+.guideImageMissing b{
+    color: var(--mainText);
+}
+
+.guideStepText > div{
+    flex: 1;
+    min-width: 0;
+}
+
+.guideStepText{
+    display: flex;
+    gap: 1.5vh;
+}
+
+.guideStepNumber{
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 3.6vh;
+    height: 3.6vh;
+    min-width: 26px;
+    min-height: 26px;
+    border-radius: 50%;
+    background: #155DFC;
+    color: #fff;
+    font-weight: 700;
+    font-size: clamp(12px, 1.6vh, 16px);
+}
+
+.guideShot{
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: .8vh;
+}
+
+.guideShot figcaption{
+    font-size: clamp(11px, 1.5vh, 15px);
+    color: var(--descriptionText);
+}
+
+/* Ventana simulada (terminal o pantalla de la app). */
+.guideWindow{
+    border-radius: 1.2vh;
+    overflow: hidden;
+    border: solid .1vh var(--inputsBorder);
+    box-shadow: 0 .4vh 1.6vh #0000001a;
+}
+
+.guideWindowBar{
+    display: flex;
+    align-items: center;
+    gap: .7vh;
+    padding: 1vh 1.4vh;
+    background: #2b2d31;
+}
+
+.guideWindowBar i{
+    width: 1.2vh;
+    height: 1.2vh;
+    min-width: 9px;
+    min-height: 9px;
+    border-radius: 50%;
+    background: #ff5f57;
+}
+.guideWindowBar i:nth-child(2){ background: #febc2e; }
+.guideWindowBar i:nth-child(3){ background: #28c840; }
+
+.guideWindowBar span{
+    margin-left: 1vh;
+    font-size: clamp(11px, 1.5vh, 14px);
+    color: #c9ccd1;
+}
+
+.guideWindowBody{
+    display: flex;
+    flex-direction: column;
+    gap: 1vh;
+    padding: 2vh 1.8vh 2.4vh;
+}
+
+.guideWindow.terminal .guideWindowBody{
+    background: #17181b;
+    color: #e6e6e6;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.guideWindow.terminal p{
+    font-size: clamp(11px, 1.55vh, 15px);
+    color: #e6e6e6;
+}
+
+.guideWindow .wrap{ overflow-wrap: anywhere; }
+.guideWindow .prompt{ color: #7aa2ff; }
+.guideWindow .muted{ color: #8b8f97; }
+.guideWindow .ok{ color: #4ade80; }
+.guideWindow .tool{ color: #c4a7ff; }
+
+.guideWindow.app .guideWindowBody{
+    background: var(--bg);
+    gap: 2vh;
+}
+
+/* Elementos resaltados y marcadores numerados. */
+.guideWindow .mark{
+    border-radius: .5vh;
+    outline: solid .25vh #FF8A00;
+    outline-offset: .3vh;
+}
+
+.guideMarker{
+    display: inline-flex;
+    align-items: center;
+    gap: .6vh;
+    margin-left: 1.2vh;
+    vertical-align: middle;
+    font-family: system-ui, sans-serif;
+    white-space: nowrap;
+}
+
+.guideMarker b{
+    display: grid;
+    place-items: center;
+    width: 2.4vh;
+    height: 2.4vh;
+    min-width: 18px;
+    min-height: 18px;
+    border-radius: 50%;
+    background: #FF8A00;
+    color: #111;
+    font-size: clamp(10px, 1.3vh, 13px);
+}
+
+.guideMarker em{
+    position: relative;
+    padding: .3vh .9vh;
+    border-radius: .6vh;
+    background: #FF8A00;
+    color: #111;
+    font-style: normal;
+    font-weight: 600;
+    font-size: clamp(10px, 1.35vh, 13px);
+}
+
+.guideMarker em::before{
+    content: '';
+    position: absolute;
+    left: -.8vh;
+    top: 50%;
+    transform: translateY(-50%);
+    border: solid .5vh transparent;
+    border-right-color: #FF8A00;
+    border-left: 0;
+}
+
+.fakeButton{
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    padding: 1vh 2vh;
+    border-radius: .8vh;
+    background: #155DFC;
+    color: #fff;
+    font-size: clamp(12px, 1.6vh, 15px);
+}
+
+.fakeField{
+    display: flex;
+    flex-direction: column;
+    gap: .6vh;
+}
+
+.fakeField small{
+    font-size: clamp(11px, 1.45vh, 14px);
+    color: var(--descriptionText);
+}
+
+.fakeField > div{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1vh;
+    padding: 1vh 1.2vh;
+    border-radius: .8vh;
+    border: solid .1vh var(--inputsBorder);
+    background: var(--inputsBg);
+}
+
+.fakeValue{
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: clamp(11px, 1.45vh, 14px);
+    color: var(--mainText);
+}
+
+.fakeCopy{
+    padding: .4vh 1vh;
+    font-size: clamp(11px, 1.45vh, 14px);
+    color: #155DFC;
+}
+
+.guideTabs{
+    position: relative;
+    display: flex;
+    width: fit-content;
+    max-width: 100%;
+    padding: 1vh 0;
+    background-color: var(--cardHover);
+    margin: 0 auto;
+    border: solid .1vh var(--inputsBorder);
+    border-radius: 1vh;
+    margin-bottom: 2vh;
+}
+
+.guideTabs button{
+    min-width: 13vw;
+    min-height: 44px;
+    padding: 1vh 2vh;
+    border: none;
+    border-radius: 1vh;
+    background: transparent;
+    color: var(--mainText);
+    font-size: clamp(2.2px, 2.2vh, 22px);
+    font-weight: 400;
+    cursor: pointer;
+    transition: color .3s, background-color .3s;
+}
+
+.guideTabs button i{
+    margin-left: 1vh;
+    font-size: clamp(2.5px, 2.5vh, 25px);
+}
+
+.guideTabs button .bi-claude{
+    color: #F56244 !important;
+}
+
+.guideTabs button:hover{
+    background-color: var(--settingsHover);
+}
+
+.guideTabs button.selected{
+    color: #007AFF;
+}
+
+.guideTabs button:focus-visible{
+    outline: solid .2vh #007AFF;
+    outline-offset: .2vh;
+}
+
+.guideTabsIndicator{
+    position: absolute;
+    left: 0;
+    bottom: .5vh;
+    height: .25vh;
+    min-height: 2px;
+    border-radius: 1vh;
+    background-image: linear-gradient(to left, #007AFF, #51A2FF);
+    transition: transform .3s;
+}
+
+.guideTabPanel{
+    display: flex;
+    flex-direction: column;
+    gap: 2.5vh;
+}
+
+@media (prefers-reduced-motion: reduce){
+    .guideTabsIndicator{ transition: none; }
+}
+
+@media (max-width: 700px){
+    .guideTabs{ overflow-x: auto; }
+    .guideTabs button{ min-width: auto; white-space: nowrap; }
+}
+
+/* Maquetas de la app de Claude. */
+.guideWindow .hint,
+.guideWindow .fakeReply{
+    color: var(--descriptionText);
+    font-size: clamp(11px, 1.5vh, 14px);
+}
+
+.fakeTabs{
+    display: flex;
+    align-items: center;
+    gap: .6vh;
+    font-size: clamp(12px, 1.6vh, 15px);
+    color: var(--descriptionText);
+}
+
+.fakeTabs > span:not(.guideMarker){
+    padding: .5vh 1.4vh;
+    border-radius: .8vh;
+}
+
+.fakeTabs > span.active{
+    background: var(--lightSelected);
+    color: var(--mainText);
+    font-weight: 600;
+}
+
+.fakeButton.ghost{
+    background: transparent;
+    color: var(--mainText);
+    outline: solid .1vh var(--inputsBorder);
+}
+
+.fakeButton.small{
+    padding: .5vh 1.4vh;
+    font-size: clamp(11px, 1.45vh, 14px);
+}
+
+.fakeRow{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1vh;
+}
+
+.fakeRow.end{
+    justify-content: flex-end;
+}
+
+.fakeRow .guideMarker{
+    margin-left: 0;
+}
+
+.fakeComposer,
+.fakePermission{
+    display: flex;
+    flex-direction: column;
+    gap: 1vh;
+    padding: 1.2vh 1.4vh;
+    border-radius: 1vh;
+    border: solid .1vh var(--inputsBorder);
+    background: var(--inputsBg);
+}
+
+.fakeComposer + .guideMarker{
+    align-self: flex-start;
+    margin-left: 0;
+}
+
+.fakePermission small{
+    font-weight: 600;
+    font-size: clamp(11px, 1.5vh, 14px);
+    color: var(--mainText);
+}
+
+.fakeValue.wrap{
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.fakeSend{
+    display: grid;
+    place-items: center;
+    width: 3.4vh;
+    height: 3.4vh;
+    min-width: 26px;
+    min-height: 26px;
+    border-radius: 50%;
+    background: #155DFC;
+    color: #fff;
+    font-weight: 700;
+}
+
+.fakeQuestion{
+    align-self: flex-end;
+    padding: .8vh 1.2vh;
+    border-radius: 1vh;
+    background: var(--chatOwnBubble);
+    font-size: clamp(12px, 1.6vh, 15px);
+}
+
+.guideWindow .fakeTool{
+    color: #7c4bdd;
+    font-size: clamp(11px, 1.5vh, 14px);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.guideNote{
+    padding: 1.6vh 2vh;
+    border-radius: 1vh;
+    background: var(--tagAmberBg);
+    color: var(--tagAmberText);
+    line-height: 1.5;
+    font-weight: 400;
+    font-size: clamp(2px, 2vh, 20px);
+    width: 80%;
+    margin: 0 auto;
+}
+
+.guideNote i{
+    margin-right: 1vh;
+    font-size: clamp(2px, 2vh, 20px);
+}
+
+.guideNote b{
+    font-weight: 500;
+}
+
+.guideNote code{
+    background: #ffffff80;
+}
+
+@media (max-width: 900px){
+    .guideMarker{
+        white-space: normal;
+    }
+}

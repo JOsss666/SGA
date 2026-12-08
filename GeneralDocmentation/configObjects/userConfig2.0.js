@@ -2,8 +2,17 @@ const userConfig = {
     meta: {
         schemaVersion: 2,
         revision: 1,
-        updatedAt: null // Lo establece el servidor.
+        updatedAt: '08/12/2026' // Lo establece el servidor.
     },
+
+    info:{
+        firstNames:'',
+        SecondNames:'',
+        identificationType:'',
+        identificationNumber:0,
+        personalMail:'',
+        contacAddress:'',
+    },  
 
     appearance: {
         theme: {

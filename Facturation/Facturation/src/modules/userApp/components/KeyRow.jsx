@@ -19,7 +19,8 @@ export function KeyRow({info = {label:'Titulo', value:'sensitive-key'}}){
         copyToClipBoard(info.value);
         addNotification({
             type:'info',
-            description:`${info.label}: se ha copiado en el portapapeles`
+            title:'Copiado al portapapeles',
+            description:info.label
         });
     }
 

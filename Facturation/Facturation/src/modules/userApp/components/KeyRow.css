@@ -25,22 +25,26 @@
 .KeyRow .itemAction{
     display: grid;
     place-items: center;
-    width: 5vh;
-    height: 5vh;
-    min-width: 36px;
-    min-height: 36px;
+    width: 4vh;
+    height: 4vh;
     border: hidden;
     border-radius: 1vh;
     outline: solid .1vh var(--inputsBorder);
     background-color: var(--inputsBg);
-    color: var(--descriptionText);
     cursor: pointer;
     transition: .3s;
 }
+.KeyRow .itemAction i{
+    font-size: clamp(2px,2vh,20px);
+    color: var(--descriptionText);
+}
 
 .KeyRow .itemAction:hover:not(:disabled){
-    color: var(--mainText);
     outline-color: #155DFC;
+}
+
+.KeyRow .itemAction:hover i{
+    color: var(--chatAccent);
 }
 
 .KeyRow .itemAction:focus-visible{

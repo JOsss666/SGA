@@ -189,3 +189,16 @@
 .ChatMessage.ErrorMessage .messageState span{
     color: #E7000B;
 }
+
+.ChatMessage .messageAttachments{
+    display: flex;
+    flex-wrap: wrap;
+    gap: .8vh;
+    margin: 0 0 .8vh;
+    padding: 0;
+    list-style: none;
+}
+
+.OwnMessage .messageAttachments{
+    justify-content: flex-end;
+}

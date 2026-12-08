@@ -5,6 +5,8 @@ import jwtService from '../../services/jwtService.js';
 import sessionRepository from '../../repositories/sessionRepository.js';
 import toolRegistry from '../tools/ToolRegistry.js';
 import SystemAIError from '../core/errors/SystemAIError.js';
+import encryptionService from '../../services/encryptionService.js';
+import { buildMcpKey } from './mcpKeyAuth.js';
 
 export const MCP_SCOPES = Object.freeze(['mcp:read']);
 export const MCP_WRITE_SCOPES = Object.freeze(['sell-invoices:create', 'cash-receipts:create']);
@@ -24,7 +26,8 @@ const fail = (message, statusCode, code) =>
 const findClient = async (companyId) => {
     const result = await useDataBase(`
         SELECT id, company_id, service_user_id, client_id, name, scopes, status, token_version,
-               access_token_ttl, last_used_at, secret_rotated_at, created_at
+               access_token_ttl, last_used_at, secret_rotated_at, created_at,
+               metadata->>'mcp_secret_enc' AS mcp_secret_enc
         FROM "Integration".clients
         WHERE company_id = $1
           AND metadata->>'kind' = 'mcp'
@@ -90,8 +93,23 @@ mcpSettingsService.assertCanManage = async ({ userId, companyId }) => {
     }
 };
 
+// La llave se guarda cifrada (AES-256-GCM, APP_ENCRYPTION_KEY) para que los
+// administradores puedan volver a consultarla; la validación sigue usando el hash.
+const encryptSecret = (secret) => encryptionService.encrypt(secret);
+
+const decryptSecret = (encrypted) => {
+    if (!encrypted) return null;
+    try {
+        return encryptionService.decrypt(encrypted);
+    } catch (error) {
+        console.error('No fue posible descifrar la llave MCP:', error.message);
+        return null;
+    }
+};
+
 mcpSettingsService.getOverview = async ({ companyId, baseUrl }) => {
     const client = await findClient(companyId);
+    const secret = client?.status === 'active' ? decryptSecret(client.mcp_secret_enc) : null;
     return {
         configured: Boolean(client),
         company_id: companyId,
@@ -103,12 +121,28 @@ mcpSettingsService.getOverview = async ({ companyId, baseUrl }) => {
             auth: 'Bearer JWT (client_credentials)'
         },
         client: serializeClient(client),
+        connection: secret ? buildConnection({ client, secret, baseUrl }) : null,
         tools: listTools(),
         write_tools: MCP_WRITE_SCOPES,
         notes: [
-            'El client_secret solo se muestra al crear o rotar las credenciales.',
-            'El access_token es temporal; genera uno nuevo cuando venza.'
+            'La llave MCP no vence: se configura una sola vez en Claude Code o Codex.',
+            'Generar una nueva llave desconecta la anterior.',
+            'Suspender o revocar las credenciales bloquea la llave de inmediato.'
         ]
+    };
+};
+
+// Instrucciones listas para pegar. La llave va en el header Authorization,
+// nunca en la URL, para que no quede en logs de proxies ni historiales.
+const buildConnection = ({ client, secret, baseUrl }) => {
+    const url = `${baseUrl}${MCP_PATH}`;
+    const key = buildMcpKey(client.client_id, secret);
+    return {
+        mcp_url: url,
+        mcp_key: key,
+        expires_at: null,
+        claude_command: `claude mcp add --transport http --scope user sga ${url} --header "Authorization: Bearer ${key}"`,
+        codex_config: `[mcp_servers.sga]\nurl = "${url}"\nhttp_headers = { Authorization = "Bearer ${key}" }`
     };
 };
 
@@ -131,14 +165,15 @@ mcpSettingsService.createCredentials = async ({ companyId, userId, baseUrl }) =>
                   secret_rotated_at, created_at;
     `, [
         companyId, clientId, 'MCP SGA360', secretHash, [...MCP_SCOPES],
-        MCP_TOKEN_TTL, JSON.stringify({ kind: 'mcp', created_by: userId })
+        MCP_TOKEN_TTL, JSON.stringify({ kind: 'mcp', created_by: userId, mcp_secret_enc: encryptSecret(secret) })
     ], 3);
 
     return {
         client: serializeClient(created),
         client_secret: secret,
         token_url: `${baseUrl}${TOKEN_PATH}`,
-        warning: 'Guarda el client_secret ahora: no volverá a mostrarse.'
+        connection: buildConnection({ client: created, secret, baseUrl }),
+        warning: 'Podrás volver a consultar la llave MCP en esta pantalla.'
     };
 };
 
@@ -149,19 +184,33 @@ mcpSettingsService.rotateSecret = async ({ companyId, baseUrl }) => {
     const updated = await useDataBase(`
         UPDATE "Integration".clients
         SET secret_hash = $1, token_version = token_version + 1,
+            metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('mcp_secret_enc', $4::text),
             secret_rotated_at = now(), updated_at = now()
         WHERE id = $2 AND company_id = $3
         RETURNING id, company_id, service_user_id, client_id, name, scopes, status,
                   token_version, access_token_ttl, last_used_at,
                   secret_rotated_at, created_at;
-    `, [secretHash, client.id, companyId], 3);
+    `, [secretHash, client.id, companyId, encryptSecret(secret)], 3);
 
     return {
         client: serializeClient(updated),
         client_secret: secret,
         token_url: `${baseUrl}${TOKEN_PATH}`,
-        warning: 'Los tokens anteriores quedaron invalidados. Guarda el nuevo client_secret ahora.'
+        connection: buildConnection({ client: updated, secret, baseUrl }),
+        warning: 'La llave y los tokens anteriores quedaron invalidados.'
     };
+};
+
+// Un solo paso para la UI: crea las credenciales si no existen o rota el
+// secreto si ya existen, y devuelve la llave permanente lista para usar.
+mcpSettingsService.generateConnection = async (params) => {
+    const client = await findClient(params.companyId);
+    if (client && client.status !== 'active') {
+        throw fail('Las credenciales MCP no están activas. Reactívalas antes de generar la conexión.', 409, 'MCP_CLIENT_NOT_ACTIVE');
+    }
+    return client
+        ? mcpSettingsService.rotateSecret(params)
+        : mcpSettingsService.createCredentials(params);
 };
 
 mcpSettingsService.setStatus = async ({ companyId, status }) => {
