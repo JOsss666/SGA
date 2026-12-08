@@ -851,7 +851,17 @@ export async function getAttached(type,attached,paramsDB) {
         reportProcessInstanceHistorial:{path:'/process/getInstanceHistorial'},
         reportZjClicks:{path:'/zj852/getHistorialClicksControl'},
         reportZjServices:{path:'/zj852/getServiceMovements'},
-        reportZjClicksAudit:{path:'/zj852/getAuditClicksReport'}
+        reportZjClicksAudit:{path:'/zj852/getAuditClicksReport'},
+        // Mes en curso, igual que el periodo por defecto de SalesReport.
+        reportSales:{path:'/facturation/getMonthlySalesReport', params:()=>{
+            const today = new Date();
+            const end = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+            return {start_date:`${end.slice(0, 7)}-01`, end_date:end};
+        }},
+        // Este endpoint responde {status, summary} en lugar de [ok, data].
+        reportAdvances:{path:'/treasury/getCompanyAdvances', normalize:response => (
+            response?.status === 'OK' ? [true, response.summary] : [false]
+        )}
     };
 
     if (type !== 'report' && type !== 'analytics') return undefined;
@@ -859,10 +869,11 @@ export async function getAttached(type,attached,paramsDB) {
     const source = reportSources[attached];
     if (!source) throw new Error('El informe seleccionado no está disponible para adjuntar.');
 
-    const response = await postInfo(source.path, {
+    const rawResponse = await postInfo(source.path, {
         ...paramsDB,
-        ...source.params
+        ...(typeof source.params === 'function' ? source.params() : source.params)
     });
+    const response = source.normalize ? source.normalize(rawResponse) : rawResponse;
     if (!response?.[0]) {
         throw new Error('No se pudo cargar el informe seleccionado.');
     }

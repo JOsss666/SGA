@@ -120,3 +120,15 @@
         animation: none;
     }
 }
+
+.AiAddHandler .aiAddHandlerSoon{
+    margin-left: auto;
+    flex: 0 0 auto;
+    padding: .2vh .8vh;
+    border-radius: .6vh;
+    background-color: var(--menuAside);
+    color: var(--descriptionText);
+    font-size: clamp(11px,1.4vh,14px);
+    font-style: normal;
+    white-space: nowrap;
+}

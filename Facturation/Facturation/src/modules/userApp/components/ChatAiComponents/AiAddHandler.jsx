@@ -10,7 +10,8 @@ const filterAiAddOptionGroups = (groups, query) => {
     const normalizedQuery = normalizeSearchText(query.trim());
 
     return groups
-        .map(group => ({
+        // Los grupos remotos (búsqueda en el backend) ya vienen filtrados.
+        .map(group => group.remote ? group : ({
             ...group,
             options:group.options.filter(option => (
                 normalizeSearchText(`${option.title} ${option.description}`)
@@ -20,8 +21,9 @@ const filterAiAddOptionGroups = (groups, query) => {
         .filter(group => group.options.length > 0);
 };
 
-export const AiAddHandler = forwardRef(function AiAddHandler({groups, query, onSelect}, ref) {
+export const AiAddHandler = forwardRef(function AiAddHandler({groups, query, onSelect, searching = false, searchError = ''}, ref) {
     const filteredGroups = filterAiAddOptionGroups(groups, query);
+    const showEmpty = filteredGroups.length === 0 && !searching && !searchError;
 
     return (
         <div ref={ref} className="AiAddHandler" role="dialog" aria-label="Agregar contexto al chat">
@@ -33,7 +35,7 @@ export const AiAddHandler = forwardRef(function AiAddHandler({groups, query, onS
                             <button
                                 type="button"
                                 className="aiAddHandlerOption"
-                                key={option.title}
+                                key={option.key || option.title}
                                 disabled={!option.action}
                                 onClick={() => onSelect(option)}
                             >
@@ -42,11 +44,24 @@ export const AiAddHandler = forwardRef(function AiAddHandler({groups, query, onS
                                     <strong>{option.title}</strong>
                                     <small>{option.description}</small>
                                 </span>
+                                {!option.action && <em className="aiAddHandlerSoon">Próximamente</em>}
                             </button>
                         ))}
                     </section>
                 ))}
-                {filteredGroups.length === 0 && (
+                {searching && (
+                    <div className="aiAddHandlerEmpty" role="status">
+                        <i className="fa-solid fa-spinner fa-spin" aria-hidden="true"/>
+                        <span>Buscando “{query}” en documentos, procesos y terceros…</span>
+                    </div>
+                )}
+                {searchError && !searching && (
+                    <div className="aiAddHandlerEmpty" role="status">
+                        <i className="fa-solid fa-circle-exclamation" aria-hidden="true"/>
+                        <span>{searchError}</span>
+                    </div>
+                )}
+                {showEmpty && (
                     <div className="aiAddHandlerEmpty" role="status">
                         <i className="fa-solid fa-magnifying-glass" aria-hidden="true"/>
                         <span>No encontramos opciones para “{query}”.</span>

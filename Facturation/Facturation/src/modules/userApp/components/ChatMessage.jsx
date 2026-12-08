@@ -4,6 +4,7 @@ import { copyToClipBoard } from '../../../utils/functions';
 import { TextMessage } from './ChatBubbleTypes/TextMessage';
 import { VoiceMessage } from './ChatBubbleTypes/VoiceMessage';
 import { LinkPreviewMessage } from './ChatBubbleTypes/LinkPreviewMessage';
+import { AttachmentCard } from './ChatAiComponents/AttachmentCard';
 import './ChatMessage.css'
 
 export function ChatMessage({info,onRetry}){
@@ -21,6 +22,15 @@ export function ChatMessage({info,onRetry}){
         >
             {!isOwn && (
                 <strong>{info.user_name}</strong>
+            )}
+            {Array.isArray(info.attachments) && info.attachments.length > 0 && (
+                <ul className="messageAttachments" aria-label="Adjuntos del mensaje">
+                    {info.attachments.map(attachment => (
+                        <li key={attachment.id || attachment.name}>
+                            <AttachmentCard attachment={attachment} compact/>
+                        </li>
+                    ))}
+                </ul>
             )}
             <div className="messageContent">
                 {info.kind == 'voice' && (

@@ -106,6 +106,12 @@ export function AutoCompletePurchase({thirdParties,onComplete}){
         let purchaseRelationsRes = await postInfo('/inventory/getPurchaseRelations',{
             company_id:appInfo.company_id
         });
+        const thirdPartyAssociationsRes = registeredThirdParty?.id
+            ? await postInfo('/inventory/getThirdPartyProductAssociations',{
+                company_id:appInfo.company_id,
+                third_party_id:registeredThirdParty.id
+            })
+            : [false,[]];
         const thirdPartyRelationsRes = registeredThirdParty?.id
             ? await postInfo('/inventory/getThirdPartyProductTaxRelations',{
                 company_id:appInfo.company_id,
@@ -123,6 +129,16 @@ export function AutoCompletePurchase({thirdParties,onComplete}){
                     relationsByProduct[relation.product_id] = relation;
                 });
             }
+            // La referencia pertenece a la asociación producto-proveedor y existe
+            // aunque el producto todavía no tenga relaciones fiscales configuradas.
+            if(thirdPartyAssociationsRes?.[0]){
+                thirdPartyAssociationsRes[1].forEach(association => {
+                    if(association.third_party_reference){
+                        referencesByProduct[association.product_id] = association.third_party_reference;
+                    }
+                });
+            }
+            // Compatibilidad con referencias guardadas en las relaciones fiscales.
             if(thirdPartyRelationsRes?.[0]){
                 thirdPartyRelationsRes[1].forEach(relation => {
                     if(relation.third_party_reference && !referencesByProduct[relation.product_id]){

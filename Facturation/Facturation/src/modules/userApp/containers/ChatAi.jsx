@@ -2,17 +2,30 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ButtonMenu } from '../components/ButtonMenu'
 import './ChatAi.css'
-import {getAttached} from '../../../utils/functions'
+import {getAttached, postInfo} from '../../../utils/functions'
 import { AI_AGENTS, listAgents, streamAgentPrompt, readDocument } from '../../../services/aiPromptService';
 import { useAiAssistant, useAppInfo, useNotifications } from '../../../context/context';
 import { ChatMessage } from '../components/ChatMessage';
-import { BoldTitle } from '../components/BoldTitle';
 import { MainTitleAi } from '../components/ChatAiComponents/MainTitleAi';
-import { OptionsChatAi } from '../components/ChatAiComponents/OptionsChatAi';
 import { ChatComposer } from '../components/ChatAiComponents/ChatComposer';
 import { AiAddHandler } from '../components/ChatAiComponents/AiAddHandler';
 import { AgentsSelector } from '../components/ChatAiComponents/AgentsSelector';
+import { ChatsAiMenu } from '../components/ChatAiComponents/ChatsAiMenu';
+import { ChatAiDropdown } from '../components/ChatAiComponents/chatAiDropdown';
 import { buildAiAttachmentContext } from '../components/ChatAiComponents/aiAttachmentContext';
+import { buildSearchGroups } from '../components/ChatAiComponents/chatSearchResults';
+import {
+    ANY_ACCEPT,
+    IMAGE_ACCEPT,
+    IMAGE_EXTENSIONS,
+    formatFileSize,
+    getExtension,
+    getFileAttachmentId,
+    getFileIcon,
+    hasDraggedFiles,
+    normalizePastedFile,
+    validateAttachmentFile
+} from '../components/ChatAiComponents/attachmentFiles';
 import { ToolActivity, TypingIndicator } from '../components/ChatAiComponents/ToolActivity';
 import { stripAgentDebugMarker } from '../components/ChatAiComponents/agentText';
 import { ChatActionsContext } from '../components/ChatAiComponents/chatActionsContext';
@@ -23,10 +36,15 @@ const MAX_PROMPT_CHARACTERS = 12000;
 // ancho de banda en turnos que se van a descartar.
 const MAX_HISTORY_MESSAGES = 12;
 const SCROLL_BOTTOM_THRESHOLD = 120;
+// «/» busca en el backend a partir de este largo, como la búsqueda global.
+const MIN_RECORD_SEARCH_LENGTH = 2;
+const RECORD_SEARCH_DEBOUNCE_MS = 250;
 const getCommandQuery = (value, command) => value.match(new RegExp(`(?:^|\\s)\\${command}([^\\s@/]*)$`))?.[1] ?? null;
 const removeActiveCommand = (value, command) => value.replace(new RegExp(`(?:^|\\s)\\${command}[^\\s@/]*$`), match => (
     match.startsWith(' ') ? ' ' : ''
 ));
+
+const ATTACHMENTS_ONLY_PROMPT = 'Analiza los adjuntos.';
 
 const SUGGESTIONS = [
     { text: '¿Cuántas facturas de venta van este mes?', icon: 'fa-file-invoice-dollar' },
@@ -38,15 +56,22 @@ const SUGGESTIONS = [
 const DEFAULT_AGENT_OPTION = {
     text: 'Asistente general SGA',
     value: AI_AGENTS.GENERAL_ASSISTANT,
-    children: <i className="fa-solid fa-robot" aria-hidden="true"/>
+    description: 'Asistente general de SGA360.',
+    icon: 'fa-robot'
 };
+
+const AI_TIER_OPTIONS = [
+    { text:'Bajo consumo', value:'low-consume', description:'Usa el perfil de menor consumo configurado.', icon:'fa-leaf' },
+    { text:'Rápido', value:'fast', description:'Prioriza una respuesta rápida.', icon:'fa-bolt' },
+    { text:'Razonamiento', value:'think', description:'Dedica más capacidad a analizar la solicitud.', icon:'fa-lightbulb' },
+    { text:'Pro', value:'pro', description:'Usa el perfil configurado para tareas exigentes.', icon:'fa-graduation-cap' }
+];
 
 export function ChatAi({visible}){
     const {
         chat,
         addMessage,
         setChat,
-        usedTokens,
         setUsedTokens,
         loading,
         setLoading,
@@ -57,26 +82,34 @@ export function ChatAi({visible}){
         cancelAiTask
     } = useAiAssistant();
     const {addNotification} = useNotifications();
-    const {userInfo,appInfo,appConfig} = useAppInfo();
+    const {userInfo,appInfo,appConfig,userConfig} = useAppInfo();
     const fileInput = useRef();
+    const folderInput = useRef();
+    const uploadControllersRef = useRef(new Map());
+    const dragDepthRef = useRef(0);
     const chatScrollRef = useRef();
     const composerRef = useRef();
+    const chatsMenuRef = useRef();
+    const chatsMenuToggleRef = useRef();
     const abortRef = useRef();
     const addNotificationRef = useRef(addNotification);
     const addOptionsRef = useRef();
     const imagePreviewUrlsRef = useRef(new Set());
     const stickToBottomRef = useRef(true);
+    const [visibleChatsMenu,setVisibleChatsMenu] = useState(false);
     const [visibleAddOptions,setVisibleAddOptions] = useState(false);
     const [visibleAgentOptions,setVisibleAgentOptions] = useState(false);
     const [disabled,setDisable] = useState(false);
     const [attached,setAttached] = useState([]);
+    const [dragActive,setDragActive] = useState(false);
+    const [attachmentAnnouncement,setAttachmentAnnouncement] = useState('');
+    const [recordSearch,setRecordSearch] = useState({query:'', results:[], loading:false, error:''});
     const [toolActivities,setToolActivities] = useState([]);
     const [waitingFirstToken,setWaitingFirstToken] = useState(false);
     const [showScrollDown,setShowScrollDown] = useState(false);
-    const [runInfo,setRunInfo] = useState(null);
     const [selectedAgentId,setSelectedAgentId] = useState(AI_AGENTS.GENERAL_ASSISTANT);
     const [agentOptions,setAgentOptions] = useState([DEFAULT_AGENT_OPTION]);
-    const [tier,setTier] = useState();
+    const [tier,setTier] = useState('low-consume');
 
     // Search Options
     const [searchVal,setSearchVal] = useState('');
@@ -85,17 +118,24 @@ export function ChatAi({visible}){
         addNotificationRef.current = addNotification;
     }, [addNotification]);
 
+    // Las miniaturas siguen vivas tras enviar porque la burbuja del mensaje las
+    // muestra; se liberan al desmontar el chat.
     useEffect(() => () => {
         imagePreviewUrlsRef.current.forEach(url => URL.revokeObjectURL(url));
         imagePreviewUrlsRef.current.clear();
+        uploadControllersRef.current.forEach(controller => controller.abort());
+        uploadControllersRef.current.clear();
     }, []);
 
     useEffect(() => {
-        if (!visibleAddOptions && !visibleAgentOptions) return undefined;
+        if (!visibleChatsMenu && !visibleAddOptions && !visibleAgentOptions) return undefined;
 
         const closeOnOutsideClick = event => {
             const insideOpenPanel = addOptionsRef.current?.contains(event.target)
                 || event.target.closest?.('.AgentsSelector');
+            const insideChatsMenu = chatsMenuRef.current?.contains(event.target)
+                || chatsMenuToggleRef.current?.contains(event.target);
+            if (!insideChatsMenu) setVisibleChatsMenu(false);
             if (!insideOpenPanel && !event.target.closest?.('.ChatComposer')) {
                 setVisibleAddOptions(false);
                 setVisibleAgentOptions(false);
@@ -105,6 +145,7 @@ export function ChatAi({visible}){
             if (event.key === 'Escape') {
                 setVisibleAddOptions(false);
                 setVisibleAgentOptions(false);
+                setVisibleChatsMenu(false);
             }
         };
 
@@ -114,7 +155,11 @@ export function ChatAi({visible}){
             document.removeEventListener('pointerdown', closeOnOutsideClick);
             window.removeEventListener('keydown', closeOnEscape);
         };
-    }, [visibleAddOptions, visibleAgentOptions]);
+    }, [visibleChatsMenu, visibleAddOptions, visibleAgentOptions]);
+
+    useEffect(() => {
+        if (!visible) setVisibleChatsMenu(false);
+    }, [visible]);
 
     useEffect(() => {
         if (appInfo.company_id == null) return undefined;
@@ -127,9 +172,14 @@ export function ChatAi({visible}){
                     companyId: appInfo.company_id,
                     signal: controller.signal
                 });
-                const options = agents.map(agent => ({
+                // Los agentes que procesan archivos (p. ej. document-reader) se
+                // usan por debajo al adjuntar; no conversan y responden JSON, así
+                // que no se ofrecen como asistente del chat.
+                const options = agents.filter(agent => !Array.isArray(agent.supportedMimeTypes)).map(agent => ({
                     text: agent.name,
                     value: agent.id,
+                    description: agent.description || 'Asistente de SGA360.',
+                    icon: 'fa-robot',
                     children: <img src='https://cdnmain.sga360.co/static/Gemini_Generated_Image_fx4nzmfx4nzmfx4n-2_fizk0g.webp'/>
                 }));
 
@@ -191,7 +241,7 @@ export function ChatAi({visible}){
         .filter(message => message.content)
         .slice(-MAX_HISTORY_MESSAGES);
 
-    const runPrompt = async(prompt, priorChat)=>{
+    const runPrompt = async(prompt, priorChat, promptAttachments = [])=>{
         const trimmed = (prompt || '').trim();
         if (!trimmed || disabled) return;
 
@@ -221,9 +271,8 @@ export function ChatAi({visible}){
         ));
 
         try {
-            const ready = attached.filter(element => !element.loading);
             const context = buildAiAttachmentContext({
-                attachments:ready,
+                attachments:promptAttachments,
                 prompt:trimmed,
                 maxInputCharacters:MAX_PROMPT_CHARACTERS
             });
@@ -271,11 +320,6 @@ export function ChatAi({visible}){
             }
 
             patchResponse({ streaming: false });
-            setRunInfo({
-                model: result?.model,
-                agent: result?.agent?.name,
-                provider: result?.provider
-            });
             const spent = Number(result?.usage?.total_tokens);
             if (Number.isFinite(spent) && spent > 0) {
                 setUsedTokens(previous => (Number(previous) || 0) + spent);
@@ -297,24 +341,40 @@ export function ChatAi({visible}){
         }
     }
 
+    const pendingAttachments = attached.filter(element => element.status === 'loading');
+    const readyAttachments = attached.filter(element => element.status === 'ready');
+    const hasPendingAttachments = pendingAttachments.length > 0;
+    const canSendPrompt = !disabled
+        && !hasPendingAttachments
+        && (searchVal.trim().length > 0 || readyAttachments.length > 0);
+
     const sendAiPrompt = async()=>{
-        const prompt = searchVal.trim();
-        if (!prompt || disabled) return;
+        if (!canSendPrompt) {
+            if (hasPendingAttachments) {
+                setAttachmentAnnouncement('Espera a que terminen de cargar los adjuntos.');
+            }
+            return;
+        }
+        const prompt = searchVal.trim() || ATTACHMENTS_ONLY_PROMPT;
         const priorChat = chat;
+        const promptAttachments = readyAttachments;
         addMessage({
             text: prompt,
             user_id: userInfo.user_id,
+            // Sin el File original: el mensaje solo necesita datos de vista y contenido.
+            attachments: promptAttachments.map(attachment => ({ ...attachment, file: undefined }))
         });
-        attached.forEach(element => {
-            if (element.preview) {
+        // Los adjuntos con error no se envían: se descartan con el resto.
+        attached
+            .filter(element => element.status !== 'ready' && element.preview)
+            .forEach(element => {
                 URL.revokeObjectURL(element.preview);
                 imagePreviewUrlsRef.current.delete(element.preview);
-            }
-        });
+            });
         setAttached([]);
         setSearchVal('');
         scrollToBottom();
-        await runPrompt(prompt, priorChat);
+        await runPrompt(prompt, priorChat, promptAttachments);
     }
 
     // Reintentar reutiliza el último mensaje del usuario y descarta la
@@ -325,50 +385,101 @@ export function ChatAi({visible}){
         const prompt = chat[lastUserIndex].text;
         const priorChat = chat.slice(0, lastUserIndex);
         setChat(chat.slice(0, lastUserIndex + 1));
-        runPrompt(prompt, priorChat);
+        runPrompt(prompt, priorChat, chat[lastUserIndex].attachments || []);
     }
 
     const stopStreaming = ()=>{
         abortRef.current?.abort();
     }
 
-    const handleFilesSelected = async(event)=>{
-        const files = [...(event.target.files || [])];
+    const patchAttachment = (id, patch) => setAttached(previous => previous.map(element => (
+        element.id === id ? { ...element, ...patch } : element
+    )));
+
+    // Envía el archivo al lector de documentos; el resultado (o el error) queda
+    // en la propia tarjeta para poder reintentar sin volver a elegir el archivo.
+    const readAttachmentFile = async attachment => {
+        uploadControllersRef.current.get(attachment.id)?.abort();
+        const controller = new AbortController();
+        uploadControllersRef.current.set(attachment.id, controller);
+        patchAttachment(attachment.id, { status:'loading', error:undefined });
+        try {
+            const extraction = await readDocument({
+                file: attachment.file,
+                companyId: appInfo.company_id,
+                signal: controller.signal
+            });
+            if (controller.signal.aborted) return;
+            patchAttachment(attachment.id, { status:'ready', content:extraction?.output ?? null });
+            setAttachmentAnnouncement(`${attachment.label} listo.`);
+        } catch (error) {
+            if (controller.signal.aborted || error?.name === 'AbortError') return;
+            const message = error?.message || `No fue posible procesar ${attachment.label}.`;
+            patchAttachment(attachment.id, { status:'error', error:message });
+            setAttachmentAnnouncement(`Error al leer ${attachment.label}: ${message}`);
+        } finally {
+            if (uploadControllersRef.current.get(attachment.id) === controller) {
+                uploadControllersRef.current.delete(attachment.id);
+            }
+        }
+    }
+
+    // Punto único de entrada para «+», «/», carpeta, arrastrar y pegar.
+    const addFiles = (fileList, { pasted = false } = {}) => {
+        const files = Array.from(fileList || []).map((file, index) => (
+            pasted ? normalizePastedFile(file, index) : file
+        ));
         if (!files.length) return;
         setVisibleAddOptions(false);
 
+        const knownIds = new Set(attached.map(element => element.id));
+        const rejected = [];
+        const created = [];
         for (const file of files) {
-            if (attached.some(element => element.name === file.name)) continue;
-            const isImage = file.type.startsWith('image/');
+            const reason = validateAttachmentFile(file);
+            if (reason) {
+                rejected.push(reason);
+                continue;
+            }
+            const id = getFileAttachmentId(file);
+            if (knownIds.has(id)) continue;
+            knownIds.add(id);
+            const extension = getExtension(file.name);
+            const isImage = IMAGE_EXTENSIONS.includes(extension);
             const preview = isImage ? URL.createObjectURL(file) : undefined;
             if (preview) imagePreviewUrlsRef.current.add(preview);
-            const placeholder = {
+            created.push({
+                id,
                 name:file.name,
                 label:file.name,
-                icon:isImage ? 'fa-image' : 'fa-file',
+                kind:isImage ? 'image' : 'document',
                 type:isImage ? 'image' : 'document',
+                icon:getFileIcon(extension),
+                badge:`${extension.toUpperCase()} · ${formatFileSize(file.size)}`,
                 preview,
-                loading:true
-            };
-            setAttached(previous => [...previous, placeholder]);
-            try {
-                const extraction = await readDocument({ file, companyId: appInfo.company_id });
-                setAttached(previous => previous.map(element => element.name === file.name
-                    ? { ...placeholder, loading:false, content:extraction?.output ?? null }
-                    : element));
-            } catch (error) {
-                if (preview) {
-                    URL.revokeObjectURL(preview);
-                    imagePreviewUrlsRef.current.delete(preview);
-                }
-                setAttached(previous => previous.filter(element => element.name !== file.name));
-                addNotification?.({
-                    title: 'No se pudo leer el archivo',
-                    type: 'error',
-                    description: error.message || `No fue posible procesar ${file.name}.`
-                });
-            }
+                file,
+                status:'loading'
+            });
         }
+
+        if (rejected.length) {
+            addNotification?.({
+                title: rejected.length === 1 ? 'Archivo no admitido' : `${rejected.length} archivos no admitidos`,
+                type: 'warning',
+                description: rejected.slice(0, 3).join(' ')
+            });
+        }
+        if (!created.length) return;
+        setAttached(previous => [...previous, ...created]);
+        setAttachmentAnnouncement(created.length === 1
+            ? `Cargando ${created[0].label}.`
+            : `Cargando ${created.length} archivos.`);
+        created.forEach(readAttachmentFile);
+        requestAnimationFrame(() => composerRef.current?.focus());
+    }
+
+    const handleFilesSelected = event => {
+        addFiles(event.target.files);
         event.target.value = '';
     }
 
@@ -388,7 +499,9 @@ export function ChatAi({visible}){
         'reportProcessInstanceHistorial':'report',
         'reportZjClicks':'report',
         'reportZjServices':'report',
-        'reportZjClicksAudit':'report'
+        'reportZjClicksAudit':'report',
+        'reportSales':'report',
+        'reportAdvances':'report'
     }
 
     let chatAppInfo = {
@@ -398,75 +511,142 @@ export function ChatAi({visible}){
         typePlanAccount:appInfo.accountPlanType
     }
 
-    const handleAddAttahced = async(path, option)=>{
-        setVisibleAddOptions(false);
-        const exists = attached.some(element => element.name === path);
-        if (exists) return;
-        const attachmentInfo = {
-            name:path,
-            label:option?.title || path,
-            icon:option?.icon,
-            type:dictinaryPathType[path]
-        };
-        setAttached(previous => [...previous, { ...attachmentInfo, loading:true }]);
+    const loadReportAttachment = async attachment => {
+        patchAttachment(attachment.id, { status:'loading', error:undefined });
         try {
-            const newAttachedElement = await getAttached(dictinaryPathType[path], path, chatAppInfo);
-            setAttached(previous => previous.map(element => element.name === path
-                ? { ...attachmentInfo, content:newAttachedElement }
-                : element
-            ));
+            const content = await getAttached(dictinaryPathType[attachment.name], attachment.name, chatAppInfo);
+            patchAttachment(attachment.id, { status:'ready', content });
+            setAttachmentAnnouncement(`${attachment.label} listo.`);
         } catch (error) {
-            setAttached(previous => previous.filter(element => element.name !== path));
-            addNotification?.({
-                title:'No se pudo adjuntar el informe',
-                type:'error',
-                description:error.message || 'Inténtalo nuevamente.'
-            });
+            const message = error?.message || 'Inténtalo nuevamente.';
+            patchAttachment(attachment.id, { status:'error', error:message });
+            setAttachmentAnnouncement(`Error al adjuntar ${attachment.label}: ${message}`);
         }
     }
 
-    const deleteAttached = (nameDelete)=>{
-        setAttached(previous => {
-            const deleted = previous.find(element => element.name === nameDelete);
-            if (deleted?.preview) {
-                URL.revokeObjectURL(deleted.preview);
-                imagePreviewUrlsRef.current.delete(deleted.preview);
-            }
-            return previous.filter(element => element.name !== nameDelete);
-        });
+    const handleAddAttahced = (path, option)=>{
+        setVisibleAddOptions(false);
+        const id = `report:${path}`;
+        if (attached.some(element => element.id === id)) return;
+        const attachment = {
+            id,
+            name:path,
+            label:option?.title || path,
+            icon:option?.icon,
+            kind:'report',
+            type:dictinaryPathType[path],
+            badge:'Informe',
+            status:'loading'
+        };
+        setAttached(previous => [...previous, attachment]);
+        loadReportAttachment(attachment);
+    }
+
+    const retryAttachment = attachment => {
+        if (attachment.kind === 'report') loadReportAttachment(attachment);
+        else if (attachment.file) readAttachmentFile(attachment);
+    }
+
+    const deleteAttached = id => {
+        const deleted = attached.find(element => element.id === id);
+        uploadControllersRef.current.get(id)?.abort();
+        uploadControllersRef.current.delete(id);
+        if (deleted?.preview) {
+            URL.revokeObjectURL(deleted.preview);
+            imagePreviewUrlsRef.current.delete(deleted.preview);
+        }
+        setAttached(previous => previous.filter(element => element.id !== id));
+        if (deleted) setAttachmentAnnouncement(`${deleted.label} quitado.`);
+        requestAnimationFrame(() => composerRef.current?.focus());
+    }
+
+    // Arrastrar y soltar sobre todo el panel. El contador evita parpadeos al
+    // pasar por encima de elementos hijos (dragleave se dispara en cada uno).
+    const handleDragEnter = event => {
+        if (!hasDraggedFiles(event)) return;
+        event.preventDefault();
+        dragDepthRef.current += 1;
+        setDragActive(true);
+    }
+
+    const handleDragOver = event => {
+        if (!hasDraggedFiles(event)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'copy';
+    }
+
+    const handleDragLeave = event => {
+        if (!hasDraggedFiles(event)) return;
+        dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+        if (dragDepthRef.current === 0) setDragActive(false);
+    }
+
+    const handleDrop = event => {
+        if (!hasDraggedFiles(event)) return;
+        event.preventDefault();
+        dragDepthRef.current = 0;
+        setDragActive(false);
+        addFiles(event.dataTransfer.files);
+    }
+
+    // Mismos informes que muestra la página de Informes (Reports.jsx), cada uno
+    // solo si la empresa/rol tiene el módulo del que salen sus datos. Así no se
+    // ofrece, p. ej., órdenes de producción donde no existe el módulo de procesos.
+    const modules = userConfig?.access?.modules;
+    const hasModule = key => modules?.[key]?.use === true;
+    const reportCatalog = [
+        {path:'reportTRS', title:'Transacciones (TR)', description:'Agrega el informe de transacciones', icon:'fa-magnifying-glass-chart', enabled:hasModule('contability')},
+        {path:'reportProcesses', title:'Informe de procesos', description:'Agrega las instancias activas y pendientes', icon:'fa-diagram-project', enabled:hasModule('process')},
+        {path:'reportBriefCases', title:'Informe de cartera', description:'Agrega el estado de cartera por tercero', icon:'fa-wallet', enabled:hasModule('facturation') || hasModule('treasury')},
+        {path:'reportSales', title:'Informe de ventas', description:'Agrega las facturas de venta del mes en curso', icon:'fa-file-invoice-dollar', enabled:hasModule('facturation')},
+        {path:'reportAdvances', title:'Saldos a favor', description:'Agrega los anticipos de tus terceros', icon:'fa-hand-holding-dollar', enabled:hasModule('treasury') || hasModule('facturation')},
+        {path:'reportCashBoxesClose', title:'Informe de cierres de caja', description:'Agrega los cierres de caja', icon:'fa-cash-register', enabled:hasModule('facturation')},
+        {path:'reportProcessInstanceHistorial', title:'Historial de procesos', description:'Agrega el historial de acciones', icon:'fa-clock-rotate-left', enabled:hasModule('process')},
+        {path:'reportBalance', title:'Balance de prueba', description:'Agrega el balance contable', icon:'fa-scale-balanced', enabled:hasModule('contability')},
+        ...(appConfig?.access?.services?.personalized?.['custom-modules']?.['z&j_clicksControl']?.access ? [
+            {path:'reportZjClicks', title:'Informe de clicks', description:'Agrega el historial de clicks', icon:'fa-computer-mouse', enabled:true},
+            {path:'reportZjServices', title:'Informe de servicios', description:'Agrega los movimientos de servicios', icon:'fa-screwdriver-wrench', enabled:true},
+            {path:'reportZjClicksAudit', title:'Auditoría de clicks', description:'Agrega la auditoría de clicks', icon:'fa-clipboard-check', enabled:true}
+        ] : [])
+    ];
+    const reportOptions = reportCatalog
+        .filter(report => report.enabled)
+        .map(({path, title, description, icon}) => ({key:path, title, description, icon, action:selected=>handleAddAttahced(path, selected)}));
+
+    // Registros encontrados con «/texto»: se adjuntan tal como los devuelve la
+    // búsqueda global (POST /search), sin volver a consultarlos.
+    const addRecordAttachment = record => {
+        setVisibleAddOptions(false);
+        if (attached.some(element => element.id === record.id)) return;
+        setAttached(previous => [...previous, {
+            id:record.id,
+            name:record.id,
+            label:record.label,
+            icon:record.icon,
+            kind:'record',
+            type:record.category,
+            badge:record.badge,
+            status:'ready',
+            content:record.record
+        }]);
+        setAttachmentAnnouncement(`${record.label} adjuntado.`);
     }
 
     const addOptionGroups = [
         {
             title:'Archivos',
             options:[
-                {title:'Imagen', description:'Adjunta una imagen PNG o JPG', icon:'fa-image', action:()=>loadFiles(false,'image/png,image/jpeg')},
-                {title:'Archivo', description:'Adjunta un documento PDF, CSV o Markdown', icon:'fa-paperclip', action:()=>loadFiles(false,'.pdf,.csv,.md')},
-                {title:'Carpeta', description:'Adjunta archivos desde una carpeta', icon:'fa-folder-open'}
+                {title:'Imagen', description:'Adjunta imágenes PNG o JPG', icon:'fa-image', action:()=>loadFiles(true,IMAGE_ACCEPT)},
+                {title:'Archivo', description:'Adjunta PDF, CSV, Markdown o imágenes (máx. 10 MB)', icon:'fa-paperclip', action:()=>loadFiles(true,ANY_ACCEPT)},
+                {title:'Carpeta', description:'Adjunta los archivos compatibles de una carpeta', icon:'fa-folder-open', action:()=>{
+                    folderInput.current.value = '';
+                    folderInput.current.click();
+                }}
             ]
         },
         {
             title:'Informes',
-            options:[
-                {title:'Órdenes de cliente (OC)', description:'Agrega el informe de órdenes de cliente', icon:'fa-file-contract', action:option=>handleAddAttahced('reportOCS', option)},
-                {title:'Órdenes de producción (OP)', description:'Agrega el informe de órdenes de producción', icon:'fa-file-lines', action:option=>handleAddAttahced('reportOPS', option)},
-                {title:'Documentos de compra (DC)', description:'Agrega el informe de documentos de compra', icon:'fa-file-lines', action:option=>handleAddAttahced('reportDCS', option)},
-                {title:'Consumos de inventario (CI)', description:'Agrega el informe de consumos de inventario', icon:'fa-boxes-stacked', action:option=>handleAddAttahced('reportCIS', option)},
-                {title:'Facturas de venta (FV)', description:'Agrega el informe de facturas de venta', icon:'fa-file-invoice-dollar', action:option=>handleAddAttahced('reportFVS', option)},
-                {title:'Transacciones (TR)', description:'Agrega el informe de transacciones', icon:'fa-magnifying-glass-chart', action:option=>handleAddAttahced('reportTRS', option)},
-                {title:'Balance de prueba', description:'Agrega el balance contable', icon:'fa-scale-balanced', action:option=>handleAddAttahced('reportBalance', option)},
-                {title:'Estado de existencias y movimientos (Kardex)', description:'Agrega el informe Kardex', icon:'fa-boxes-packing', action:option=>handleAddAttahced('reportKardex', option)},
-                {title:'Informe de procesos', description:'Agrega las instancias activas y pendientes', icon:'fa-diagram-project', action:option=>handleAddAttahced('reportProcesses', option)},
-                {title:'Eficiencia de usuarios', description:'Agrega los indicadores de eficiencia', icon:'fa-gauge-high', action:option=>handleAddAttahced('reportEficiency', option)},
-                {title:'Informe de cartera', description:'Agrega el estado de cartera por tercero', icon:'fa-wallet', action:option=>handleAddAttahced('reportBriefCases', option)},
-                {title:'Informe de cierres de caja', description:'Agrega los cierres de caja', icon:'fa-cash-register', action:option=>handleAddAttahced('reportCashBoxesClose', option)},
-                {title:'Historial de procesos', description:'Agrega el historial de acciones', icon:'fa-clock-rotate-left', action:option=>handleAddAttahced('reportProcessInstanceHistorial', option)},
-                ...(appConfig?.access?.services?.personalized?.['custom-modules']?.['z&j_clicksControl']?.access ? [
-                    {title:'Informe de clicks', description:'Agrega el historial de clicks', icon:'fa-computer-mouse', action:option=>handleAddAttahced('reportZjClicks', option)},
-                    {title:'Informe de servicios', description:'Agrega los movimientos de servicios', icon:'fa-screwdriver-wrench', action:option=>handleAddAttahced('reportZjServices', option)},
-                    {title:'Auditoría de clicks', description:'Agrega la auditoría de clicks', icon:'fa-clipboard-check', action:option=>handleAddAttahced('reportZjClicksAudit', option)}
-                ] : [])
-            ]
+            options:reportOptions
         },
         {
             title:'Estadísticas',
@@ -480,8 +660,36 @@ export function ChatAi({visible}){
 
     const addQuery = getCommandQuery(searchVal, '/') ?? '';
     const agentQuery = getCommandQuery(searchVal, '@') ?? '';
-    const filteredAddOptionGroups = AiAddHandler.filterGroups(addOptionGroups, addQuery);
+    const recordQuery = visibleAddOptions ? addQuery.trim() : '';
+    const searchRecords = recordQuery.length >= MIN_RECORD_SEARCH_LENGTH;
+    const searchGroups = searchRecords && recordSearch.query === recordQuery
+        ? buildSearchGroups(recordSearch.results, addRecordAttachment)
+        : [];
+    const menuGroups = [...addOptionGroups, ...searchGroups];
+    const filteredAddOptionGroups = AiAddHandler.filterGroups(menuGroups, addQuery);
     const filteredAgentOptions = AgentsSelector.filterOptions(agentOptions, agentQuery);
+
+    useEffect(() => {
+        if (!searchRecords || !appInfo?.company_id) return undefined;
+        let current = true;
+        setRecordSearch(previous => ({...previous, query:recordQuery, loading:true, error:''}));
+        const timer = setTimeout(async () => {
+            try {
+                const response = await postInfo('/search', {
+                    searchValue:recordQuery,
+                    company_id:appInfo.company_id,
+                    user_id:userInfo.user_id
+                });
+                if (current) setRecordSearch({query:recordQuery, results:Array.isArray(response) ? response : [], loading:false, error:''});
+            } catch {
+                if (current) setRecordSearch({query:recordQuery, results:[], loading:false, error:'No se pudo buscar en documentos, procesos y terceros.'});
+            }
+        }, RECORD_SEARCH_DEBOUNCE_MS);
+        return () => {
+            current = false;
+            clearTimeout(timer);
+        };
+    }, [searchRecords, recordQuery, appInfo?.company_id, userInfo?.user_id]);
 
     const selectAddOption = option => {
         if (!option.action) return;
@@ -554,26 +762,59 @@ export function ChatAi({visible}){
         return () => cancelAnimationFrame(frame);
     }, [chat]);
 
+    const currentConversationTitle = chat.find(message => (
+        message.user_id !== 0 && typeof message.text === 'string' && message.text.trim()
+    ))?.text.split('\n')[0].slice(0, 72);
+
+    const startNewConversation = () => {
+        abortRef.current?.abort();
+        setChat([]);
+        setToolActivities([]);
+        uploadControllersRef.current.forEach(controller => controller.abort());
+        uploadControllersRef.current.clear();
+        imagePreviewUrlsRef.current.forEach(url => URL.revokeObjectURL(url));
+        imagePreviewUrlsRef.current.clear();
+        setAttached([]);
+        setSearchVal('');
+        setVisibleChatsMenu(false);
+    };
+
     return(
-        <div className={`ChatAi ${visible? 'appearChatAi':'desapearChatAi'}`}>
-            <div className="headChat">
-                <BoldTitle text={'Asistente AI'}/>
-                <span className='modelAi'>
-                    <span>{runInfo?.model? `${runInfo.agent || 'SGA AI'} · ${runInfo.model}`:'Sin modelo'}</span>
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><path d="M260.4 249.8L260.4 201.2C260.4 197.1 261.9 194 265.5 192L363.3 135.7C376.6 128 392.5 124.4 408.9 124.4C470.3 124.4 509.3 172 509.3 222.7C509.3 226.3 509.3 230.4 508.8 234.5L407.3 175.1C401.2 171.5 395 171.5 388.9 175.1L260.4 249.8zM488.7 439.2L488.7 323C488.7 315.8 485.6 310.7 479.5 307.1L351 232.4L393 208.3C396.6 206.3 399.7 206.3 403.2 208.3L501 264.7C529.2 281.1 548.1 315.9 548.1 349.7C548.1 388.6 525.1 424.5 488.7 439.3L488.7 439.3zM230.2 336.8L188.2 312.2C184.6 310.2 183.1 307.1 183.1 303L183.1 190.4C183.1 135.6 225.1 94.1 281.9 94.1C303.4 94.1 323.4 101.3 340.3 114.1L239.4 172.5C233.3 176.1 230.2 181.2 230.2 188.4L230.2 336.9L230.2 336.9zM320.6 389L260.4 355.2L260.4 283.5L320.6 249.7L380.8 283.5L380.8 355.2L320.6 389zM359.3 544.7C337.8 544.7 317.8 537.5 300.9 524.7L401.8 466.3C407.9 462.7 411 457.6 411 450.4L411 301.9L453.5 326.5C457.1 328.5 458.6 331.6 458.6 335.7L458.6 448.3C458.6 503.1 416.1 544.6 359.3 544.6L359.3 544.6zM237.8 430.5L140.1 374.2C111.9 357.8 93 323 93 289.2C93 249.8 116.6 214.4 152.9 199.6L152.9 316.3C152.9 323.5 156 328.6 162.1 332.2L290.1 406.4L248.1 430.5C244.5 432.5 241.4 432.5 237.9 430.5zM232.2 514.5C174.3 514.5 131.8 471 131.8 417.2C131.8 413.1 132.3 409 132.8 404.9L233.7 463.3C239.8 466.9 246 466.9 252.1 463.3L380.6 389.1L380.6 437.7C380.6 441.8 379.1 444.9 375.5 446.9L277.7 503.2C264.4 510.9 248.5 514.5 232.1 514.5L232.1 514.5zM359.2 575.4C421.2 575.4 472.9 531.4 484.6 473C541.9 458.1 578.8 404.4 578.8 349.6C578.8 313.8 563.4 278.9 535.8 253.9C538.4 243.1 539.9 232.4 539.9 221.6C539.9 148.4 480.5 93.6 411.9 93.6C398.1 93.6 384.8 95.6 371.5 100.3C348.5 77.8 316.7 63.4 281.9 63.4C219.9 63.4 168.2 107.4 156.5 165.8C99.2 180.6 62.3 234.4 62.3 289.2C62.3 325 77.7 359.9 105.3 384.9C102.7 395.7 101.2 406.4 101.2 417.2C101.2 490.4 160.6 545.2 229.2 545.2C243 545.2 256.3 543.2 269.6 538.5C292.6 561 324.4 575.4 359.2 575.4z"/></svg>
-                </span>
-                {usedTokens > 0 && (
-                    <span className='tokensAi' title='Tokens consumidos en esta conversación'>
-                        |<i className="fa-solid fa-coins"/>{usedTokens.toLocaleString('es-CO')}
-                    </span>
-                )}
-                {chat.length > 0 && (
-                    <ButtonMenu onClick={()=>{setChat([]); setRunInfo(null); setToolActivities([]);}} noRotate={true} title={'Nueva conversación'}>
-                        <i className="fa-solid fa-pen-to-square"/>
-                    </ButtonMenu>
-                )}
-                <ButtonMenu title={'Como usar Asistente AI'}><i className="fa-solid fa-question"/></ButtonMenu>
-            </div>
+        <div
+            className={`ChatAi ${visible? 'appearChatAi':'desapearChatAi'}`}
+            onDragEnter={handleDragEnter}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+        >
+            <button
+                ref={chatsMenuToggleRef}
+                type="button"
+                className="chatsAiMenuToggle"
+                aria-label={visibleChatsMenu ? 'Ocultar menú de chats' : 'Mostrar menú de chats'}
+                aria-expanded={visibleChatsMenu}
+                aria-controls="chats-ai-menu"
+                onClick={() => setVisibleChatsMenu(value => !value)}
+            >
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <rect x="3.5" y="4" width="17" height="16" rx="2.5"/>
+                    <path d="M9 4v16"/>
+                </svg>
+            </button>
+            {visibleChatsMenu && (
+                <ChatsAiMenu
+                    ref={chatsMenuRef}
+                    currentAgentId={selectedAgentId}
+                    currentTier={tier}
+                    currentChatTitle={currentConversationTitle}
+                    agents={agentOptions}
+                    tiers={AI_TIER_OPTIONS}
+                    onNewChat={startNewConversation}
+                    onSelectAgent={setSelectedAgentId}
+                    onSelectTier={setTier}
+                    onClose={() => setVisibleChatsMenu(false)}
+                />
+            )}
             {chat.length >0 && (
                 <div className="chatScrollArea">
                     <div ref={chatScrollRef} onScroll={handleScroll} className="spaceChatAi">
@@ -632,7 +873,9 @@ export function ChatAi({visible}){
                 {visibleAddOptions && (
                     <AiAddHandler
                         ref={addOptionsRef}
-                        groups={addOptionGroups}
+                        groups={menuGroups}
+                        searching={searchRecords && recordSearch.loading}
+                        searchError={searchRecords ? recordSearch.error : ''}
                         query={addQuery}
                         onSelect={selectAddOption}
                     />
@@ -657,6 +900,9 @@ export function ChatAi({visible}){
                     placeholder={'Pregunta lo que necesites'}
                     attachments={attached}
                     onRemoveAttachment={deleteAttached}
+                    onRetryAttachment={retryAttachment}
+                    onPasteFiles={files => addFiles(files, { pasted:true })}
+                    canSubmit={canSendPrompt}
                 />
                 <div className="toolsOptions">
                     <ButtonMenu onClick={openAddOptions} noRotate={true} title={'Agregar'}><i className="fa-solid fa-plus"/></ButtonMenu>
@@ -667,15 +913,21 @@ export function ChatAi({visible}){
                         disabled={loading}
                     />
                     <div className="rightAlOptions">
-                        <OptionsChatAi action={setTier} options={[
-                            {text:'Bajo consumo',value:'low-consume',children:<i className="fa-solid fa-leaf"/>},
-                            {text:'Rápido',value:'fast',children:<i className="fa-solid fa-bolt"/>},
-                            {text:'Razonamiento',value:'think',children:<i className="fa-regular fa-lightbulb"/>},
-                            {text:'Pro',value:'pro',children:<i className="fa-solid fa-graduation-cap"/>}
-                        ]}/>
+                        <ChatAiDropdown
+                            label="Modo"
+                            value={tier}
+                            options={AI_TIER_OPTIONS}
+                            onChange={setTier}
+                            variant="compact"
+                        />
                         {loading
                             ? <ButtonMenu onClick={stopStreaming} noRotate={true} title={'Detener'}><i className="fa-solid fa-stop"/></ButtonMenu>
-                            : <ButtonMenu onClick={sendAiPrompt} noRotate={true} title={'Enviar'}><i className="fa-regular fa-paper-plane"/></ButtonMenu>
+                            : <ButtonMenu
+                                onClick={sendAiPrompt}
+                                noRotate={true}
+                                disabled={!canSendPrompt}
+                                title={hasPendingAttachments ? 'Esperando adjuntos…' : 'Enviar'}
+                            ><i className="fa-regular fa-paper-plane"/></ButtonMenu>
                         }
                     </div>
                 </div>
@@ -683,6 +935,17 @@ export function ChatAi({visible}){
             {/* Fuera del panel desplegable: si se desmonta antes de que el
                 usuario elija el archivo, el evento change nunca llega. */}
             <input type="file" hidden ref={fileInput} onChange={handleFilesSelected}/>
+            <input type="file" hidden ref={folderInput} onChange={handleFilesSelected} webkitdirectory="" multiple/>
+            {dragActive && (
+                <div className="chatDropOverlay" aria-hidden="true">
+                    <div>
+                        <i className="fa-solid fa-cloud-arrow-up"/>
+                        <strong>Suelta para adjuntar</strong>
+                        <span>PDF, CSV, Markdown, PNG o JPG · máx. 10 MB</span>
+                    </div>
+                </div>
+            )}
+            <span className="srOnly" role="status" aria-live="polite">{attachmentAnnouncement}</span>
         </div>
     )
 }

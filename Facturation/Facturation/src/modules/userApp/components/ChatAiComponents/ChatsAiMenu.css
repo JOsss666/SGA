@@ -1,0 +1,148 @@
+.ChatsAiMenu{
+    position: absolute;
+    z-index: 40;
+    height: 98%;
+    display: flex;
+    flex-direction: column;
+    width: 20vw;
+    min-height: 0;
+    overflow: hidden;
+    border: 1px solid var(--inputsBorder);
+    border-radius: 1rem;
+    background: var(--menuAside);
+    color: var(--mainText);
+    box-shadow: 0 1rem 3rem var(--translucidMenu);
+    animation: chatsAiMenuEnter .18s ease-out both;
+}
+
+.ChatsAiMenu .ChatsAiMenuHeader{
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 4rem;
+    padding: .75rem 1rem .75rem 4rem;
+    border-bottom: 1px solid var(--inputsBorder);
+}
+
+.ChatsAiMenu .ChatsAiMenuBrand{
+    display: flex;
+    gap: 1vh;
+    margin: auto 2vh;
+}
+
+.ChatsAiMenu .ChatsAiMenuBrand strong{
+    color: var(--mainText);
+    font-size: clamp(2px,2.5vh,25px);
+    font-weight: 500;
+    margin: auto 0;
+}
+
+.ChatsAiMenu .ChatsAiMenuBrand span{
+    color: var(--descriptionText);
+    font-size: .8rem;
+}
+
+.ChatsAiMenu .ChatsAiMenuClose{
+    display: inline-flex;
+    flex: 0 0 2.75rem;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid transparent;
+    border-radius: .75rem;
+    background: transparent;
+    color: var(--descriptionText);
+    cursor: pointer;
+}
+
+.ChatsAiMenu .ChatsAiMenuClose:hover{
+    background: var(--cardHover);
+    color: var(--mainText);
+}
+
+.ChatsAiMenu .ChatsAiMenuClose:focus-visible{
+    outline: 2px solid var(--chatAccent);
+    outline-offset: 2px;
+}
+
+.ChatsAiMenu .ChatsAiMenuContent{
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    padding: .75rem;
+    gap: 1.25rem;
+}
+
+.ChatsAiMenu .ChatsAiMenuContent .quickOptions{
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin: 1vh 0;
+    width: 100%;
+}
+
+.ChatsAiMenu .ChatsAiMenuSection{
+    display: flex;
+    flex-direction: column;
+    gap: .3rem;
+}
+
+.ChatsAiMenu .ChatsAiMenuSection h2{
+    margin: .25rem .5rem .35rem;
+    color: var(--descriptionText);
+    font-size: .75rem;
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.ChatsAiMenu .ChatsAiMenuEmpty{
+    margin: .25rem .5rem;
+    color: var(--descriptionText);
+    font-size: .8rem;
+    line-height: 1.45;
+}
+
+.ChatsAiMenu .ChatsAiMenuFooter{
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    min-height: 3.25rem;
+    gap: .6rem;
+    padding: .75rem 1rem;
+    border-top: 1px solid var(--inputsBorder);
+    color: var(--descriptionText);
+    font-size: .8rem;
+}
+
+.ChatsAiMenu .ChatsAiMenuFooter i{
+    color: var(--chatAccent);
+}
+
+.ChatsAiMenu .ChatsAiMenuFooter span{
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@keyframes chatsAiMenuEnter{
+    from{ opacity: 0; transform: translateX(-.5rem); }
+    to{ opacity: 1; transform: translateX(0); }
+}
+
+@media (max-width: 500px){
+    .ChatsAiMenu{
+        inset: .5rem auto .5rem .5rem;
+        width: min(20rem, calc(100% - 1rem));
+    }
+}
+
+@media (prefers-reduced-motion: reduce){
+    .ChatsAiMenu{
+        animation: none;
+    }
+}

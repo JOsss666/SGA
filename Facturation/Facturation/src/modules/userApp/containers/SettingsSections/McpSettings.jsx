@@ -26,6 +26,7 @@ export function McpSettings(){
 
     const notifyError = (error)=>addNotification({
         type:'error',
+        title:'Conexión MCP',
         description:error?.error?.message || error?.message || 'No fue posible completar la operación.'
     });
 
@@ -61,7 +62,7 @@ export function McpSettings(){
             const res = await postInfo(`${BASE}/connection`,{company_id:appInfo.company_id});
             const generated = res.data.connection;
             setOverview(prev=>prev ? {...prev, connection:generated} : prev);
-            addNotification({type:'aproved',description:'Conexión generada. Configúrala en Claude Code o Codex.'});
+            addNotification({type:'aproved',title:'Conexión MCP generada',description:'Configúrala en Claude Code o Codex siguiendo la guía de esta pantalla.'});
             await load();
         }catch(error){
             notifyError(error);
