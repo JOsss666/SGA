@@ -2,8 +2,12 @@ import mcpSettingsService from './mcpSettingsService.js';
 
 const mcpSettingsController = {};
 
-const resolveBaseUrl = (req) =>
-    (process.env.PUBLIC_API_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
+// La URL que se entrega a Claude/Codex es siempre la pública de producción,
+// aunque la pantalla se use contra un backend local. MCP_PUBLIC_URL permite
+// apuntar a otro ambiente (p. ej. http://localhost:3000 para pruebas).
+const DEFAULT_PUBLIC_API_URL = 'https://api.sga360.co';
+const resolveBaseUrl = () =>
+    (process.env.MCP_PUBLIC_URL || process.env.PUBLIC_API_URL || DEFAULT_PUBLIC_API_URL).replace(/\/+$/, '');
 
 const requestContext = (req) => ({ ip: req.ip, userAgent: req.get('user-agent') });
 
@@ -31,6 +35,7 @@ const base = (req) => ({
 
 mcpSettingsController.getOverview = handler(req => mcpSettingsService.getOverview(base(req)));
 mcpSettingsController.createCredentials = handler(req => mcpSettingsService.createCredentials(base(req)), 201);
+mcpSettingsController.generateConnection = handler(req => mcpSettingsService.generateConnection(base(req)));
 mcpSettingsController.rotateSecret = handler(req => mcpSettingsService.rotateSecret(base(req)));
 mcpSettingsController.setStatus = handler(req => mcpSettingsService.setStatus({
     companyId: req.auth.companyId,

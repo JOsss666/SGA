@@ -16,10 +16,17 @@
     align-items: center;
 }
 
+.McpSettings .mainTtl .lastUse{
+    font-size: clamp(1.8px,1.8vh,18px);
+    margin-left: -1vh;
+    color: var(--descriptionText);
+}   
+
 .McpSettings .credentials{
     display: flex;
     flex-direction: column;
     gap: 2vh;
+    padding-left: .1vh;
 }
 
 .McpSettings .mcpActions{
@@ -27,6 +34,10 @@
     flex-wrap: wrap;
     gap: 1vh;
     margin-top: 2vh;
+}
+
+.McpSettings .DescriptionSpan{
+    max-width: 80%;
 }
 
 /* FormButton ocupa el 100% por defecto; aquí se ajusta al contenido y se
@@ -60,3 +71,4 @@
     cursor: not-allowed;
     transform: none;
 }
+

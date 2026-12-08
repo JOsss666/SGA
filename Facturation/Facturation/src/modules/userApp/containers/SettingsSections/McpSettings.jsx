@@ -6,6 +6,7 @@ import { DescriptionSpan } from "../../components/DescriptionSpan";
 import { FormButton } from "../../components/FormButton";
 import { TagIndicator } from "../../components/TagIndicator";
 import { KeyRow } from "../../components/KeyRow";
+import { McpClaudeGuide } from "@appGuides/mcp/McpClaudeGuide";
 import './McpSettings.css'
 
 const BASE = '/api/mcp/v1/settings';
@@ -20,10 +21,7 @@ export function McpSettings(){
     const {appInfo} = useAppInfo();
     const {addNotification} = useNotifications();
     const [overview,setOverview] = useState(null);
-    // El secreto y el token solo existen en memoria tras crear/rotar/generar:
-    // el backend nunca los vuelve a entregar.
-    const [clientSecret,setClientSecret] = useState('');
-    const [token,setToken] = useState(null);
+    const [confirming,setConfirming] = useState(false);
     const [busy,setBusy] = useState(false);
 
     const notifyError = (error)=>addNotification({
@@ -43,11 +41,27 @@ export function McpSettings(){
 
     useEffect(()=>{ load(); },[load]);
 
-    const run = async(route,onDone)=>{
+    // El backend guarda la llave cifrada y la devuelve en el overview, así que
+    // la conexión se conserva al refrescar.
+    const connection = overview?.connection;
+    const client = overview?.client;
+    const configured = Boolean(overview?.configured);
+    const active = client?.status === 'active';
+
+    const generateConnection = async()=>{
+        // Si ya hay credenciales, generar una nueva llave desconecta la anterior:
+        // se pide una segunda pulsación para confirmar.
+        if(configured && !confirming){
+            setConfirming(true);
+            return;
+        }
+        setConfirming(false);
         setBusy(true);
         try{
-            const res = await postInfo(`${BASE}${route}`,{company_id:appInfo.company_id});
-            onDone(res.data);
+            const res = await postInfo(`${BASE}/connection`,{company_id:appInfo.company_id});
+            const generated = res.data.connection;
+            setOverview(prev=>prev ? {...prev, connection:generated} : prev);
+            addNotification({type:'aproved',description:'Conexión generada. Configúrala en Claude Code o Codex.'});
             await load();
         }catch(error){
             notifyError(error);
@@ -56,38 +70,24 @@ export function McpSettings(){
         }
     }
 
-    const createCredentials = ()=>run('/credentials',data=>{
-        setClientSecret(data.client_secret);
-        setToken(null);
-        addNotification({type:'aproved',description:'Credenciales creadas. Copia el client secret ahora.'});
-    });
+    // Mensaje para pegar en una sesión de la app Claude Code: Claude ejecuta el
+    // registro por el usuario, que solo aprueba el permiso.
+    const claudeAppMessage = connection?.claude_command
+        ? `Conecta el servidor MCP de SGA360 ejecutando exactamente este comando y confirma cuando termine:\n\n${connection.claude_command}`
+        : '';
 
-    const rotateSecret = ()=>run('/credentials/rotate',data=>{
-        setClientSecret(data.client_secret);
-        setToken(null);
-        addNotification({type:'aproved',description:'Secreto rotado. Los tokens anteriores dejaron de funcionar.'});
-    });
-
-    const issueToken = ()=>run('/access-token',data=>setToken(data));
-
-    const client = overview?.client;
-    const configured = Boolean(overview?.configured);
-    const active = client?.status === 'active';
-
-    // Va a ~/.codex/config.toml. El token no se incluye: Codex lo lee de la
-    // variable de entorno SGA_MCP_TOKEN (export SGA_MCP_TOKEN="<access token>").
-    const codexConfig = overview?.server?.url
-        ? `[mcp_servers.sga]\nurl = "${overview.server.url}"\nbearer_token_env_var = "SGA_MCP_TOKEN"`
+    // Igual para la app de Codex: Codex agrega el bloque a ~/.codex/config.toml.
+    const codexAppMessage = connection?.codex_config
+        ? `Agrega este servidor MCP de SGA360 al final de mi archivo ~/.codex/config.toml (créalo si no existe), sin modificar lo demás, y confirma cuando termine:\n\n${connection.codex_config}`
         : '';
 
     const rows = [
-        {label:'URL del servidor MCP', value:overview?.server?.url, sensitive:false},
-        {label:'URL del token', value:overview?.server?.token_url, sensitive:false},
-        {label:'Client ID', value:client?.client_id, sensitive:false, hint:'Aún no hay credenciales'},
-        {label:'Client secret', value:clientSecret, hint:'Solo se muestra al crear o rotar'},
-        {label:'Access token', value:token?.access_token, hint:'Genera un token para conectar'},
-        {label:'Comando para Claude Code', value:token?.claude_command, hint:'Se genera junto al token'},
-        {label:'Configuración para Codex', value:codexConfig, sensitive:false, hint:'Se genera con la URL del servidor'}
+        {label:'URL del servidor MCP', value:connection?.mcp_url || overview?.server?.url, sensitive:false},
+        {label:'Llave MCP (no vence)', value:connection?.mcp_key, hint:'Genera la conexión para obtenerla'},
+        {label:'Mensaje para la app Claude Code', value:claudeAppMessage, hint:'Se genera junto a la llave'},
+        {label:'Comando para Claude Code (terminal)', value:connection?.claude_command, hint:'Se genera junto a la llave'},
+        {label:'Mensaje para la app Codex', value:codexAppMessage, hint:'Se genera junto a la llave'},
+        {label:'Configuración para Codex (~/.codex/config.toml)', value:connection?.codex_config, hint:'Se genera junto a la llave'}
     ];
 
     return(
@@ -102,14 +102,12 @@ export function McpSettings(){
                             desc={`Estado de las credenciales: ${client.status}`}
                         />
                         {client.last_used_at && (
-                            <DescriptionSpan text={`Último uso: ${new Date(client.last_used_at).toLocaleString('es-CO')}`}/>
+                            <span className="lastUse">{`Último uso: ${new Date(client.last_used_at).toLocaleString('es-CO')}`}</span>
                         )}
                     </>
                 )}
             </div>
-            <DescriptionSpan text={'Conecte sga360 a sus servicios de IA propios para una mejor experiencia.'}/>
-
-            
+            <DescriptionSpan text={'Conecte SGA360 a Claude Code o Codex, para utilizar nuestros servicios desde su proveedor de IA personal para una experiencia mejor.'}/>
 
             <div className="credentials">
                 {rows.map(row=>(
@@ -118,23 +116,19 @@ export function McpSettings(){
             </div>
 
             <div className="mcpActions">
-                {!configured && (
-                    <FormButton type="button" className="mcpButton primary" text="Crear credenciales"
-                        disabled={busy || !overview} loading={busy} onClick={createCredentials}/>
-                )}
-                {configured && (
-                    <>
-                        <FormButton type="button" className="mcpButton primary" text="Generar access token"
-                            disabled={busy || !active} loading={busy} onClick={issueToken}/>
-                        <FormButton type="button" className="mcpButton" text="Rotar secreto"
-                            disabled={busy} onClick={rotateSecret}/>
-                    </>
+                <FormButton type="button" className="mcpButton primary"
+                    text={confirming ? 'Confirmar: desconectar la anterior' : (configured ? 'Generar nueva conexión' : 'Generar conexión')}
+                    disabled={busy || !overview || (configured && !active)} loading={busy} onClick={generateConnection}/>
+                {confirming && (
+                    <FormButton type="button" className="mcpButton" text="Cancelar"
+                        disabled={busy} onClick={()=>setConfirming(false)}/>
                 )}
             </div>
-
-            {token && (
-                <DescriptionSpan text={`El token vence el ${new Date(token.expires_at).toLocaleString('es-CO')}.`}/>
+            {confirming && (
+                <DescriptionSpan text={'Generar una nueva llave desconecta Claude o Codex configurados con la anterior.'}/>
             )}
+
+            <McpClaudeGuide mcpUrl={connection?.mcp_url || overview?.server?.url}/>
         </div>
     )
 }

@@ -4,8 +4,8 @@ import { UserApp } from './modules/userApp/containers/UserApp';
 import { AiAssistanProvider, AlertProvider, AppInfoProvider, NotificationsProvider, PreviewProvider } from './context/context';
 import { Login } from './modules/Login/Login';
 import { SignUp } from './modules/Login/SignUp';
-//export const urlSer = 'http://localhost:3000';
-export const urlSer = 'https://api.sga360.co';
+export const urlSer = 'http://localhost:3000';
+//export const urlSer = 'https://api.sga360.co';
 export const isElectron = navigator.userAgent.toLowerCase().includes('electron');
 
 function App() {

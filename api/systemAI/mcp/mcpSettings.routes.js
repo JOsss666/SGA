@@ -19,6 +19,7 @@ mcpSettingsRouter.use(
 );
 
 mcpSettingsRouter.get('/', mcpSettingsController.getOverview);
+mcpSettingsRouter.post('/connection', mcpSettingsController.generateConnection);
 mcpSettingsRouter.post('/credentials', mcpSettingsController.createCredentials);
 mcpSettingsRouter.post('/credentials/rotate', mcpSettingsController.rotateSecret);
 mcpSettingsRouter.patch('/credentials/status', mcpSettingsController.setStatus);
