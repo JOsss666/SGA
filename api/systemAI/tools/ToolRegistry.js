@@ -10,6 +10,7 @@ import getThirdPartiesTool from './definitions/getThirdParties.tool.js';
 import createSellInvoiceTool from './definitions/createSellInvoice.tool.js';
 import createCashReceiptTool from './definitions/createCashReceipt.tool.js';
 import getDocumentOptionsTool from './definitions/getDocumentOptions.tool.js';
+import getUserGuidesTool from './definitions/getUserGuides.tool.js';
 
 // Executors
 import executeSellInvoices from './executors/getFacturationSellInvoices.executor.js';
@@ -21,6 +22,7 @@ import executeGetThirdParties from './executors/getThirdParties.executor.js';
 import executeCreateSellInvoice from './executors/createSellInvoice.executor.js';
 import executeCreateCashReceipt from './executors/createCashReceipt.executor.js';
 import executeGetDocumentOptions from './executors/getDocumentOptions.executor.js';
+import executeGetUserGuides from './executors/getUserGuides.executor.js';
 
 const JSON_SCHEMA_TYPES = new Set(['object', 'array', 'string', 'integer', 'number', 'boolean', 'null']);
 
@@ -112,7 +114,8 @@ const toolRegistry = new ToolRegistry([
     {tool:getThirdPartiesTool,execute:executeGetThirdParties},
     {tool:getDocumentOptionsTool,execute:executeGetDocumentOptions},
     {tool:createSellInvoiceTool,execute:executeCreateSellInvoice},
-    {tool:createCashReceiptTool,execute:executeCreateCashReceipt}
+    {tool:createCashReceiptTool,execute:executeCreateCashReceipt},
+    {tool:getUserGuidesTool,execute:executeGetUserGuides}
 ]);
 
 export { ToolRegistry };
