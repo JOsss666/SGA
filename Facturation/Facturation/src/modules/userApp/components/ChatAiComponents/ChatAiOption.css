@@ -48,6 +48,11 @@
     outline-offset: 2px;
 }
 
+.ChatAiOption:disabled{
+    opacity: .6;
+    cursor: wait;
+}
+
 @media (prefers-reduced-motion: reduce){
     .ChatAiOption{
         transition: none;

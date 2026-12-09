@@ -6,12 +6,18 @@ import './ChatsAiMenu.css';
 export const ChatsAiMenu = forwardRef(function ChatsAiMenu({
     currentAgentId,
     currentTier,
-    currentChatTitle,
+    currentModelId = '',
+    conversations = [],
+    conversationId,
+    loadingConversations,
+    busy,
+    onSelectConversation,
     agents = [],
     tiers = [],
+    models = [],
     onNewChat,
-    onSelectAgent,
     onSelectTier,
+    onSelectModel,
     onClose
 }, ref){
     const currentAgent = agents.find(agent => agent.value === currentAgentId);
@@ -27,27 +33,39 @@ export const ChatsAiMenu = forwardRef(function ChatsAiMenu({
                 <div className="ChatsAiMenuBrand">
                     <strong>SGA 360 | Copilot </strong>
                 </div>
-                <button
-                    type="button"
-                    className="ChatsAiMenuClose"
-                    aria-label="Cerrar menú de chats"
-                    onClick={onClose}
-                >
-                    <i className="fa-solid fa-xmark" aria-hidden="true"/>
-                </button>
+                <div className="headeroptions">
+                    <button
+                        type="button"
+                        className="buttonHeader ChatsAiMenuClose"
+                        aria-label="Buscar en los chats"
+                        title='Buscar en los chats'
+                        onClick={onClose}
+                    >
+                        <i className="bi bi-search"/>
+                    </button>
+                    <button
+                        type="button"
+                        className="buttonHeader ChatsAiMenuClose"
+                        aria-label="Cerrar menú de chats"
+                        title='Cerrar menú de chats'
+                        onClick={onClose}
+                    >
+                        <i className="fa-solid fa-xmark" aria-hidden="true"/>
+                    </button>
+                </div>
             </header>
 
             <div className="ChatsAiMenuContent">
 
                 <section className="ChatsAiMenuSection" aria-labelledby="chats-ai-settings-title">
                     <ChatAiDropdown
-                        label="Asistente"
-                        value={currentAgentId}
-                        options={agents}
-                        onChange={onSelectAgent}
+                        label="Modelo de IA"
+                        value={currentModelId}
+                        options={models}
+                        onChange={onSelectModel}
                     />
                     <ChatAiDropdown
-                        label="Modo"
+                        label="Modo de uso"
                         value={currentTier}
                         options={tiers}
                         onChange={onSelectTier}
@@ -69,17 +87,18 @@ export const ChatsAiMenu = forwardRef(function ChatsAiMenu({
                 </div>
 
                 <section className="ChatsAiMenuSection" aria-labelledby="chats-ai-current-title">
-                    <h2 id="chats-ai-current-title">Conversación actual</h2>
-                    <ChatAiOption
-                        label={currentChatTitle || 'Chat nuevo'}
-                        active
-                        action={onClose}
-                    >
-                        <i className="fa-regular fa-message" aria-hidden="true"/>
-                    </ChatAiOption>
-                    {!currentChatTitle && (
-                        <p className="ChatsAiMenuEmpty">Tus conversaciones anteriores aún no se guardan.</p>
-                    )}
+                    <h2 id="chats-ai-current-title">Conversaciones</h2>
+                    {loadingConversations && <p className="ChatsAiMenuEmpty">Cargando conversaciones…</p>}
+                    {!loadingConversations && conversations.length === 0 && <p className="ChatsAiMenuEmpty">Aún no tienes conversaciones guardadas.</p>}
+                    {conversations.map(conversation => (
+                        <ChatAiOption key={conversation.id}
+                            label={conversation.title || 'Chat sin título'}
+                            active={String(conversation.id) === String(conversationId)}
+                            disabled={busy}
+                            action={() => onSelectConversation(conversation.id)}>
+                            <i className="fa-regular fa-message" aria-hidden="true"/>
+                        </ChatAiOption>
+                    ))}
                 </section>
 
             </div>

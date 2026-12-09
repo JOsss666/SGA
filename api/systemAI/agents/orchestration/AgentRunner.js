@@ -28,8 +28,13 @@ class AgentRunner {
         this.toolExecutor = toolExecutor;
     }
 
-    resolveModel(agent, tier) {
-        return systemAIConfig.modelTiers?.[tier] || agent.model || systemAIConfig.defaultModel;
+    // Prioridad: modelo elegido por el usuario (ya validado contra la
+    // allowlist) > modelo del tier > modelo propio del agente > por defecto.
+    resolveModel(agent, tier, modelId) {
+        return systemAIConfig.modelsById?.[modelId]?.model
+            || systemAIConfig.modelTiers?.[tier]
+            || agent.model
+            || systemAIConfig.defaultModel;
     }
 
     resolveInstructions(agent, mode) {
@@ -74,7 +79,7 @@ class AgentRunner {
         }
     }
 
-    async run({ agentId, input, history, tier, mode, context, signal, onToolCall, onToolResult }) {
+    async run({ agentId, input, history, tier, model, mode, context, signal, onToolCall, onToolResult }) {
         const agent = this.agentRegistry.get(agentId);
         const startedAt = Date.now();
 
@@ -89,7 +94,7 @@ class AgentRunner {
 
         for (let step = 0; step < maxSteps; step += 1) {
             result = await this.provider.generate({
-                model: this.resolveModel(agent, tier),
+                model: this.resolveModel(agent, tier, model),
                 instructions: this.resolveInstructions(agent, mode),
                 input,
                 messages,
@@ -152,7 +157,7 @@ class AgentRunner {
         };
     }
 
-    async runStream({ agentId, input, history, tier, mode, context, signal, onDelta, onToolCall, onToolResult }) {
+    async runStream({ agentId, input, history, tier, model, mode, context, signal, onDelta, onToolCall, onToolResult }) {
         const agent = this.agentRegistry.get(agentId);
         const startedAt = Date.now();
         const availableTools = this.tools.resolve(agent.tools || []);
@@ -166,7 +171,7 @@ class AgentRunner {
 
         for (let step = 0; step < maxSteps; step += 1) {
             result = await this.provider.generateStream({
-                model: this.resolveModel(agent, tier),
+                model: this.resolveModel(agent, tier, model),
                 instructions: this.resolveInstructions(agent, mode),
                 input,
                 messages,

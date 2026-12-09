@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ButtonMenu } from '../components/ButtonMenu'
 import './ChatAi.css'
 import {getAttached, postInfo} from '../../../utils/functions'
-import { AI_AGENTS, listAgents, streamAgentPrompt, readDocument } from '../../../services/aiPromptService';
+import { AI_AGENTS, listAgents, listModels, streamAgentPrompt, readDocument, listConversations, createConversation, getConversationMessages } from '../../../services/aiPromptService';
 import { useAiAssistant, useAppInfo, useNotifications } from '../../../context/context';
 import { ChatMessage } from '../components/ChatMessage';
 import { MainTitleAi } from '../components/ChatAiComponents/MainTitleAi';
@@ -53,11 +53,42 @@ const SUGGESTIONS = [
     { text: '¿Qué órdenes de producción están abiertas?', icon: 'fa-diagram-project' }
 ];
 
+// Avatar que mostraban los agentes en el selector antes del rediseño.
+const AGENT_AVATAR_URL = 'https://cdnmain.sga360.co/static/Gemini_Generated_Image_fx4nzmfx4nzmfx4n-2_fizk0g.webp';
+
 const DEFAULT_AGENT_OPTION = {
     text: 'Asistente general SGA',
     value: AI_AGENTS.GENERAL_ASSISTANT,
     description: 'Asistente general de SGA360.',
-    icon: 'fa-robot'
+    icon: 'fa-robot',
+    image: AGENT_AVATAR_URL,
+    children: <img src={AGENT_AVATAR_URL} alt=""/>
+};
+
+// Logos de marca de cada proveedor (paquete MIT @lobehub/icons-static-svg,
+// versión fija para que no cambien sin aviso).
+const MODEL_BRAND_ICON_BASE = 'https://unpkg.com/@lobehub/icons-static-svg@1.80.0/icons';
+const MODEL_BRAND_ICONS = {
+    openai: `${MODEL_BRAND_ICON_BASE}/openai.svg`,
+    anthropic: `${MODEL_BRAND_ICON_BASE}/claude-color.svg`,
+    google: `${MODEL_BRAND_ICON_BASE}/gemini-color.svg`,
+    deepseek: `${MODEL_BRAND_ICON_BASE}/deepseek-color.svg`
+};
+
+// Sin modelo explícito el backend usa el modelo configurado para el modo de uso.
+const AUTO_MODEL_OPTION = {
+    text: 'Automático',
+    value: '',
+    description: 'Usa el modelo configurado para el modo de uso.',
+    icon: 'fa-wand-magic-sparkles'
+};
+
+// Etiqueta corta del modo de uso para la pista gris junto al modelo.
+const TIER_SHORT_LABELS = {
+    'low-consume': 'Bajo',
+    fast: 'Rápido',
+    think: 'Razonamiento',
+    pro: 'Pro'
 };
 
 const AI_TIER_OPTIONS = [
@@ -110,6 +141,12 @@ export function ChatAi({visible}){
     const [selectedAgentId,setSelectedAgentId] = useState(AI_AGENTS.GENERAL_ASSISTANT);
     const [agentOptions,setAgentOptions] = useState([DEFAULT_AGENT_OPTION]);
     const [tier,setTier] = useState('low-consume');
+    const [selectedModelId,setSelectedModelId] = useState('');
+    const [modelOptions,setModelOptions] = useState([AUTO_MODEL_OPTION]);
+    const [conversations,setConversations] = useState([]);
+    const [conversationId,setConversationId] = useState(null);
+    const [loadingConversations,setLoadingConversations] = useState(false);
+    const [loadingConversation,setLoadingConversation] = useState(false);
 
     // Search Options
     const [searchVal,setSearchVal] = useState('');
@@ -172,15 +209,15 @@ export function ChatAi({visible}){
                     companyId: appInfo.company_id,
                     signal: controller.signal
                 });
-                // Los agentes que procesan archivos (p. ej. document-reader) se
-                // usan por debajo al adjuntar; no conversan y responden JSON, así
-                // que no se ofrecen como asistente del chat.
-                const options = agents.filter(agent => !Array.isArray(agent.supportedMimeTypes)).map(agent => ({
+                // Se listan todos los agentes habilitados, incluido el lector de
+                // documentos, como antes del rediseño del selector.
+                const options = agents.map(agent => ({
                     text: agent.name,
                     value: agent.id,
                     description: agent.description || 'Asistente de SGA360.',
                     icon: 'fa-robot',
-                    children: <img src='https://cdnmain.sga360.co/static/Gemini_Generated_Image_fx4nzmfx4nzmfx4n-2_fizk0g.webp'/>
+                    image: AGENT_AVATAR_URL,
+                    children: <img src={AGENT_AVATAR_URL} alt=""/>
                 }));
 
                 if (options.length > 0) {
@@ -201,7 +238,36 @@ export function ChatAi({visible}){
             }
         };
 
+        const loadAvailableModels = async() => {
+            try {
+                const models = await listModels({
+                    companyId: appInfo.company_id,
+                    signal: controller.signal
+                });
+                setModelOptions([
+                    AUTO_MODEL_OPTION,
+                    ...models.map(model => ({
+                        text: model.label,
+                        value: model.id,
+                        description: model.description,
+                        icon: 'fa-microchip',
+                        image: MODEL_BRAND_ICONS[model.brand],
+                        imageVariant: 'logo'
+                    }))
+                ]);
+                setSelectedModelId(current => (
+                    !current || models.some(model => model.id === current) ? current : ''
+                ));
+            } catch (error) {
+                if (error?.name === 'AbortError') return;
+                // Si falla, se queda en Automático: el chat sigue funcionando.
+                setModelOptions([AUTO_MODEL_OPTION]);
+                setSelectedModelId('');
+            }
+        };
+
         loadAvailableAgents();
+        loadAvailableModels();
         return () => controller.abort();
     }, [appInfo.company_id]);
 
@@ -231,6 +297,48 @@ export function ChatAi({visible}){
         stickToBottomRef.current = nearBottom;
         setShowScrollDown(!nearBottom);
     }
+
+    const refreshConversations = async () => {
+        const rows = await listConversations({ companyId: appInfo.company_id });
+        setConversations(Array.isArray(rows) ? rows : []);
+    };
+
+    useEffect(() => {
+        if (!appInfo.company_id) return;
+        let active = true;
+        setConversationId(null);
+        setChat([]);
+        setLoadingConversations(true);
+        listConversations({ companyId: appInfo.company_id }).then(rows => {
+            if (active) setConversations(Array.isArray(rows) ? rows : []);
+        }).catch(error => {
+            if (active) addNotificationRef.current?.({ type:'error', title:'No se pudieron cargar los chats', description:error.message });
+        }).finally(() => { if (active) setLoadingConversations(false); });
+        return () => { active = false; };
+    }, [appInfo.company_id, userInfo.user_id, setChat]);
+
+    const selectConversation = async selectedId => {
+        if (disabled || loadingConversation) return;
+        setLoadingConversation(true);
+        setVisibleChatsMenu(false);
+        try {
+            const rows = await getConversationMessages({ companyId: appInfo.company_id, conversationId: selectedId });
+            setChat(rows.map(message => ({
+                message_id: `saved-${message.id}`,
+                text: message.content,
+                user_id: message.role === 'assistant' ? 0 : userInfo.user_id,
+                user_name: message.role === 'assistant' ? 'Asistente AI' : userInfo.user_name,
+                markdown: message.role === 'assistant',
+                error: message.status === 'failed',
+                aborted: message.status === 'cancelled'
+            })));
+            setConversationId(selectedId);
+            setToolActivities([]);
+            setVisibleChatsMenu(false);
+        } catch (error) {
+            addNotification?.({ type:'error', title:'No se pudo abrir el chat', description:error.message });
+        } finally { setLoadingConversation(false); }
+    };
 
     const buildHistory = (conversation)=> conversation
         .filter(message => typeof message.text === 'string' && message.text.trim() && !message.error)
@@ -276,11 +384,20 @@ export function ChatAi({visible}){
                 prompt:trimmed,
                 maxInputCharacters:MAX_PROMPT_CHARACTERS
             });
+            let activeConversationId = conversationId;
+            if (!activeConversationId) {
+                const created = await createConversation({ companyId: appInfo.company_id, title: trimmed.split('\n')[0].slice(0, 72) });
+                activeConversationId = created.id;
+                setConversationId(activeConversationId);
+                setConversations(current => [created, ...current]);
+            }
             const result = await streamAgentPrompt({
                 target: selectedAgentId,
+                conversationId: activeConversationId,
                 content: `${trimmed}${context}`,
                 history,
                 tier,
+                model: selectedModelId || undefined,
                 companyId: appInfo.company_id,
                 signal: controller.signal,
                 onDelta: chunk => {
@@ -325,6 +442,7 @@ export function ChatAi({visible}){
                 setUsedTokens(previous => (Number(previous) || 0) + spent);
             }
             completeAiTask(result);
+            refreshConversations().catch(() => {});
         } catch (error) {
             patchResponse({ streaming: false, error: true });
             failAiTask(error);
@@ -344,7 +462,7 @@ export function ChatAi({visible}){
     const pendingAttachments = attached.filter(element => element.status === 'loading');
     const readyAttachments = attached.filter(element => element.status === 'ready');
     const hasPendingAttachments = pendingAttachments.length > 0;
-    const canSendPrompt = !disabled
+    const canSendPrompt = !disabled && !loadingConversation
         && !hasPendingAttachments
         && (searchVal.trim().length > 0 || readyAttachments.length > 0);
 
@@ -762,12 +880,9 @@ export function ChatAi({visible}){
         return () => cancelAnimationFrame(frame);
     }, [chat]);
 
-    const currentConversationTitle = chat.find(message => (
-        message.user_id !== 0 && typeof message.text === 'string' && message.text.trim()
-    ))?.text.split('\n')[0].slice(0, 72);
-
     const startNewConversation = () => {
-        abortRef.current?.abort();
+        if (disabled || loadingConversation) return;
+        setConversationId(null);
         setChat([]);
         setToolActivities([]);
         uploadControllersRef.current.forEach(controller => controller.abort());
@@ -806,16 +921,33 @@ export function ChatAi({visible}){
                     ref={chatsMenuRef}
                     currentAgentId={selectedAgentId}
                     currentTier={tier}
-                    currentChatTitle={currentConversationTitle}
+                    currentModelId={selectedModelId}
+                    conversations={conversations}
+                    conversationId={conversationId}
+                    loadingConversations={loadingConversations}
+                    busy={disabled || loadingConversation}
+                    onSelectConversation={selectConversation}
                     agents={agentOptions}
                     tiers={AI_TIER_OPTIONS}
+                    models={modelOptions}
+                    onSelectModel={setSelectedModelId}
                     onNewChat={startNewConversation}
-                    onSelectAgent={setSelectedAgentId}
                     onSelectTier={setTier}
                     onClose={() => setVisibleChatsMenu(false)}
                 />
             )}
-            {chat.length >0 && (
+            {loadingConversation && (
+                <div className="chatConversationLoading" role="status" aria-live="polite" aria-busy="true">
+                    <span className="chatConversationLoadingLabel">Cargando conversación…</span>
+                    <div className="chatConversationSkeleton" aria-hidden="true">
+                        <div className="chatSkeletonMessage chatSkeletonOwn"><span/><span/></div>
+                        <div className="chatSkeletonMessage"><span/><span/><span/></div>
+                        <div className="chatSkeletonMessage chatSkeletonOwn"><span/></div>
+                        <div className="chatSkeletonMessage"><span/><span/></div>
+                    </div>
+                </div>
+            )}
+            {!loadingConversation && chat.length >0 && (
                 <div className="chatScrollArea">
                     <div ref={chatScrollRef} onScroll={handleScroll} className="spaceChatAi">
                     <ChatActionsContext.Provider value={{ fillPrompt: value => {
@@ -844,7 +976,7 @@ export function ChatAi({visible}){
                     )}
                 </div>
             )}
-            {chat.length == 0 && (
+            {!loadingConversation && chat.length == 0 && (
                 <div className={`noChatIMg`}>
                     <img src="https://cdnmain.sga360.co/static/ChatGPT_Image_29_sept_2025_16_21_31_shjyfv.webp" alt="" />
                     <div className="mainChatWelcome">
@@ -895,7 +1027,7 @@ export function ChatAi({visible}){
                     onChange={handleComposerChange}
                     onKeyDown={handleComposerKeyDown}
                     onSubmit={sendAiPrompt}
-                    disabled={disabled}
+                    disabled={disabled || loadingConversation}
                     maxLength={MAX_PROMPT_CHARACTERS}
                     placeholder={'Pregunta lo que necesites'}
                     attachments={attached}
@@ -914,20 +1046,42 @@ export function ChatAi({visible}){
                     />
                     <div className="rightAlOptions">
                         <ChatAiDropdown
-                            label="Modo"
-                            value={tier}
-                            options={AI_TIER_OPTIONS}
-                            onChange={setTier}
-                            variant="compact"
+                            label="Modelo de IA"
+                            value={selectedModelId}
+                            options={modelOptions}
+                            onChange={setSelectedModelId}
+                            hint={TIER_SHORT_LABELS[tier]}
+                            variant="inline"
                         />
+                        <button
+                            type="button"
+                            className="chatAiIconButton"
+                            aria-label="Dictar por voz (próximamente)"
+                            title="Dictar por voz (próximamente)"
+                            onClick={() => addNotification({
+                                title: 'Dictado por voz',
+                                type: 'info',
+                                description: 'El dictado por voz estará disponible pronto.'
+                            })}
+                        >
+                            <i className="bi bi-mic" aria-hidden="true"/>
+                        </button>
                         {loading
-                            ? <ButtonMenu onClick={stopStreaming} noRotate={true} title={'Detener'}><i className="fa-solid fa-stop"/></ButtonMenu>
-                            : <ButtonMenu
-                                onClick={sendAiPrompt}
-                                noRotate={true}
-                                disabled={!canSendPrompt}
+                            ? <button
+                                type="button"
+                                className="chatAiSendButton"
+                                aria-label="Detener respuesta"
+                                title="Detener"
+                                onClick={stopStreaming}
+                            ><i className="fa-solid fa-stop" aria-hidden="true"/></button>
+                            : <button
+                                type="button"
+                                className="chatAiSendButton"
+                                aria-label={hasPendingAttachments ? 'Esperando adjuntos' : 'Enviar mensaje'}
                                 title={hasPendingAttachments ? 'Esperando adjuntos…' : 'Enviar'}
-                            ><i className="fa-regular fa-paper-plane"/></ButtonMenu>
+                                disabled={!canSendPrompt}
+                                onClick={sendAiPrompt}
+                            ><i className="fa-solid fa-arrow-up" aria-hidden="true"/></button>
                         }
                     </div>
                 </div>

@@ -120,6 +120,36 @@ export async function listAgents({ companyId, signal } = {}) {
     return Array.isArray(data?.data) ? data.data : [];
 }
 
+// Modelos de OpenRouter permitidos por el backend (allowlist en systemAIConfig).
+export async function listModels({ companyId, signal } = {}) {
+    const response = await fetch(`${urlSer}/api/system-ai/v1/models`, {
+        method: 'GET',
+        credentials: 'include',
+        signal,
+        headers: {
+            'Accept': 'application/json',
+            ...(companyId != null ? { 'X-SGA-Company-Id': String(companyId) } : {})
+        }
+    });
+    const data = await parseResponse(response);
+    return Array.isArray(data?.data) ? data.data : [];
+}
+
+const conversationRequest = async (path, { companyId, method = 'GET', body, signal } = {}) => {
+    const response = await fetch(`${urlSer}/api/system-ai/v1/conversations${path}`, {
+        method, credentials: 'include', signal,
+        headers: { 'Accept': 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}),
+            ...(companyId != null ? { 'X-SGA-Company-Id': String(companyId) } : {}) },
+        ...(body ? { body: JSON.stringify(body) } : {})
+    });
+    return (await parseResponse(response))?.data;
+};
+
+export const listConversations = options => conversationRequest('', options);
+export const createConversation = ({ companyId, title }) => conversationRequest('', { companyId, method: 'POST', body: { title } });
+export const getConversationMessages = ({ companyId, conversationId, signal }) =>
+    conversationRequest(`/${encodeURIComponent(conversationId)}/messages`, { companyId, signal });
+
 export const DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;
 export const DOCUMENT_ACCEPTED_EXTENSIONS = Object.freeze(['pdf', 'jpg', 'jpeg', 'png', 'csv', 'md']);
 
@@ -163,8 +193,10 @@ export async function readDocument({ file, companyId, signal }) {
 export async function streamAgentPrompt({
     target,
     content,
+    conversationId,
     history = [],
     tier,
+    model,
     mode,
     companyId,
     signal,
@@ -191,8 +223,10 @@ export async function streamAgentPrompt({
         body: JSON.stringify({
             agent_id: target,
             input: content.trim(),
+            ...(conversationId != null ? { conversation_id: conversationId } : {}),
             ...(history.length ? { messages: history } : {}),
             ...(tier ? { tier } : {}),
+            ...(model ? { model } : {}),
             ...(mode ? { mode } : {})
         })
     });

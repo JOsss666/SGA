@@ -22,6 +22,22 @@ const modelTiers = Object.freeze({
     pro: process.env.SYSTEM_AI_MODEL_TIER_PRO || defaultModel
 });
 
+// Modelos de OpenRouter que el usuario puede elegir en el chat. Es una
+// allowlist: el cliente solo envía la clave `id` y el servidor la traduce al
+// identificador real, así no se puede pedir un modelo arbitrario o costoso.
+const availableModels = Object.freeze([
+    { id: 'gpt-4.1-mini', model: 'openai/gpt-4.1-mini', label: 'GPT-4.1 Mini', brand: 'openai', description: 'ChatGPT · Rápido y económico.' },
+    { id: 'gpt-6-luna', model: 'openai/gpt-6-luna', label: 'GPT-6 Luna', brand: 'openai', description: 'ChatGPT · Bajo costo.' },
+    { id: 'gpt-6.2-sol', model: 'openai/gpt-6.2-sol', label: 'GPT-6.2 Sol', brand: 'openai', description: 'ChatGPT · Equilibrio entre calidad y costo.' },
+    { id: 'claude-haiku-5.5', model: 'anthropic/claude-haiku-5.5', label: 'Claude Haiku 5.5', brand: 'anthropic', description: 'Claude · Rápido y económico.' },
+    { id: 'claude-sonnet-5.5', model: 'anthropic/claude-sonnet-5.5', label: 'Claude Sonnet 5.5', brand: 'anthropic', description: 'Claude · Equilibrio entre calidad y costo.' },
+    { id: 'claude-opus-5.5', model: 'anthropic/claude-opus-5.5', label: 'Claude Opus 5.5', brand: 'anthropic', description: 'Claude · Máxima capacidad, mayor costo.' },
+    { id: 'gemini-3.8-flash', model: 'google/gemini-3.8-flash', label: 'Gemini 3.8 Flash', brand: 'google', description: 'Gemini · Rápido.' },
+    { id: 'deepseek-v4.1-flash', model: 'deepseek/deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash', brand: 'deepseek', description: 'DeepSeek · Bajo costo.' }
+].map(option => Object.freeze(option)));
+
+const modelsById = Object.freeze(Object.fromEntries(availableModels.map(option => [option.id, option])));
+
 // Instrucciones fijas definidas en el servidor. El cliente solo envía la clave,
 // nunca el texto, para que no se pueda inyectar contexto arbitrario.
 const modeInstructions = Object.freeze({
@@ -36,6 +52,8 @@ const systemAIConfig = Object.freeze({
     provider: process.env.SYSTEM_AI_PROVIDER || 'openrouter',
     defaultModel,
     modelTiers,
+    availableModels,
+    modelsById,
     modeInstructions,
     maxInputCharacters: parsePositiveInteger(process.env.SYSTEM_AI_MAX_INPUT_CHARACTERS, 12000),
     maxOutputTokens: parsePositiveInteger(process.env.SYSTEM_AI_MAX_OUTPUT_TOKENS, 6000),
