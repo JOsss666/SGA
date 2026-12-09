@@ -6,7 +6,8 @@ export function ChatAiDropdown({
     value,
     options = [],
     onChange,
-    variant = 'default'
+    variant = 'default',
+    hint = ''
 }){
     const [open, setOpen] = useState(false);
     const [placement, setPlacement] = useState('bottom');
@@ -124,13 +125,13 @@ export function ChatAiDropdown({
     if (!selectedOption) return null;
 
     return(
-        <div className={`chatAiDropdown ${variant === 'compact' ? 'compactChatAiDropdown' : ''}`} ref={rootRef}>
+        <div className={`chatAiDropdown ${variant === 'compact' ? 'compactChatAiDropdown' : ''} ${variant === 'inline' ? 'inlineChatAiDropdown' : ''}`} ref={rootRef}>
             <span className="chatAiDropdownLabel">{label}</span>
             <button
                 ref={triggerRef}
                 type="button"
                 className="chatAiDropdownTrigger"
-                aria-label={`${label}: ${selectedOption.text}`}
+                aria-label={`${label}: ${selectedOption.text}${hint ? ` · ${hint}` : ''}`}
                 aria-haspopup="menu"
                 aria-expanded={open}
                 aria-controls={menuId}
@@ -143,10 +144,12 @@ export function ChatAiDropdown({
                 }}
             >
                 <span className="chatAiDropdownSelected">
-                    {selectedOption.icon && <i className={`fa-solid ${selectedOption.icon}`} aria-hidden="true"/>}
+                    {selectedOption.image
+                        ? <img className={`chatAiDropdownImage ${selectedOption.imageVariant === 'logo' ? 'chatAiDropdownLogo' : ''}`} src={selectedOption.image} alt="" aria-hidden="true"/>
+                        : selectedOption.icon && <i className={`fa-solid ${selectedOption.icon}`} aria-hidden="true"/>}
                     <span className="chatAiDropdownSelectedCopy">
                         <strong>{selectedOption.text}</strong>
-                        {selectedOption.description && <small>{selectedOption.description}</small>}
+                        {hint && <span className="chatAiDropdownHint">{hint}</span>}
                     </span>
                 </span>
                 <i className={`fa-solid ${open ? 'fa-chevron-up' : 'fa-chevron-down'} chatAiDropdownChevron`} aria-hidden="true"/>
@@ -173,7 +176,9 @@ export function ChatAiDropdown({
                                 aria-checked={isSelected}
                                 onClick={() => selectOption(option)}
                             >
-                                {option.icon && <i className={`fa-solid ${option.icon}`} aria-hidden="true"/>}
+                                {option.image
+                                    ? <img className={`chatAiDropdownImage ${option.imageVariant === 'logo' ? 'chatAiDropdownLogo' : ''}`} src={option.image} alt="" aria-hidden="true"/>
+                                    : option.icon && <i className={`fa-solid ${option.icon}`} aria-hidden="true"/>}
                                 <span className="chatAiDropdownOptionCopy">
                                     <strong>{option.text}</strong>
                                     {option.description && <small>{option.description}</small>}

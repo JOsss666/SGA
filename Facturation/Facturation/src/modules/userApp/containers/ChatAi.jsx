@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ButtonMenu } from '../components/ButtonMenu'
 import './ChatAi.css'
 import {getAttached, postInfo} from '../../../utils/functions'
-import { AI_AGENTS, listAgents, streamAgentPrompt, readDocument } from '../../../services/aiPromptService';
+import { AI_AGENTS, listAgents, listModels, streamAgentPrompt, readDocument } from '../../../services/aiPromptService';
 import { useAiAssistant, useAppInfo, useNotifications } from '../../../context/context';
 import { ChatMessage } from '../components/ChatMessage';
 import { MainTitleAi } from '../components/ChatAiComponents/MainTitleAi';
@@ -53,11 +53,42 @@ const SUGGESTIONS = [
     { text: '¿Qué órdenes de producción están abiertas?', icon: 'fa-diagram-project' }
 ];
 
+// Avatar que mostraban los agentes en el selector antes del rediseño.
+const AGENT_AVATAR_URL = 'https://cdnmain.sga360.co/static/Gemini_Generated_Image_fx4nzmfx4nzmfx4n-2_fizk0g.webp';
+
 const DEFAULT_AGENT_OPTION = {
     text: 'Asistente general SGA',
     value: AI_AGENTS.GENERAL_ASSISTANT,
     description: 'Asistente general de SGA360.',
-    icon: 'fa-robot'
+    icon: 'fa-robot',
+    image: AGENT_AVATAR_URL,
+    children: <img src={AGENT_AVATAR_URL} alt=""/>
+};
+
+// Logos de marca de cada proveedor (paquete MIT @lobehub/icons-static-svg,
+// versión fija para que no cambien sin aviso).
+const MODEL_BRAND_ICON_BASE = 'https://unpkg.com/@lobehub/icons-static-svg@1.80.0/icons';
+const MODEL_BRAND_ICONS = {
+    openai: `${MODEL_BRAND_ICON_BASE}/openai.svg`,
+    anthropic: `${MODEL_BRAND_ICON_BASE}/claude-color.svg`,
+    google: `${MODEL_BRAND_ICON_BASE}/gemini-color.svg`,
+    deepseek: `${MODEL_BRAND_ICON_BASE}/deepseek-color.svg`
+};
+
+// Sin modelo explícito el backend usa el modelo configurado para el modo de uso.
+const AUTO_MODEL_OPTION = {
+    text: 'Automático',
+    value: '',
+    description: 'Usa el modelo configurado para el modo de uso.',
+    icon: 'fa-wand-magic-sparkles'
+};
+
+// Etiqueta corta del modo de uso para la pista gris junto al modelo.
+const TIER_SHORT_LABELS = {
+    'low-consume': 'Bajo',
+    fast: 'Rápido',
+    think: 'Razonamiento',
+    pro: 'Pro'
 };
 
 const AI_TIER_OPTIONS = [
@@ -110,6 +141,8 @@ export function ChatAi({visible}){
     const [selectedAgentId,setSelectedAgentId] = useState(AI_AGENTS.GENERAL_ASSISTANT);
     const [agentOptions,setAgentOptions] = useState([DEFAULT_AGENT_OPTION]);
     const [tier,setTier] = useState('low-consume');
+    const [selectedModelId,setSelectedModelId] = useState('');
+    const [modelOptions,setModelOptions] = useState([AUTO_MODEL_OPTION]);
 
     // Search Options
     const [searchVal,setSearchVal] = useState('');
@@ -172,15 +205,15 @@ export function ChatAi({visible}){
                     companyId: appInfo.company_id,
                     signal: controller.signal
                 });
-                // Los agentes que procesan archivos (p. ej. document-reader) se
-                // usan por debajo al adjuntar; no conversan y responden JSON, así
-                // que no se ofrecen como asistente del chat.
-                const options = agents.filter(agent => !Array.isArray(agent.supportedMimeTypes)).map(agent => ({
+                // Se listan todos los agentes habilitados, incluido el lector de
+                // documentos, como antes del rediseño del selector.
+                const options = agents.map(agent => ({
                     text: agent.name,
                     value: agent.id,
                     description: agent.description || 'Asistente de SGA360.',
                     icon: 'fa-robot',
-                    children: <img src='https://cdnmain.sga360.co/static/Gemini_Generated_Image_fx4nzmfx4nzmfx4n-2_fizk0g.webp'/>
+                    image: AGENT_AVATAR_URL,
+                    children: <img src={AGENT_AVATAR_URL} alt=""/>
                 }));
 
                 if (options.length > 0) {
@@ -201,7 +234,36 @@ export function ChatAi({visible}){
             }
         };
 
+        const loadAvailableModels = async() => {
+            try {
+                const models = await listModels({
+                    companyId: appInfo.company_id,
+                    signal: controller.signal
+                });
+                setModelOptions([
+                    AUTO_MODEL_OPTION,
+                    ...models.map(model => ({
+                        text: model.label,
+                        value: model.id,
+                        description: model.description,
+                        icon: 'fa-microchip',
+                        image: MODEL_BRAND_ICONS[model.brand],
+                        imageVariant: 'logo'
+                    }))
+                ]);
+                setSelectedModelId(current => (
+                    !current || models.some(model => model.id === current) ? current : ''
+                ));
+            } catch (error) {
+                if (error?.name === 'AbortError') return;
+                // Si falla, se queda en Automático: el chat sigue funcionando.
+                setModelOptions([AUTO_MODEL_OPTION]);
+                setSelectedModelId('');
+            }
+        };
+
         loadAvailableAgents();
+        loadAvailableModels();
         return () => controller.abort();
     }, [appInfo.company_id]);
 
@@ -281,6 +343,7 @@ export function ChatAi({visible}){
                 content: `${trimmed}${context}`,
                 history,
                 tier,
+                model: selectedModelId || undefined,
                 companyId: appInfo.company_id,
                 signal: controller.signal,
                 onDelta: chunk => {
@@ -806,9 +869,12 @@ export function ChatAi({visible}){
                     ref={chatsMenuRef}
                     currentAgentId={selectedAgentId}
                     currentTier={tier}
+                    currentModelId={selectedModelId}
                     currentChatTitle={currentConversationTitle}
                     agents={agentOptions}
                     tiers={AI_TIER_OPTIONS}
+                    models={modelOptions}
+                    onSelectModel={setSelectedModelId}
                     onNewChat={startNewConversation}
                     onSelectAgent={setSelectedAgentId}
                     onSelectTier={setTier}
@@ -914,20 +980,42 @@ export function ChatAi({visible}){
                     />
                     <div className="rightAlOptions">
                         <ChatAiDropdown
-                            label="Modo"
-                            value={tier}
-                            options={AI_TIER_OPTIONS}
-                            onChange={setTier}
-                            variant="compact"
+                            label="Modelo de IA"
+                            value={selectedModelId}
+                            options={modelOptions}
+                            onChange={setSelectedModelId}
+                            hint={TIER_SHORT_LABELS[tier]}
+                            variant="inline"
                         />
+                        <button
+                            type="button"
+                            className="chatAiIconButton"
+                            aria-label="Dictar por voz (próximamente)"
+                            title="Dictar por voz (próximamente)"
+                            onClick={() => addNotification({
+                                title: 'Dictado por voz',
+                                type: 'info',
+                                description: 'El dictado por voz estará disponible pronto.'
+                            })}
+                        >
+                            <i className="bi bi-mic" aria-hidden="true"/>
+                        </button>
                         {loading
-                            ? <ButtonMenu onClick={stopStreaming} noRotate={true} title={'Detener'}><i className="fa-solid fa-stop"/></ButtonMenu>
-                            : <ButtonMenu
-                                onClick={sendAiPrompt}
-                                noRotate={true}
-                                disabled={!canSendPrompt}
+                            ? <button
+                                type="button"
+                                className="chatAiSendButton"
+                                aria-label="Detener respuesta"
+                                title="Detener"
+                                onClick={stopStreaming}
+                            ><i className="fa-solid fa-stop" aria-hidden="true"/></button>
+                            : <button
+                                type="button"
+                                className="chatAiSendButton"
+                                aria-label={hasPendingAttachments ? 'Esperando adjuntos' : 'Enviar mensaje'}
                                 title={hasPendingAttachments ? 'Esperando adjuntos…' : 'Enviar'}
-                            ><i className="fa-regular fa-paper-plane"/></ButtonMenu>
+                                disabled={!canSendPrompt}
+                                onClick={sendAiPrompt}
+                            ><i className="fa-solid fa-arrow-up" aria-hidden="true"/></button>
                         }
                     </div>
                 </div>

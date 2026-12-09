@@ -29,6 +29,10 @@ systemAIController.getAgents = (req, res) => {
     return res.status(200).json({ ok: true, data: systemAIService.listAgents() });
 };
 
+systemAIController.getModels = (req, res) => {
+    return res.status(200).json({ ok: true, data: systemAIService.listModels() });
+};
+
 systemAIController.runAgent = async (req, res, next) => {
     try {
         const result = await systemAIService.runAgent(req.systemAI);

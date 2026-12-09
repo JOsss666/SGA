@@ -19,6 +19,12 @@ const systemAIService = {
         return agentRegistry.list();
     },
 
+    listModels() {
+        return systemAIConfig.availableModels.map(({ id, label, brand, description }) => ({
+            id, label, brand, description
+        }));
+    },
+
     async runAgent(data) {
         const runner = new AgentRunner({
             agentRegistry,

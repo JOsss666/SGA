@@ -6,12 +6,15 @@ import './ChatsAiMenu.css';
 export const ChatsAiMenu = forwardRef(function ChatsAiMenu({
     currentAgentId,
     currentTier,
+    currentModelId = '',
     currentChatTitle,
     agents = [],
     tiers = [],
+    models = [],
     onNewChat,
     onSelectAgent,
     onSelectTier,
+    onSelectModel,
     onClose
 }, ref){
     const currentAgent = agents.find(agent => agent.value === currentAgentId);
@@ -27,27 +30,39 @@ export const ChatsAiMenu = forwardRef(function ChatsAiMenu({
                 <div className="ChatsAiMenuBrand">
                     <strong>SGA 360 | Copilot </strong>
                 </div>
-                <button
-                    type="button"
-                    className="ChatsAiMenuClose"
-                    aria-label="Cerrar menú de chats"
-                    onClick={onClose}
-                >
-                    <i className="fa-solid fa-xmark" aria-hidden="true"/>
-                </button>
+                <div className="headeroptions">
+                    <button
+                        type="button"
+                        className="buttonHeader ChatsAiMenuClose"
+                        aria-label="Buscar en los chats"
+                        title='Buscar en los chats'
+                        onClick={onClose}
+                    >
+                        <i className="bi bi-search"/>
+                    </button>
+                    <button
+                        type="button"
+                        className="buttonHeader ChatsAiMenuClose"
+                        aria-label="Cerrar menú de chats"
+                        title='Cerrar menú de chats'
+                        onClick={onClose}
+                    >
+                        <i className="fa-solid fa-xmark" aria-hidden="true"/>
+                    </button>
+                </div>
             </header>
 
             <div className="ChatsAiMenuContent">
 
                 <section className="ChatsAiMenuSection" aria-labelledby="chats-ai-settings-title">
                     <ChatAiDropdown
-                        label="Asistente"
-                        value={currentAgentId}
-                        options={agents}
-                        onChange={onSelectAgent}
+                        label="Modelo de IA"
+                        value={currentModelId}
+                        options={models}
+                        onChange={onSelectModel}
                     />
                     <ChatAiDropdown
-                        label="Modo"
+                        label="Modo de uso"
                         value={currentTier}
                         options={tiers}
                         onChange={onSelectTier}

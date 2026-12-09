@@ -18,6 +18,7 @@ systemAIRouter.use(express.json({ limit: '256kb', strict: true }));
 systemAIRouter.get('/health', systemAIController.health);
 systemAIRouter.use(requireTrustedOrigin, authenticateSession, requireCompanyAccess, systemAIRateLimit);
 systemAIRouter.get('/agents', systemAIController.getAgents);
+systemAIRouter.get('/models', systemAIController.getModels);
 systemAIRouter.post('/agents/run', validateAgentRunRequest, systemAIController.runAgent);
 systemAIRouter.post('/agents/stream', validateAgentRunRequest, systemAIController.streamAgent);
 systemAIRouter.post('/documents/read', documentUpload.single('document'), systemAIController.readDocument);

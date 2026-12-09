@@ -120,6 +120,21 @@ export async function listAgents({ companyId, signal } = {}) {
     return Array.isArray(data?.data) ? data.data : [];
 }
 
+// Modelos de OpenRouter permitidos por el backend (allowlist en systemAIConfig).
+export async function listModels({ companyId, signal } = {}) {
+    const response = await fetch(`${urlSer}/api/system-ai/v1/models`, {
+        method: 'GET',
+        credentials: 'include',
+        signal,
+        headers: {
+            'Accept': 'application/json',
+            ...(companyId != null ? { 'X-SGA-Company-Id': String(companyId) } : {})
+        }
+    });
+    const data = await parseResponse(response);
+    return Array.isArray(data?.data) ? data.data : [];
+}
+
 export const DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;
 export const DOCUMENT_ACCEPTED_EXTENSIONS = Object.freeze(['pdf', 'jpg', 'jpeg', 'png', 'csv', 'md']);
 
@@ -165,6 +180,7 @@ export async function streamAgentPrompt({
     content,
     history = [],
     tier,
+    model,
     mode,
     companyId,
     signal,
@@ -193,6 +209,7 @@ export async function streamAgentPrompt({
             input: content.trim(),
             ...(history.length ? { messages: history } : {}),
             ...(tier ? { tier } : {}),
+            ...(model ? { model } : {}),
             ...(mode ? { mode } : {})
         })
     });

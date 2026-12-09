@@ -59,7 +59,7 @@ const normalizeChoice = (value, allowed, { code, label }) => {
 
 export const validateAgentRunRequest = (req, res, next) => {
     try {
-        const { agent_id: agentId, input, messages, tier, mode } = req.body || {};
+        const { agent_id: agentId, input, messages, tier, mode, model } = req.body || {};
 
         if (typeof agentId !== 'string' || !/^[a-z0-9][a-z0-9-]{1,63}$/.test(agentId)) {
             throw invalidRequest('agent_id no tiene un formato válido.');
@@ -83,6 +83,10 @@ export const validateAgentRunRequest = (req, res, next) => {
             tier: normalizeChoice(tier, systemAIConfig.modelTiers, {
                 code: 'INVALID_AI_TIER',
                 label: 'tier'
+            }),
+            model: normalizeChoice(model, systemAIConfig.modelsById, {
+                code: 'INVALID_AI_MODEL',
+                label: 'model'
             }),
             mode: normalizeChoice(mode, systemAIConfig.modeInstructions, {
                 code: 'INVALID_AI_MODE',

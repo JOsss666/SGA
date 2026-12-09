@@ -203,17 +203,68 @@
 
 .ChatAi .toolsOptions .rightAlOptions{
     display: flex;
+    align-items: center;
     margin: auto;
     margin-right: 0;
-    gap: 1vh;
+    gap: .8vh;
 }
 
-.ChatAi .toolsOptions .rightAlOptions .ButtonMenu{
-    background-color: var(--mainText);
+/* Botones redondos de la barra: micrófono (fantasma) y enviar (acento). */
+.ChatAi .toolsOptions .chatAiIconButton,
+.ChatAi .toolsOptions .chatAiSendButton{
+    width: max(2.75rem, 4.6vh);
+    height: max(2.75rem, 4.6vh);
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    font: inherit;
+    cursor: pointer;
+    transition: background-color .15s ease, opacity .15s ease, transform .1s ease;
 }
 
-.ChatAi .toolsOptions .rightAlOptions .ButtonMenu i{
-    color: var(--bg);
+.ChatAi .toolsOptions .chatAiIconButton{
+    background: transparent;
+    color: var(--mainText);
+    font-size: clamp(1.05rem, 2.2vh, 1.3rem);
+}
+
+.ChatAi .toolsOptions .chatAiIconButton:hover{
+    background: color-mix(in srgb, var(--mainText) 8%, transparent);
+}
+
+.ChatAi .toolsOptions .chatAiSendButton{
+    background: var(--chatAccent);
+    color: #ffffff;
+    font-size: clamp(1rem, 2vh, 1.2rem);
+}
+
+.ChatAi .toolsOptions .chatAiSendButton:hover:not(:disabled){
+    background: color-mix(in srgb, var(--chatAccent) 88%, #ffffff);
+}
+
+.ChatAi .toolsOptions .chatAiSendButton:active:not(:disabled),
+.ChatAi .toolsOptions .chatAiIconButton:active{
+    transform: scale(.94);
+}
+
+.ChatAi .toolsOptions .chatAiSendButton:disabled{
+    cursor: not-allowed;
+    opacity: .4;
+}
+
+.ChatAi .toolsOptions .chatAiIconButton:focus-visible,
+.ChatAi .toolsOptions .chatAiSendButton:focus-visible{
+    outline: 2px solid var(--chatAccent);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce){
+    .ChatAi .toolsOptions .chatAiIconButton,
+    .ChatAi .toolsOptions .chatAiSendButton{ transition: none; }
 }
 
 .ChatAi .chatAiInput .ButtonMenu {
