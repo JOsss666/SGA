@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ButtonMenu } from '../components/ButtonMenu'
 import './ChatAi.css'
 import {getAttached, postInfo} from '../../../utils/functions'
-import { AI_AGENTS, listAgents, listModels, streamAgentPrompt, readDocument } from '../../../services/aiPromptService';
+import { AI_AGENTS, listAgents, listModels, streamAgentPrompt, readDocument, listConversations, createConversation, getConversationMessages } from '../../../services/aiPromptService';
 import { useAiAssistant, useAppInfo, useNotifications } from '../../../context/context';
 import { ChatMessage } from '../components/ChatMessage';
 import { MainTitleAi } from '../components/ChatAiComponents/MainTitleAi';
@@ -143,6 +143,10 @@ export function ChatAi({visible}){
     const [tier,setTier] = useState('low-consume');
     const [selectedModelId,setSelectedModelId] = useState('');
     const [modelOptions,setModelOptions] = useState([AUTO_MODEL_OPTION]);
+    const [conversations,setConversations] = useState([]);
+    const [conversationId,setConversationId] = useState(null);
+    const [loadingConversations,setLoadingConversations] = useState(false);
+    const [loadingConversation,setLoadingConversation] = useState(false);
 
     // Search Options
     const [searchVal,setSearchVal] = useState('');
@@ -294,6 +298,48 @@ export function ChatAi({visible}){
         setShowScrollDown(!nearBottom);
     }
 
+    const refreshConversations = async () => {
+        const rows = await listConversations({ companyId: appInfo.company_id });
+        setConversations(Array.isArray(rows) ? rows : []);
+    };
+
+    useEffect(() => {
+        if (!appInfo.company_id) return;
+        let active = true;
+        setConversationId(null);
+        setChat([]);
+        setLoadingConversations(true);
+        listConversations({ companyId: appInfo.company_id }).then(rows => {
+            if (active) setConversations(Array.isArray(rows) ? rows : []);
+        }).catch(error => {
+            if (active) addNotificationRef.current?.({ type:'error', title:'No se pudieron cargar los chats', description:error.message });
+        }).finally(() => { if (active) setLoadingConversations(false); });
+        return () => { active = false; };
+    }, [appInfo.company_id, userInfo.user_id, setChat]);
+
+    const selectConversation = async selectedId => {
+        if (disabled || loadingConversation) return;
+        setLoadingConversation(true);
+        setVisibleChatsMenu(false);
+        try {
+            const rows = await getConversationMessages({ companyId: appInfo.company_id, conversationId: selectedId });
+            setChat(rows.map(message => ({
+                message_id: `saved-${message.id}`,
+                text: message.content,
+                user_id: message.role === 'assistant' ? 0 : userInfo.user_id,
+                user_name: message.role === 'assistant' ? 'Asistente AI' : userInfo.user_name,
+                markdown: message.role === 'assistant',
+                error: message.status === 'failed',
+                aborted: message.status === 'cancelled'
+            })));
+            setConversationId(selectedId);
+            setToolActivities([]);
+            setVisibleChatsMenu(false);
+        } catch (error) {
+            addNotification?.({ type:'error', title:'No se pudo abrir el chat', description:error.message });
+        } finally { setLoadingConversation(false); }
+    };
+
     const buildHistory = (conversation)=> conversation
         .filter(message => typeof message.text === 'string' && message.text.trim() && !message.error)
         .map(message => ({
@@ -338,8 +384,16 @@ export function ChatAi({visible}){
                 prompt:trimmed,
                 maxInputCharacters:MAX_PROMPT_CHARACTERS
             });
+            let activeConversationId = conversationId;
+            if (!activeConversationId) {
+                const created = await createConversation({ companyId: appInfo.company_id, title: trimmed.split('\n')[0].slice(0, 72) });
+                activeConversationId = created.id;
+                setConversationId(activeConversationId);
+                setConversations(current => [created, ...current]);
+            }
             const result = await streamAgentPrompt({
                 target: selectedAgentId,
+                conversationId: activeConversationId,
                 content: `${trimmed}${context}`,
                 history,
                 tier,
@@ -388,6 +442,7 @@ export function ChatAi({visible}){
                 setUsedTokens(previous => (Number(previous) || 0) + spent);
             }
             completeAiTask(result);
+            refreshConversations().catch(() => {});
         } catch (error) {
             patchResponse({ streaming: false, error: true });
             failAiTask(error);
@@ -407,7 +462,7 @@ export function ChatAi({visible}){
     const pendingAttachments = attached.filter(element => element.status === 'loading');
     const readyAttachments = attached.filter(element => element.status === 'ready');
     const hasPendingAttachments = pendingAttachments.length > 0;
-    const canSendPrompt = !disabled
+    const canSendPrompt = !disabled && !loadingConversation
         && !hasPendingAttachments
         && (searchVal.trim().length > 0 || readyAttachments.length > 0);
 
@@ -825,12 +880,9 @@ export function ChatAi({visible}){
         return () => cancelAnimationFrame(frame);
     }, [chat]);
 
-    const currentConversationTitle = chat.find(message => (
-        message.user_id !== 0 && typeof message.text === 'string' && message.text.trim()
-    ))?.text.split('\n')[0].slice(0, 72);
-
     const startNewConversation = () => {
-        abortRef.current?.abort();
+        if (disabled || loadingConversation) return;
+        setConversationId(null);
         setChat([]);
         setToolActivities([]);
         uploadControllersRef.current.forEach(controller => controller.abort());
@@ -870,18 +922,32 @@ export function ChatAi({visible}){
                     currentAgentId={selectedAgentId}
                     currentTier={tier}
                     currentModelId={selectedModelId}
-                    currentChatTitle={currentConversationTitle}
+                    conversations={conversations}
+                    conversationId={conversationId}
+                    loadingConversations={loadingConversations}
+                    busy={disabled || loadingConversation}
+                    onSelectConversation={selectConversation}
                     agents={agentOptions}
                     tiers={AI_TIER_OPTIONS}
                     models={modelOptions}
                     onSelectModel={setSelectedModelId}
                     onNewChat={startNewConversation}
-                    onSelectAgent={setSelectedAgentId}
                     onSelectTier={setTier}
                     onClose={() => setVisibleChatsMenu(false)}
                 />
             )}
-            {chat.length >0 && (
+            {loadingConversation && (
+                <div className="chatConversationLoading" role="status" aria-live="polite" aria-busy="true">
+                    <span className="chatConversationLoadingLabel">Cargando conversación…</span>
+                    <div className="chatConversationSkeleton" aria-hidden="true">
+                        <div className="chatSkeletonMessage chatSkeletonOwn"><span/><span/></div>
+                        <div className="chatSkeletonMessage"><span/><span/><span/></div>
+                        <div className="chatSkeletonMessage chatSkeletonOwn"><span/></div>
+                        <div className="chatSkeletonMessage"><span/><span/></div>
+                    </div>
+                </div>
+            )}
+            {!loadingConversation && chat.length >0 && (
                 <div className="chatScrollArea">
                     <div ref={chatScrollRef} onScroll={handleScroll} className="spaceChatAi">
                     <ChatActionsContext.Provider value={{ fillPrompt: value => {
@@ -910,7 +976,7 @@ export function ChatAi({visible}){
                     )}
                 </div>
             )}
-            {chat.length == 0 && (
+            {!loadingConversation && chat.length == 0 && (
                 <div className={`noChatIMg`}>
                     <img src="https://cdnmain.sga360.co/static/ChatGPT_Image_29_sept_2025_16_21_31_shjyfv.webp" alt="" />
                     <div className="mainChatWelcome">
@@ -961,7 +1027,7 @@ export function ChatAi({visible}){
                     onChange={handleComposerChange}
                     onKeyDown={handleComposerKeyDown}
                     onSubmit={sendAiPrompt}
-                    disabled={disabled}
+                    disabled={disabled || loadingConversation}
                     maxLength={MAX_PROMPT_CHARACTERS}
                     placeholder={'Pregunta lo que necesites'}
                     attachments={attached}

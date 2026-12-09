@@ -1,4 +1,5 @@
 import systemAIService from '../../services/systemAIService.js';
+import ChatAiService from '../../services/ChatAiService.js';
 import agentRegistry from '../../agents/AgentRegistry.js';
 import SystemAIError from '../../core/errors/SystemAIError.js';
 import crypto from 'node:crypto';
@@ -34,10 +35,17 @@ systemAIController.getModels = (req, res) => {
 };
 
 systemAIController.runAgent = async (req, res, next) => {
+    let record;
     try {
+        if (req.systemAI.conversationId) record = await ChatAiService.start(req.systemAI);
         const result = await systemAIService.runAgent(req.systemAI);
+        if (record) await ChatAiService.finish(record, 'completed', result);
         return res.status(200).json({ ok: true, data: result });
     } catch (error) {
+        if (record) {
+            try { await ChatAiService.finish(record, 'failed', {}, error.code || 'AI_REQUEST_FAILED'); }
+            catch (saveError) { console.error('No fue posible guardar el estado del chat:', saveError.message); }
+        }
         next(error);
     }
 };
@@ -49,6 +57,12 @@ const writeStreamEvent = (res, event, data) => {
 };
 
 systemAIController.streamAgent = async (req, res, next) => {
+    let record;
+    try {
+        if (req.systemAI.conversationId) record = await ChatAiService.start(req.systemAI);
+    } catch (error) {
+        return next(error);
+    }
     res.status(200);
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -70,6 +84,7 @@ systemAIController.streamAgent = async (req, res, next) => {
         if (!res.writableEnded) res.write(': ping\n\n');
     }, STREAM_HEARTBEAT_MS);
 
+    let partial = '';
     const emit = (event, data) => {
         if (!res.writableEnded) writeStreamEvent(res, event, data);
     };
@@ -78,7 +93,7 @@ systemAIController.streamAgent = async (req, res, next) => {
         const result = await systemAIService.streamAgent(
             { ...req.systemAI, signal: abortController.signal },
             {
-                onDelta: text => emit('delta', { text }),
+                onDelta: text => { partial += text; emit('delta', { text }); },
                 onToolCall: ({ name, arguments: toolArguments }) => emit('tool', {
                     name,
                     arguments: toolArguments
@@ -93,11 +108,16 @@ systemAIController.streamAgent = async (req, res, next) => {
                 })
             }
         );
+        if (record) await ChatAiService.finish(record, abortController.signal.aborted ? 'cancelled' : 'completed', result, null, partial);
         if (!res.writableEnded) {
             writeStreamEvent(res, 'done', { data: result });
             res.end();
         }
     } catch (error) {
+        if (record) {
+            try { await ChatAiService.finish(record, abortController.signal.aborted ? 'cancelled' : 'failed', {}, error.code || 'AI_STREAM_FAILED', partial); }
+            catch (saveError) { console.error('No fue posible guardar el estado del chat:', saveError.message); }
+        }
         if (!res.headersSent) return next(error);
         if (!res.writableEnded) {
             writeStreamEvent(res, 'error', {

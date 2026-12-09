@@ -101,6 +101,55 @@
     width: 100%;
 }
 
+.ChatAi .chatConversationLoading{
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    padding: 4rem clamp(1rem, 8vw, 6rem) 1rem;
+    overflow: hidden;
+}
+
+.ChatAi .chatConversationLoadingLabel{
+    display: block;
+    color: var(--descriptionText);
+    font-size: .875rem;
+    margin-bottom: 1.5rem;
+}
+
+.ChatAi .chatConversationSkeleton{
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+.ChatAi .chatSkeletonMessage{
+    display: flex;
+    flex-direction: column;
+    gap: .6rem;
+    width: min(70%, 32rem);
+}
+
+.ChatAi .chatSkeletonOwn{ align-self: flex-end; width: min(45%, 20rem); }
+
+.ChatAi .chatSkeletonMessage span{
+    display: block;
+    height: .9rem;
+    border-radius: .5rem;
+    background: var(--cardHover);
+    animation: chatSkeletonPulse 1.3s ease-in-out infinite alternate;
+}
+
+.ChatAi .chatSkeletonMessage span:last-child{ width: 65%; }
+
+@keyframes chatSkeletonPulse{
+    from{ opacity: .45; }
+    to{ opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce){
+    .ChatAi .chatSkeletonMessage span{ animation: none; }
+}
+
 .ChatAi .spaceChatAi{
     margin: 1vh auto 0;
     display: flex;

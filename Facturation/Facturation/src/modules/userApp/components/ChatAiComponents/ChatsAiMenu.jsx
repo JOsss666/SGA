@@ -7,12 +7,15 @@ export const ChatsAiMenu = forwardRef(function ChatsAiMenu({
     currentAgentId,
     currentTier,
     currentModelId = '',
-    currentChatTitle,
+    conversations = [],
+    conversationId,
+    loadingConversations,
+    busy,
+    onSelectConversation,
     agents = [],
     tiers = [],
     models = [],
     onNewChat,
-    onSelectAgent,
     onSelectTier,
     onSelectModel,
     onClose
@@ -84,17 +87,18 @@ export const ChatsAiMenu = forwardRef(function ChatsAiMenu({
                 </div>
 
                 <section className="ChatsAiMenuSection" aria-labelledby="chats-ai-current-title">
-                    <h2 id="chats-ai-current-title">Conversación actual</h2>
-                    <ChatAiOption
-                        label={currentChatTitle || 'Chat nuevo'}
-                        active
-                        action={onClose}
-                    >
-                        <i className="fa-regular fa-message" aria-hidden="true"/>
-                    </ChatAiOption>
-                    {!currentChatTitle && (
-                        <p className="ChatsAiMenuEmpty">Tus conversaciones anteriores aún no se guardan.</p>
-                    )}
+                    <h2 id="chats-ai-current-title">Conversaciones</h2>
+                    {loadingConversations && <p className="ChatsAiMenuEmpty">Cargando conversaciones…</p>}
+                    {!loadingConversations && conversations.length === 0 && <p className="ChatsAiMenuEmpty">Aún no tienes conversaciones guardadas.</p>}
+                    {conversations.map(conversation => (
+                        <ChatAiOption key={conversation.id}
+                            label={conversation.title || 'Chat sin título'}
+                            active={String(conversation.id) === String(conversationId)}
+                            disabled={busy}
+                            action={() => onSelectConversation(conversation.id)}>
+                            <i className="fa-regular fa-message" aria-hidden="true"/>
+                        </ChatAiOption>
+                    ))}
                 </section>
 
             </div>
