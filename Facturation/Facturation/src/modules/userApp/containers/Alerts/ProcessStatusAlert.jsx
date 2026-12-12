@@ -10,6 +10,10 @@ import { DocumentPreview } from "./DocumentPreview";
 import { FormNewThirdPartyDelegation } from "../forms/FormNewThirdPartyDelegation";
 import { SubProcessCard } from "../../components/SubProcessCard";
 
+// Un paso que pide factura de venta también se cumple con la institucional.
+const matchesDocType = (documentType, requiredType) => documentType === requiredType
+    || (requiredType === 'Sell Invoice' && documentType === 'Institutional Sell Invoice');
+
 export function ProcessStatusAlert({instance_id,reloadFun}){
 
     // requirements
@@ -113,7 +117,7 @@ export function ProcessStatusAlert({instance_id,reloadFun}){
         const allRequirementsMet = step.required_docs.every(req => {
             // Contamos cuántos documentos adjuntos coinciden con el docType requerido
             const attachedCount = step.attached_Docs?.filter(
-                attached => attached.document_type === req.docType
+                attached => matchesDocType(attached.document_type, req.docType)
             ).length || 0;
 
             // El requerimiento se cumple si la cantidad adjunta es >= al mínimo
@@ -208,7 +212,7 @@ export function ProcessStatusAlert({instance_id,reloadFun}){
                 ? true
                 : step.required_docs.every(req => {
                     const count = attached.filter(
-                        d => d.document_type === req.docType
+                        d => matchesDocType(d.document_type, req.docType)
                     ).length;
                     return count >= req.min;
                 });

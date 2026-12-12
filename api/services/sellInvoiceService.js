@@ -4,6 +4,7 @@ import electronicProviderCredentialsService from "./electronicProviderCredential
 import sessionRepository from "../repositories/sessionRepository.js";
 import { companyTimeZoneSql } from "./businessTimeZoneService.js";
 import { toPresetFiscalLines } from './presetMovementService.js';
+import { isSellInvoice, sellInvoiceReferenceCode } from './sellInvoiceTypes.js';
 
 const sellInvoiceService = {};
 const DEFAULT_FACTUS_ENVIRONMENT = 'sandbox';
@@ -113,7 +114,7 @@ const loadInvoiceForElectronicEmission = async (client, docId, companyId) => {
         error.statusCode = 404;
         throw error;
     }
-    if (invoice.document_type !== 'Sell Invoice') {
+    if (!isSellInvoice(invoice.document_type)) {
         const error = new Error('El documento indicado no es una factura de venta.');
         error.statusCode = 409;
         throw error;
@@ -416,7 +417,7 @@ sellInvoiceService.reemitElectronicInvoice = async ({
             validateInvoiceFiscalData(invoice);
 
             const environment = await sellInvoiceService.resolveElectronicEnvironment({ company_id: companyId });
-            const referenceCode = `FVE_${invoice.ownSerial}`;
+            const referenceCode = sellInvoiceReferenceCode(invoice.document_type, invoice.ownSerial);
             let bill = await getExistingFactusBill({ companyId, environment, referenceCode });
             let invoiceResponse;
 
@@ -603,7 +604,7 @@ const deleteSellInvoiceWithClient = async (client, documentId, companyId) => {
 
         const document = documentResult.rows[0];
 
-        if (document.document_type !== "Sell Invoice") {
+        if (!isSellInvoice(document.document_type)) {
             const error = new Error("El documento indicado no es una factura de venta.");
             error.statusCode = 409;
             error.code = "DOCUMENT_IS_NOT_SELL_INVOICE";

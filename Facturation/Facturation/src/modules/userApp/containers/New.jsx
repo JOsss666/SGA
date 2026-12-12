@@ -27,6 +27,7 @@ import { FormNewPurchaseOrder } from "./forms/FormNewPurchaseOrder";
 import { NewOptions } from "../components/newOptions";
 import { WarningOpenCashBox } from "../components/WarningOpenCashBox";
 import { FormDeliveryOrder } from "../../../../../../costume-modules/nexo360/src/containers/FormDeliveryOrder";
+import { FormNewPOSInvoice } from "./forms/FormNewPOSInvoice";
 
 export function New(){
     const {userConfig,appInfo,userInfo, appConfig} = useAppInfo();
@@ -112,9 +113,15 @@ export function New(){
             id:'new-sell-invoice',
             text:'Factura de venta POS',
             icon:<i className="fa-solid fa-file-invoice" />,
-            action:() => popInAlert(<FormNewInvoice />),
+            action:() => popInAlert(<FormNewPOSInvoice />),
             disabled:disabledPOS,
             warning:<WarningOpenCashBox name={'Factura de venta POS '}/>
+        },
+        {
+            id:'new-institutional-sell-invoice',
+            text:'Factura de venta',
+            icon:<i className="fa-solid fa-file-invoice" />,
+            action:() => popInAlert(<FormNewInvoice />)
         },
         ...(userConfig?.access?.sections?.cashBoxes?.overAll ||
             userConfig?.access?.sections?.cashBoxes?.enabled?.length > 0 ? [{

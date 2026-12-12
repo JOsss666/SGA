@@ -115,6 +115,7 @@ export function Reports(){
                 <Route path='/DCS' element={<ReportDocuments type={'Purchase Document'}/>} />
                 <Route path='/CIS' element={<ReportDocuments type={'Inventory Consume'}/>} />
                 <Route path='/FVS' element={<ReportDocuments type={'Sell Invoice'}/>} />
+                <Route path='/FVI' element={<ReportDocuments type={'Institutional Sell Invoice'}/>} />
                 <Route path='/TRS' element={<ReportDocuments type={'TR'}/>} />
                 <Route path='/TRS/:transaction_id' element={<ReportTransactionDetails/>} />
                 <Route path='/Balance' element={<ReportBalance/>}/>

@@ -40,7 +40,7 @@ export function FormEmitElectronicSellInvoice(){
         try {
             const res = await postInfo('/getDocuments',{
                 company_id:appInfo.company_id,
-                allowedTypes:['Sell Invoice'],
+                allowedTypes:['Sell Invoice','Institutional Sell Invoice'],
             });
             if(res[0]){
                 const invoices = res[1].map(element => ({

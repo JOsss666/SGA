@@ -11,6 +11,7 @@ import { LoadingSpace } from "../../LoadingSpace";
 
 const documentTypeDictionary = {
     'Sell Invoice': 'Factura de venta',
+    'Institutional Sell Invoice': 'Factura de venta institucional',
     'Purchase Invoice': 'Factura de compra',
     'Cash Recipt': 'Recibo de caja',
     'Client Order': 'Orden de cliente',

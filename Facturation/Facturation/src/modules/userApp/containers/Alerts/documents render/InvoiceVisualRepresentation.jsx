@@ -43,7 +43,7 @@ export function InvoiceVisualRepresentation({id}) {
                 const documentResponse = await postInfo('/getDocuments', {
                     company_id: appInfo.company_id,
                     id,
-                    allowedTypes: ['Sell Invoice']
+                    allowedTypes: ['Sell Invoice','Institutional Sell Invoice']
                 });
                 const invoice = documentResponse?.[0] ? documentResponse[1]?.[0] : undefined;
 

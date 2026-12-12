@@ -48,7 +48,6 @@ export function FormNewInvoice({InfoParams,reloadFun,process_instance_id,clientO
         items:[]
     }]);
     const [productsAndServices,setProductsAndServices] = useState([]);
-    const [cashBoxes,setCashBoxes] = useState([]);
         // BirefCase Bills requirements
         const [briefCaseBills,setBriefCaseBills] = useState([]);
 
@@ -112,7 +111,6 @@ export function FormNewInvoice({InfoParams,reloadFun,process_instance_id,clientO
     const [step_id,setStep_id] = useState(InfoParams?.step_id);
     const [concept_id,setConcept_id] = useState();
     const [conceptAccount_id,setConcept_account_id] = useState();
-    const [cashBox_id,setCashBox_id] = useState();
     // Rangos de numeración de factura electrónica permitidos para el rol
     const [numberingRanges,setNumberingRanges] = useState([]);
     const [numberingRange_id,setNumberingRange_id] = useState();
@@ -154,7 +152,7 @@ export function FormNewInvoice({InfoParams,reloadFun,process_instance_id,clientO
         thirdParty_id,
         thirdParty_name:thirdPartyInfo.names,
         bussines_id,
-        doc_type:'Sell Invoice',
+        doc_type:'Institutional Sell Invoice',
         status,
         subTotal:total,
         total,
@@ -163,7 +161,6 @@ export function FormNewInvoice({InfoParams,reloadFun,process_instance_id,clientO
         instanceOwnSerial,
         step_id,
         payedBills:briefCaseBills,
-        cashBox_id,
         instances: selectedInstances,
         paymentMethod_code,
         payment_form:paymentMethod[0]?.for_wallet === true ? '2':'1',
@@ -275,13 +272,6 @@ export function FormNewInvoice({InfoParams,reloadFun,process_instance_id,clientO
                 await getBussines();
             }
 
-            // overAll → sin filtro (todas las cajas); si no → solo las habilitadas ([] = ninguna)
-            await getCashBoxes(
-                userConfig.access.sections.cashBoxes.overAll
-                    ? undefined
-                    : (userConfig?.access?.sections?.cashBoxes?.enabled ?? [])
-            );
-
             // Filtro para busqueda de Centros de costo
             if(!userConfig.access.costCenters.overAll){
                 if(userConfig.access.costCenters.enabled.length > 1){
@@ -358,13 +348,6 @@ export function FormNewInvoice({InfoParams,reloadFun,process_instance_id,clientO
     const handleThirdPartyChange = (element)=>{
         setThirdParty_id(element.id);
         setThirdPartyInfo(element);
-    }
-
-    const handleCashBoxChange = (element)=>{
-        if(element.id != undefined){
-            setCashBox_id(element.id)
-            setShift_id(element.shift_id)
-        }
     }
 
     // Getters of info
@@ -636,6 +619,7 @@ const handleEditItemDetail = (blockIndex, itemIndex, key, value) => {
         const getDocumentRules = async()=>{
             let res = await postInfo('/getDocParams',{
                 company_id:appInfo.company_id,
+                // Comparte las reglas de la factura de venta.
                 docType:'Sell Invoice'
             })
             if(res.status == 'OK'){
@@ -658,31 +642,6 @@ const handleEditItemDetail = (blockIndex, itemIndex, key, value) => {
                 })
             });
             setInstances(C);
-        }
-    }
-
-    const getCashBoxes = async(allowedCashBoxes)=>{
-        let res = await postInfo('/facturation/getCashBoxes',{
-            company_id:appInfo.company_id,
-            //user_id:userInfo.user_id
-            allowedCashBoxes:allowedCashBoxes
-        })
-        if(res[0]){
-            let C = [];
-            res[1].forEach(element => {
-                C.push({
-                    text:element.name,
-                    value:element,
-                    allowedCashBoxes:allowedCashBoxes
-                })
-            });
-            // Si solo hay una caja disponible, se auto-selecciona y se fija
-            // info.cashBox_id para ocultar el input y reducir pasos al usuario.
-            if(C.length == 1){
-                handleCashBoxChange(C[0].value);
-                setInfo(prev => ({...prev, cashBox_id: C[0].value.id}));
-            }
-            setCashBoxes(C);
         }
     }
 
@@ -1146,7 +1105,6 @@ const handleEditItemDetail = (blockIndex, itemIndex, key, value) => {
                 total:tax.total,
                 type:'tax',
                 nature: documentNature == 'DB'? 'CR':'DB',
-                cashBox_id,
                 shift_id,
             });
         });
@@ -1163,7 +1121,6 @@ const handleEditItemDetail = (blockIndex, itemIndex, key, value) => {
                 for_wallet:element.for_wallet,
                 for_balance:element.for_balance,
                 voucher:element.voucher,
-                cashBox_id,
                 shift_id,
             });
         });
@@ -1681,9 +1638,6 @@ const handleEditItemDetail = (blockIndex, itemIndex, key, value) => {
                     )}
                     {facturationOrders.length > 0 && (
                         <SearchinList action={handleAddFacturationOrder} noActVal={true} title={'Ordenes de facturación'} placeHolder={'Seleccione el documento (Opcional)'} list={facturationOrders} disabled={thirdParty_id != undefined? disabled:true}/>
-                    )}
-                    {info.cashBox_id == undefined && cashBoxes.length != 0 && (
-                        <SearchinList action={handleCashBoxChange} title={'Caja'} placeHolder={'Seleccione la caja'} list={cashBoxes} disabled={disabled}/>
                     )}
                     {e_invoice && numberingRanges.length > 1 && (
                         <SearchinList action={handleNumberingRangeChange} title={'Rango de numeración'} placeHolder={'Seleccione el rango de numeración'} list={numberingRanges} disabled={disabled}/>

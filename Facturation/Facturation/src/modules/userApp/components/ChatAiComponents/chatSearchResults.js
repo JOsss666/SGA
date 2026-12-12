@@ -25,6 +25,7 @@ const THIRD_PARTY_TYPES = {
 
 const DOCUMENT_TYPES = {
     'Sell Invoice': 'Factura de venta',
+    'Institutional Sell Invoice': 'Factura de venta institucional',
     'Purchase Invoice': 'Factura de compra',
     'Purchase Document': 'Documento de compra',
     'Purchase Order': 'Orden de compra',

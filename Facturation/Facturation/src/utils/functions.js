@@ -2333,6 +2333,7 @@ export async function scanDevices() {
 // el nombre real es el de la plantilla, así que se prefiere el `name` del documento.
 export const documentTypeNames = {
     "Sell Invoice": "Factura de Venta",
+    "Institutional Sell Invoice": "Factura de venta institucional",
     "Purchase Invoice": "Factura de Compra",
     "Cash Recipt": "Recibo de Caja",
     "Exit Recipt": "Recibo de Egreso",

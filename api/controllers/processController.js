@@ -4,6 +4,7 @@ import { appendBusinessDateRange, companyTimeZoneSql } from "../services/busines
 import { createProcessInstance, createProcessEvidenceService, isExternalAccess, resolveExternalAccessUser } from "../services/processInstanceService.js";
 import utilsController from './utilsController.js';
 import { advanceErrorResponse, advanceProcessStep } from "../services/processStepService.js";
+import { expandSellInvoiceTypes, isSellInvoice } from '../services/sellInvoiceTypes.js';
 const processController = {};
 
 const handleEvidence = method => async (req, res) => {
@@ -273,7 +274,7 @@ processController.getDocuments = (req,res)=>{
             `);
         }
 
-        if(info.type == 'Sell Invoice'){
+        if(isSellInvoice(info.type)){
             variableColumns.push('electronic_document.number AS electronic_invoice_number')
             variableColumns.push('electronic_document.url AS electronic_invoice_url')
             variableJoins.push(`
@@ -1473,7 +1474,7 @@ async function validateFullProcessRequirements(instance_id, process_id, client) 
         // 3. Validamos faltantes
         let missingDocs = [];
         for (const req of requirements) {
-            const currentTotal = attachedDocs.filter(d => d.document_type === req.docType
+            const currentTotal = attachedDocs.filter(d => expandSellInvoiceTypes([req.docType]).includes(d.document_type)
                 && (req.paramdoc_id == null || String(d.paramdoc_id) === String(req.paramdoc_id)))
                 .reduce((sum, document) => sum + Number(document.total), 0);
 

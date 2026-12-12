@@ -36,6 +36,7 @@ export function DocumentRender({ id, docType }) {
     const renderDocumentRepresentation = () => {
         switch (docType) {
             case "Sell Invoice":
+            case "Institutional Sell Invoice":
                 return <InvoiceVisualRepresentation id={id} />;
             case "Facturation Order":
                 return <FacturationOrderPreview documentId={id} documentType="Facturation Order" />;

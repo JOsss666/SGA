@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { companyTimeZoneSql } from './businessTimeZoneService.js';
+import { isSellInvoice } from './sellInvoiceTypes.js';
 
 const fail = message => { const error = new Error(message); error.statusCode = 422; throw error; };
 // Exact arithmetic for numeric(18,6); never round away an excess application.
@@ -38,7 +39,7 @@ export async function prepareAdvanceDocument(client, info) {
     const usesAdvance = details.some(d => d.for_balance);
     const prepared = { ...info, transactionDetails: details, advanceConcept: concept, createsAdvance, usesAdvance };
     if (!createsAdvance && !usesAdvance) return prepared;
-    if (!['Cash Recipt', 'Sell Invoice'].includes(info.doc_type)) fail('Este documento no admite anticipos de clientes.');
+    if (info.doc_type !== 'Cash Recipt' && !isSellInvoice(info.doc_type)) fail('Este documento no admite anticipos de clientes.');
     const party = await client.query(`SELECT id FROM "Ecosystem".thirdparties WHERE company_id = $1 AND id = $2`, scope(info));
     if (!party.rows.length) fail('Seleccione un tercero de la compañía.');
     if (info.status === 'draft' || details.some(d => d.status === 'draft')) fail('Los anticipos solo se registran o aplican en documentos definitivos.');

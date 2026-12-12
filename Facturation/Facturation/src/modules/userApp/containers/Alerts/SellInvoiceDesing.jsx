@@ -101,7 +101,7 @@ export function SellInvoiceDesign({id,noShare}){
         setLoading(true)
         let res = await postInfo('/getDocuments',{
             company_id:appInfo.company_id,
-            allowedTypes:['Sell Invoice'],
+            allowedTypes:['Sell Invoice','Institutional Sell Invoice'],
             id,
             instance_id
         })
