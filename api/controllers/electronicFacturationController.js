@@ -521,6 +521,8 @@ electronicFacturationController.sellinvoiceReemision = async (req, res, next) =>
         return res.status(error.statusCode ?? 500).json({
             status: 'Error',
             message: error.message,
+            code: error.code,
+            stage: error.stage ?? 'sga_validation',
             errors: error.details,
             providerAccepted: error.providerAccepted === true
         });

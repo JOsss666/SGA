@@ -16,11 +16,12 @@
 }
 
 .ThirdPartyDetail .headerThirdParty .bgImage{
-    width: 100%;
+    width: auto;
     height: 100%;
     overflow: hidden;
     border-radius: 3vh;
     background-color: #000;
+    margin: 0 .5vh;
 }
 
 .ThirdPartyDetail .headerThirdParty .PathLocation{

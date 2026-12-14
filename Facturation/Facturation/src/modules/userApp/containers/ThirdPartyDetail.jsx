@@ -120,7 +120,6 @@ export function ThirdPartyDetail(){
                     <div className="scoreContainer">
                         <CardRankingAnalytics value={10} title={'Documentos'} icon={<i className="fa-regular fa-file"/>}/>
                         <CardRankingAnalytics value={10} title={'Transacciones'} icon={<i className="fa-regular fa-file"/>}/>
-                        <CardRankingAnalytics value={10} title={'Posición'} icon={<i className="fa-regular fa-file"/>}/>
                     </div>
                     <div className="contactContainer">
                         <ButtonMenu title={'Correo'} onClick={()=>copyContactToClipboard(thirdPartyInfo.mail,'Correo')} children={<i className="bi bi-envelope"/>}/>

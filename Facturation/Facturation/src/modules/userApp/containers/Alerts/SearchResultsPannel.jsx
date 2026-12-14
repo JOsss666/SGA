@@ -26,6 +26,7 @@ import { CashReciptDesign } from "./CashReciptDesign";
 import { ClientOrderPreview } from "./ClientOrderPreview";
 import { SellInvoiceDesign } from "./SellInvoiceDesing";
 import './SearchResultsPannel.css'
+import { canCreateDocument } from "../../../../utils/documentAccess";
 import { FormNewPOSInvoice } from "../forms/FormNewPOSInvoice";
 
 const SECTIONS_RESULTS_LIMIT = 5;
@@ -308,8 +309,8 @@ export function SearchResultsPannel({searchValue}){
             children:<FormNewParameterDocument params={element}/>
         })),
         {text:'Nueva orden de cliente', group:'Documentos', icon:<i className="fa-regular fa-file"/>, children:<FormNewClientOrder canRepeatServices={true}/>},
-        {text:'Factura de venta POS', group:'Documentos', icon:<i className="fa-solid fa-file-invoice"/>, children:<FormNewPOSInvoice/>},
-        {text:'Factura de venta', group:'Documentos', icon:<i className="fa-solid fa-file-invoice"/>, children:<FormNewInvoice/>},
+        ...(canCreateDocument(userConfig,'POSsellinvoice') ? [{text:'Factura de venta POS', group:'Documentos', icon:<i className="fa-solid fa-file-invoice"/>, children:<FormNewPOSInvoice/>}] : []),
+        ...(canCreateDocument(userConfig,'sellinvoice') ? [{text:'Factura de venta', group:'Documentos', icon:<i className="fa-solid fa-file-invoice"/>, children:<FormNewInvoice/>}] : []),
         ...(userConfig?.access?.sections?.cashBoxes?.overAll || userConfig?.access?.sections?.cashBoxes?.enabled?.length > 0 ? [
             {text:'Recibo de caja', group:'Documentos', icon:<i className="fa-solid fa-receipt"/>, children:<FormNewCashRecipt/>}
         ] : []),

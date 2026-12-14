@@ -264,6 +264,11 @@ let userConfig = {
                             "read":false,
                             "create":false
                         },
+                        "POSsellinvoice":{
+                            "overAll":false,
+                            "read":false,
+                            "create":false
+                        },
                         "purchase":{
                             "overAll":false,
                             "read":false,

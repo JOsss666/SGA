@@ -140,6 +140,11 @@ export function FormNewPOSInvoice({InfoParams,reloadFun,process_instance_id,clie
     const [taxes,setTaxes] = useState([]);
     const [electronicInfo,setElectronicInfo] = useState({});
 
+    const invoiceSourceDocumentIds = [...new Set(itemBlocks
+        .map(block => block.docInfo)
+        .filter(document => document?.id != null && ['Client Order', 'Facturation Order'].includes(document.document_type))
+        .map(document => String(document.id)))];
+
     // Object FormInfo
     let FormInfo = {
         paymentMethod,
@@ -173,7 +178,12 @@ export function FormNewPOSInvoice({InfoParams,reloadFun,process_instance_id,clie
                 : 0
         ),
         // Modo con el que se creó: así se mostrará la factura guardada.
-        specialConfig:factMode === 'presets' ? {content_view:'presets'} : undefined
+        specialConfig:factMode === 'presets' || invoiceSourceDocumentIds.length > 0
+            ? {
+                ...(factMode === 'presets' ? { content_view: 'presets' } : {}),
+                ...(invoiceSourceDocumentIds.length > 0 ? { source_document_ids: invoiceSourceDocumentIds } : {})
+            }
+            : undefined
     }
 
     // Modo "Un único ítem": colapsa todos los ítems en una sola línea (cantidad 1, precio = suma de los ítems).
@@ -210,6 +220,30 @@ export function FormNewPOSInvoice({InfoParams,reloadFun,process_instance_id,clie
     const getBlockLines = (block) => isPresetMode && block.docInfo != undefined && presetViews[`${block.docInfo.id}`]?.presets
         ? buildPresetPreviewLines(presetViews[`${block.docInfo.id}`],block.items)
         : block.items;
+
+    const buildInvoiceItemSnapshot = () => {
+        const lines = isSingleItemMode
+            ? (allInvoiceItems.length > 0 ? [singleItem] : [])
+            : itemBlocks.flatMap(block => getBlockLines(block) ?? []);
+
+        return lines.map(line => {
+            const units = Number(line.units) || 0;
+            const unitValue = Number(line.unit_value) || 0;
+            return {
+                id: line.id,
+                service_id: line.service_id ?? line.product_id ?? line.id ?? null,
+                service_name: line.name ?? line.service_name ?? '',
+                service_code: line.code ?? line.service_code ?? null,
+                units,
+                unit_value: unitValue,
+                total: Number.isFinite(Number(line.total)) ? Number(line.total) : units * unitValue,
+                description: line.sell_desc ?? line.description ?? '',
+                tax_id: line.tax_id ?? null,
+                tax_name: line.tax_name ?? null,
+                tax_rate: Number(line.tax_rate) || 0
+            };
+        });
+    };
 
     const handleFactMode = (mode) => {
         // Al volver a elegir presets se reintentan las consultas que fallaron.
@@ -1173,6 +1207,10 @@ const handleEditItemDetail = (blockIndex, itemIndex, key, value) => {
 
     const buildSellInvoicePayload = () => ({
         ...FormInfo,
+        specialConfig: {
+            ...(FormInfo.specialConfig ?? {}),
+            invoice_items: buildInvoiceItemSnapshot()
+        },
         user_id:userInfo.user_id,
         transactionDetails:buildTransactionDetails()
     });

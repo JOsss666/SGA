@@ -167,18 +167,49 @@ export function SellInvoiceDesign({id,noShare}){
         }
     
     const getDocuments = async(instance_id)=>{
-        let res = await postInfo('/getDocuments',{
-            company_id:appInfo.company_id,
-            instance_id,
-            thirdParty_id:docInfo.thirdParty_id,
-            status:'active',
-            // Arreglo temporal de tipo de documentos
-            allowedTypes:['Client Order']
-        })
+        let specialConfig = docInfo.specialConfig ?? {};
+        if (typeof specialConfig === 'string') {
+            try {
+                specialConfig = JSON.parse(specialConfig);
+            } catch {
+                specialConfig = {};
+            }
+        }
+        const sourceDocumentIds = Array.isArray(specialConfig.source_document_ids)
+            ? [...new Set(specialConfig.source_document_ids.map(String))]
+            : [];
+        if (sourceDocumentIds.length === 0 && (instance_id == null || instance_id === '')) {
+            setAttachedItems(Array.isArray(specialConfig.invoice_items) ? specialConfig.invoice_items : []);
+            return;
+        }
+
+        let res = await postInfo('/getDocuments', sourceDocumentIds.length > 0
+            ? {
+                company_id:appInfo.company_id,
+                allowedIds:sourceDocumentIds,
+                allowedTypes:['Client Order', 'Facturation Order']
+            }
+            : {
+                company_id:appInfo.company_id,
+                instance_id,
+                thirdParty_id:docInfo.thirdParty_id,
+                status:'active',
+                allowedTypes:['Client Order', 'Facturation Order']
+            }
+        );
         console.log(res)
         if(res[0]){
             let C = [];
-            for (const element of res[1]) {
+            const documents = sourceDocumentIds.length > 0 || !docInfo.created_at
+                ? res[1]
+                : res[1].filter(element => {
+                    const documentCreatedAt = new Date(element.created_at).getTime();
+                    const invoiceCreatedAt = new Date(docInfo.created_at).getTime();
+                    return Number.isFinite(documentCreatedAt)
+                        && Number.isFinite(invoiceCreatedAt)
+                        && documentCreatedAt <= invoiceCreatedAt;
+                });
+            for (const element of documents) {
             console.log('Procesando elemento:', element.id);
                 let attachedItems = await getAttachedServices(element.id);
                 if(attachedItems != undefined){
@@ -704,4 +735,4 @@ export function SellInvoiceDesign({id,noShare}){
         </div>
         </>
     )
-} 
+}

@@ -59,7 +59,7 @@ const loadInvoiceForElectronicEmission = async (client, docId, companyId) => {
     const result = await client.query(`
         SELECT
             d.id, d.company_id, d.store_id, d."thirdParty_id", d.document_type,
-            d.status, d."ownSerial", d.description, d.total, d."specialConfig",
+            d.status, d."ownSerial", d.description, d.total, d."specialConfig", d.created_at,
             COALESCE(d.instance_id, linked_process.instance_id) AS instance_id,
             tp.indentification_number, tp.names, tp."lastNames", tp.corporative_name,
             tp.address, tp.mail, tp.phone,
@@ -153,7 +153,41 @@ const loadAndValidateInvoiceItems = async (client, companyId, invoice, docId) =>
 
     // Facturas del flujo anterior pueden tener las líneas guardadas en la orden asociada.
     if (result.rows.length === 0) {
-        result = await client.query(`
+        let specialConfig = invoice.specialConfig ?? {};
+        if (typeof specialConfig === 'string') {
+            try {
+                specialConfig = JSON.parse(specialConfig);
+            } catch {
+                specialConfig = {};
+            }
+        }
+        const sourceDocumentIds = Array.isArray(specialConfig.source_document_ids)
+            ? [...new Set(specialConfig.source_document_ids.map(String).filter(id => /^[1-9]\d*$/.test(id)))]
+            : [];
+        const savedInvoiceItems = Array.isArray(specialConfig.invoice_items)
+            ? specialConfig.invoice_items
+                .filter(item => item && typeof item === 'object')
+                .map((item, index) => {
+                    const units = Number(item.units);
+                    const unitValue = Number(item.unit_value);
+                    return {
+                        id: item.id ?? `saved-${index + 1}`,
+                        service_id: item.service_id ?? null,
+                        service_name: item.service_name ?? item.name ?? '',
+                        service_code: item.service_code ?? item.code ?? null,
+                        units,
+                        unit_value: unitValue,
+                        total: Number(item.total ?? (units * unitValue)),
+                        description: item.description ?? item.sell_desc ?? '',
+                        tax_rate: item.tax_rate ?? null
+                    };
+                })
+            : [];
+
+        if (savedInvoiceItems.length > 0) {
+            result = { rows: savedInvoiceItems };
+        } else if (sourceDocumentIds.length > 0) {
+            result = await client.query(`
             SELECT sm.id, sm.service_id, sm.units, sm.unit_value, sm.total, sm.description,
                    ps.name AS service_name, ps.code AS service_code,
                    tax.rate AS tax_rate
@@ -165,24 +199,82 @@ const loadAndValidateInvoiceItems = async (client, companyId, invoice, docId) =>
             LEFT JOIN "Ecosystem".taxes tax ON tax.id = ps.tax_id
             WHERE source_document.company_id = $1
               AND source_document."thirdParty_id" = $2
-              AND source_document.document_type = 'Client Order'
-              AND source_document.status = 'active'
-              AND (
-                  $3::bigint IS NULL
-                  OR EXISTS (
+              AND source_document.document_type IN ('Client Order', 'Facturation Order')
+              AND source_document.id = ANY($3::bigint[])
+            ORDER BY sm.id ASC;
+            `, [companyId, invoice.thirdParty_id, sourceDocumentIds]);
+        } else if (invoice.instance_id != null) {
+            result = await client.query(`
+                SELECT sm.id, sm.service_id, sm.units, sm.unit_value, sm.total, sm.description,
+                       ps.name AS service_name, ps.code AS service_code,
+                       tax.rate AS tax_rate
+                FROM "Ecosystem".documents source_document
+                JOIN "Inventory".services_movement sm
+                  ON sm.company_id = source_document.company_id
+                 AND sm.doc_id = source_document.id
+                LEFT JOIN "Inventory"."products&services" ps ON ps.id = sm.service_id
+                LEFT JOIN "Ecosystem".taxes tax ON tax.id = ps.tax_id
+                WHERE source_document.company_id = $1
+                  AND source_document."thirdParty_id" = $2
+                  AND source_document.document_type IN ('Client Order', 'Facturation Order')
+                  AND source_document.status = 'active'
+                  AND source_document.created_at <= $4
+                  AND EXISTS (
                       SELECT 1
                       FROM "Ecosystem".docs_instances source_instance
                       WHERE source_instance.doc_id = source_document.id
                         AND source_instance.instance_id = $3
                   )
-              )
-            ORDER BY sm.id ASC;
-        `, [companyId, invoice.thirdParty_id, invoice.instance_id ?? null]);
+                ORDER BY sm.id ASC;
+            `, [companyId, invoice.thirdParty_id, invoice.instance_id, invoice.created_at]);
+        } else if (invoice.created_at) {
+            // Facturas POS antiguas pueden no tener proceso asociado. Solo recuperamos
+            // una orden anterior, reciente y cuyo valor de líneas cuadre por sí solo
+            // con la factura; así no se mezclan órdenes de otros procesos del cliente.
+            result = await client.query(`
+                WITH candidate_documents AS (
+                    SELECT source_document.id,
+                           SUM(COALESCE(sm.total, sm.units * sm.unit_value)) AS movement_total
+                    FROM "Ecosystem".documents source_document
+                    JOIN "Inventory".services_movement sm
+                      ON sm.company_id = source_document.company_id
+                     AND sm.doc_id = source_document.id
+                    WHERE source_document.company_id = $1
+                      AND source_document."thirdParty_id" = $2
+                      AND source_document.document_type IN ('Client Order', 'Facturation Order')
+                      AND source_document.status = 'active'
+                      AND source_document.created_at <= $3
+                      AND source_document.created_at >= $3 - INTERVAL '30 minutes'
+                    GROUP BY source_document.id
+                    HAVING ABS(SUM(COALESCE(sm.total, sm.units * sm.unit_value)) - $4) <= 1
+                ), unique_candidate AS (
+                    SELECT MIN(id) AS id
+                    FROM candidate_documents
+                    HAVING COUNT(*) = 1
+                )
+                SELECT sm.id, sm.service_id, sm.units, sm.unit_value, sm.total, sm.description,
+                       ps.name AS service_name, ps.code AS service_code,
+                       tax.rate AS tax_rate
+                FROM unique_candidate candidate
+                JOIN "Ecosystem".documents source_document ON source_document.id = candidate.id
+                JOIN "Inventory".services_movement sm
+                  ON sm.company_id = source_document.company_id
+                 AND sm.doc_id = source_document.id
+                LEFT JOIN "Inventory"."products&services" ps ON ps.id = sm.service_id
+                LEFT JOIN "Ecosystem".taxes tax ON tax.id = ps.tax_id
+                ORDER BY sm.id ASC;
+            `, [companyId, invoice.thirdParty_id, invoice.created_at, invoice.total]);
+        }
     }
 
     if (result.rows.length === 0) {
-        const error = new Error('No se encontraron líneas guardadas en la factura ni en sus órdenes de servicio asociadas. Las líneas manuales del flujo anterior no se conservaron en la base de datos.');
+        const invoiceLabel = invoice.ownSerial ? ` #${invoice.ownSerial}` : '';
+        const error = new Error(
+            `SGA detuvo la reemisión de la factura${invoiceLabel} antes de llamar a Factus: no hay líneas fiscales guardadas en la factura ni una orden asociada con movimientos que coincidan con su total. No se envió ninguna solicitud a Factus.`
+        );
         error.statusCode = 409;
+        error.code = 'SELL_INVOICE_ITEMS_NOT_FOUND';
+        error.stage = 'sga_validation';
         throw error;
     }
 
@@ -196,7 +288,7 @@ const loadAndValidateInvoiceItems = async (client, companyId, invoice, docId) =>
     }
 
     const invalidItem = result.rows.find(item => (
-        !item.service_id || !Number.isFinite(Number(item.units)) || Number(item.units) <= 0
+        (!item.service_id && !item.service_code) || !Number.isFinite(Number(item.units)) || Number(item.units) <= 0
         || !Number.isFinite(Number(item.unit_value)) || !`${item.service_name ?? item.description ?? ''}`.trim()
     ));
     if (invalidItem) {
