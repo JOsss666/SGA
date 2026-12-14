@@ -9,6 +9,8 @@ const input = () => ({ company_key: 'company', access_key: 'access', instance_id
 function fixture(failure) {
     const documents = [], links = [], events = [];
     const client = { async query(sql, params) {
+        // Llave del acceso antiguo: no corresponde a ninguna persona del portal.
+        if (sql.includes('external_access_')) return { rows: [] };
         if (sql.includes('externalThirdPatiesAccess')) {
             assert.deepEqual(params, ['company', 'access']);
             assert.match(sql, /u.status = 'active'/);

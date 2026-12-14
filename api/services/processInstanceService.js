@@ -1,3 +1,5 @@
+import { recordExternalAudit, resolveExternalKey } from './externalAccessUserService.js';
+
 const fail = (message, statusCode) => { throw Object.assign(new Error(message), { statusCode }); };
 
 // Un request proviene de un acceso externo (portal) si lo marca explícitamente o
@@ -15,6 +17,7 @@ export async function resolveExternalAccessUser(query, info = {}) {
         || typeof info.access_key !== 'string' || !info.access_key.trim()) {
         fail('La compañía y la clave de acceso externo son obligatorias.', 401);
     }
+    const { accessKey } = await resolveExternalKey(query, info.company_key, info.access_key);
     const rows = await query(`
         SELECT a.company_id, a.responsable, u.user_id AS internal_user_id
         FROM "Ecosystem"."externalThirdPatiesAccess" a
@@ -24,7 +27,7 @@ export async function resolveExternalAccessUser(query, info = {}) {
         WHERE c.company_key = $1 AND a."accesKey"::text = $2 AND a.enabled = true
             AND (a.expires_at IS NULL OR a.expires_at > CURRENT_TIMESTAMP)
         FOR SHARE OF a;
-    `, [info.company_key, info.access_key]);
+    `, [info.company_key, accessKey]);
     const access = rows[0];
     if (!access) fail('Acceso externo no válido o vencido.', 401);
     if (!access.internal_user_id) fail('El acceso externo necesita un responsable interno activo de la misma compañía.', 422);
@@ -68,6 +71,13 @@ export async function createProcessInstance(client, info) {
         ) VALUES ($1,$2,$3,$3,$4,$5::timestamptz AT TIME ZONE 'UTC',$6)
     `, [info.company_id, instance.id, info.step_id, info.user_id,
         instance.created_at, 'Creación de instancia de proceso']);
+    if (isExternalAccess(info)) {
+        await recordExternalAudit(
+            (sql, params) => client.query(sql, params).then(response => response.rows),
+            { companyKey: info.company_key, key: info.access_key, action: 'process.create',
+                entityType: 'process_instance', entityId: instance.id }
+        );
+    }
     return instance;
 }
 
@@ -78,6 +88,10 @@ export function createProcessEvidenceService({ withTransaction, registerDocument
     async function access(client, info) {
         if (typeof info.company_key !== 'string' || typeof info.access_key !== 'string'
             || !info.company_key.trim() || !info.access_key.trim()) fail('Acceso externo requerido.', 401);
+        const { accessKey } = await resolveExternalKey(
+            (sql, params) => client.query(sql, params).then(response => response.rows),
+            info.company_key, info.access_key
+        );
         const result = await client.query(`
             SELECT a.company_id, a."thirdParty_id", a.responsable
             FROM "Ecosystem"."externalThirdPatiesAccess" a
@@ -87,7 +101,7 @@ export function createProcessEvidenceService({ withTransaction, registerDocument
             WHERE c.company_key = $1 AND a."accesKey"::text = $2 AND a.enabled = true
                 AND (a.expires_at IS NULL OR a.expires_at > CURRENT_TIMESTAMP)
             FOR SHARE OF a, u;
-        `, [info.company_key, info.access_key]);
+        `, [info.company_key, accessKey]);
         if (!result.rows[0]) fail('Acceso externo no válido o sin responsable activo.', 401);
         return result.rows[0];
     }
@@ -169,6 +183,11 @@ export function createProcessEvidenceService({ withTransaction, registerDocument
                 if (!document?.id) throw new Error('No se pudo registrar la evidencia.');
                 const link = await linkDocumentInstances(document.id, documentInfo, { client });
                 if (link?.status !== 'OK') throw new Error('No se pudo vincular la evidencia al proceso.');
+                await recordExternalAudit(
+                    (sql, params) => client.query(sql, params).then(response => response.rows),
+                    { companyKey: info.company_key, key: info.access_key, action: 'evidence.register',
+                        entityType: 'document', entityId: document.id }
+                );
                 return { ...document, instance_id: instance.id, step_instance: instance.step_id };
             });
         }

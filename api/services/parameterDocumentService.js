@@ -1,3 +1,4 @@
+import { recordExternalAudit, resolveExternalKey } from "./externalAccessUserService.js";
 function fail(message, statusCode = 400) {
     throw Object.assign(new Error(message), { statusCode });
 }
@@ -482,6 +483,12 @@ export function createParameterDocumentService({
             }
 
             const primary = await withTransaction(async (client) => {
+                const clientQuery = (sql, params) =>
+                    client.query(sql, params).then((response) => response.rows);
+                const resolved = await resolveExternalKey(
+                    clientQuery, companyKey, accessKey
+                );
+
                 const accessResult = await client.query(
                     `
                         SELECT a.company_id, a."thirdParty_id"
@@ -494,7 +501,7 @@ export function createParameterDocumentService({
                           AND (a.expires_at IS NULL OR a.expires_at > CURRENT_TIMESTAMP)
                         FOR SHARE OF a;
                     `,
-                    [companyKey, accessKey]
+                    [companyKey, resolved.accessKey]
                 );
 
                 const access = accessResult.rows[0];
@@ -708,6 +715,14 @@ export function createParameterDocumentService({
                         );
                     }
                 }
+
+                await recordExternalAudit(clientQuery, {
+                    companyKey,
+                    key: accessKey,
+                    action: "paramdoc.register",
+                    entityType: "document",
+                    entityId: document.id,
+                });
 
                 return {
                     document,
