@@ -48,7 +48,6 @@ export function FormNewInvoice({InfoParams,reloadFun,process_instance_id,clientO
         items:[]
     }]);
     const [productsAndServices,setProductsAndServices] = useState([]);
-    const [cashBoxes,setCashBoxes] = useState([]);
         // BirefCase Bills requirements
         const [briefCaseBills,setBriefCaseBills] = useState([]);
 
@@ -112,7 +111,6 @@ export function FormNewInvoice({InfoParams,reloadFun,process_instance_id,clientO
     const [step_id,setStep_id] = useState(InfoParams?.step_id);
     const [concept_id,setConcept_id] = useState();
     const [conceptAccount_id,setConcept_account_id] = useState();
-    const [cashBox_id,setCashBox_id] = useState();
     // Rangos de numeración de factura electrónica permitidos para el rol
     const [numberingRanges,setNumberingRanges] = useState([]);
     const [numberingRange_id,setNumberingRange_id] = useState();
@@ -140,6 +138,11 @@ export function FormNewInvoice({InfoParams,reloadFun,process_instance_id,clientO
     const [taxes,setTaxes] = useState([]);
     const [electronicInfo,setElectronicInfo] = useState({});
 
+    const invoiceSourceDocumentIds = [...new Set(itemBlocks
+        .map(block => block.docInfo)
+        .filter(document => document?.id != null && ['Client Order', 'Facturation Order'].includes(document.document_type))
+        .map(document => String(document.id)))];
+
     // Object FormInfo
     let FormInfo = {
         paymentMethod,
@@ -154,7 +157,7 @@ export function FormNewInvoice({InfoParams,reloadFun,process_instance_id,clientO
         thirdParty_id,
         thirdParty_name:thirdPartyInfo.names,
         bussines_id,
-        doc_type:'Sell Invoice',
+        doc_type:'Institutional Sell Invoice',
         status,
         subTotal:total,
         total,
@@ -163,7 +166,6 @@ export function FormNewInvoice({InfoParams,reloadFun,process_instance_id,clientO
         instanceOwnSerial,
         step_id,
         payedBills:briefCaseBills,
-        cashBox_id,
         instances: selectedInstances,
         paymentMethod_code,
         payment_form:paymentMethod[0]?.for_wallet === true ? '2':'1',
@@ -173,7 +175,12 @@ export function FormNewInvoice({InfoParams,reloadFun,process_instance_id,clientO
                 : 0
         ),
         // Modo con el que se creó: así se mostrará la factura guardada.
-        specialConfig:factMode === 'presets' ? {content_view:'presets'} : undefined
+        specialConfig:factMode === 'presets' || invoiceSourceDocumentIds.length > 0
+            ? {
+                ...(factMode === 'presets' ? { content_view: 'presets' } : {}),
+                ...(invoiceSourceDocumentIds.length > 0 ? { source_document_ids: invoiceSourceDocumentIds } : {})
+            }
+            : undefined
     }
 
     // Modo "Un único ítem": colapsa todos los ítems en una sola línea (cantidad 1, precio = suma de los ítems).
@@ -210,6 +217,30 @@ export function FormNewInvoice({InfoParams,reloadFun,process_instance_id,clientO
     const getBlockLines = (block) => isPresetMode && block.docInfo != undefined && presetViews[`${block.docInfo.id}`]?.presets
         ? buildPresetPreviewLines(presetViews[`${block.docInfo.id}`],block.items)
         : block.items;
+
+    const buildInvoiceItemSnapshot = () => {
+        const lines = isSingleItemMode
+            ? (allInvoiceItems.length > 0 ? [singleItem] : [])
+            : itemBlocks.flatMap(block => getBlockLines(block) ?? []);
+
+        return lines.map(line => {
+            const units = Number(line.units) || 0;
+            const unitValue = Number(line.unit_value) || 0;
+            return {
+                id: line.id,
+                service_id: line.service_id ?? line.product_id ?? line.id ?? null,
+                service_name: line.name ?? line.service_name ?? '',
+                service_code: line.code ?? line.service_code ?? null,
+                units,
+                unit_value: unitValue,
+                total: Number.isFinite(Number(line.total)) ? Number(line.total) : units * unitValue,
+                description: line.sell_desc ?? line.description ?? '',
+                tax_id: line.tax_id ?? null,
+                tax_name: line.tax_name ?? null,
+                tax_rate: Number(line.tax_rate) || 0
+            };
+        });
+    };
 
     const handleFactMode = (mode) => {
         // Al volver a elegir presets se reintentan las consultas que fallaron.
@@ -274,13 +305,6 @@ export function FormNewInvoice({InfoParams,reloadFun,process_instance_id,clientO
                 // GetBussines sin filtro
                 await getBussines();
             }
-
-            // overAll → sin filtro (todas las cajas); si no → solo las habilitadas ([] = ninguna)
-            await getCashBoxes(
-                userConfig.access.sections.cashBoxes.overAll
-                    ? undefined
-                    : (userConfig?.access?.sections?.cashBoxes?.enabled ?? [])
-            );
 
             // Filtro para busqueda de Centros de costo
             if(!userConfig.access.costCenters.overAll){
@@ -358,13 +382,6 @@ export function FormNewInvoice({InfoParams,reloadFun,process_instance_id,clientO
     const handleThirdPartyChange = (element)=>{
         setThirdParty_id(element.id);
         setThirdPartyInfo(element);
-    }
-
-    const handleCashBoxChange = (element)=>{
-        if(element.id != undefined){
-            setCashBox_id(element.id)
-            setShift_id(element.shift_id)
-        }
     }
 
     // Getters of info
@@ -636,6 +653,7 @@ const handleEditItemDetail = (blockIndex, itemIndex, key, value) => {
         const getDocumentRules = async()=>{
             let res = await postInfo('/getDocParams',{
                 company_id:appInfo.company_id,
+                // Comparte las reglas de la factura de venta.
                 docType:'Sell Invoice'
             })
             if(res.status == 'OK'){
@@ -658,31 +676,6 @@ const handleEditItemDetail = (blockIndex, itemIndex, key, value) => {
                 })
             });
             setInstances(C);
-        }
-    }
-
-    const getCashBoxes = async(allowedCashBoxes)=>{
-        let res = await postInfo('/facturation/getCashBoxes',{
-            company_id:appInfo.company_id,
-            //user_id:userInfo.user_id
-            allowedCashBoxes:allowedCashBoxes
-        })
-        if(res[0]){
-            let C = [];
-            res[1].forEach(element => {
-                C.push({
-                    text:element.name,
-                    value:element,
-                    allowedCashBoxes:allowedCashBoxes
-                })
-            });
-            // Si solo hay una caja disponible, se auto-selecciona y se fija
-            // info.cashBox_id para ocultar el input y reducir pasos al usuario.
-            if(C.length == 1){
-                handleCashBoxChange(C[0].value);
-                setInfo(prev => ({...prev, cashBox_id: C[0].value.id}));
-            }
-            setCashBoxes(C);
         }
     }
 
@@ -1146,7 +1139,6 @@ const handleEditItemDetail = (blockIndex, itemIndex, key, value) => {
                 total:tax.total,
                 type:'tax',
                 nature: documentNature == 'DB'? 'CR':'DB',
-                cashBox_id,
                 shift_id,
             });
         });
@@ -1163,7 +1155,6 @@ const handleEditItemDetail = (blockIndex, itemIndex, key, value) => {
                 for_wallet:element.for_wallet,
                 for_balance:element.for_balance,
                 voucher:element.voucher,
-                cashBox_id,
                 shift_id,
             });
         });
@@ -1173,6 +1164,10 @@ const handleEditItemDetail = (blockIndex, itemIndex, key, value) => {
 
     const buildSellInvoicePayload = () => ({
         ...FormInfo,
+        specialConfig: {
+            ...(FormInfo.specialConfig ?? {}),
+            invoice_items: buildInvoiceItemSnapshot()
+        },
         user_id:userInfo.user_id,
         transactionDetails:buildTransactionDetails()
     });
@@ -1681,9 +1676,6 @@ const handleEditItemDetail = (blockIndex, itemIndex, key, value) => {
                     )}
                     {facturationOrders.length > 0 && (
                         <SearchinList action={handleAddFacturationOrder} noActVal={true} title={'Ordenes de facturación'} placeHolder={'Seleccione el documento (Opcional)'} list={facturationOrders} disabled={thirdParty_id != undefined? disabled:true}/>
-                    )}
-                    {info.cashBox_id == undefined && cashBoxes.length != 0 && (
-                        <SearchinList action={handleCashBoxChange} title={'Caja'} placeHolder={'Seleccione la caja'} list={cashBoxes} disabled={disabled}/>
                     )}
                     {e_invoice && numberingRanges.length > 1 && (
                         <SearchinList action={handleNumberingRangeChange} title={'Rango de numeración'} placeHolder={'Seleccione el rango de numeración'} list={numberingRanges} disabled={disabled}/>

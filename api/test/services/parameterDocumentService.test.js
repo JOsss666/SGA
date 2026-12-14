@@ -21,6 +21,8 @@ function fixture(failure) {
     const client = { async query(sql, params) {
         if (sql.includes('preset_movement_lines')) return { rowCount: params[3].length };
         if (sql.includes('"Inventory".preset_movements(')) return { rows: [{ id: 500 }] };
+        // Llave del acceso antiguo: no corresponde a ninguna persona del portal.
+        if (sql.includes('external_access_')) return { rows: [] };
         if (sql.includes('externalThirdPatiesAccess')) return { rows: failure === 'access' ? [] : [{ company_id: 7, thirdParty_id: 212 }] };
         if (sql.includes('parametricDocThirdPartyAccess')) {
             assert.deepEqual(params, ['5', 7, 212]);

@@ -6,6 +6,14 @@ import './universalTable.css';
 
 const normalizeText = (value) => String(value ?? '').trim().toLocaleLowerCase('es-CO');
 const normalizeFilterValue = (value) => String(value ?? '');
+const NO_SELECTED_ROWS = Object.freeze([]);
+const isSelectedResult = (result, index, selectedRows, getRowKey) => {
+    const rowKey = getRowKey?.(result, index) ?? result?.id ?? index;
+
+    return selectedRows.some(
+        (selectedId) => String(selectedId) === String(rowKey)
+    );
+};
 
 const getInitialSort = (columns) => {
     const sortedColumn = columns.find((column) => ['ASC', 'DESC'].includes(column.order));
@@ -69,6 +77,10 @@ export function UniversalTable({
     const bodyRef = useRef(null);
     const headerRef = useRef(null);
     const filterMenuRef = useRef(null);
+    const selectedRowsForVisibility = keepSelectedRowsVisible
+        ? selectedRows
+        : NO_SELECTED_ROWS;
+    const getRowKeyForVisibility = keepSelectedRowsVisible ? getRowKey : undefined;
 
     useEffect(() => {
         setSortConfig(getInitialSort(columns));
@@ -128,21 +140,18 @@ export function UniversalTable({
         [tableResults, visibleColumns]
     );
 
-    const isSelectedResult = (result, index) => {
-        const rowKey = getRowKey?.(result, index) ?? result?.id ?? index;
-
-        return selectedRows.some(
-            (selectedId) => String(selectedId) === String(rowKey)
-        );
-    };
-
     const filteredResults = useMemo(() => {
         const normalizedSearch = normalizeText(searchValue);
 
         const filtered = tableResults.filter((result, index) => {
             if (
                 keepSelectedRowsVisible &&
-                isSelectedResult(result, index)
+                isSelectedResult(
+                    result,
+                    index,
+                    selectedRowsForVisibility,
+                    getRowKeyForVisibility
+                )
             ) {
                 return true;
             }
@@ -186,8 +195,18 @@ export function UniversalTable({
         if (!keepSelectedRowsVisible) return orderedResults;
 
         return [
-            ...orderedResults.filter((result, index) => isSelectedResult(result, index)),
-            ...orderedResults.filter((result, index) => !isSelectedResult(result, index))
+            ...orderedResults.filter((result, index) => isSelectedResult(
+                result,
+                index,
+                selectedRowsForVisibility,
+                getRowKeyForVisibility
+            )),
+            ...orderedResults.filter((result, index) => !isSelectedResult(
+                result,
+                index,
+                selectedRowsForVisibility,
+                getRowKeyForVisibility
+            ))
         ];
     }, [
         columnFilters,
@@ -195,9 +214,9 @@ export function UniversalTable({
         sortConfig,
         tableResults,
         visibleColumns,
-        selectedRows,
+        selectedRowsForVisibility,
         keepSelectedRowsVisible,
-        getRowKey
+        getRowKeyForVisibility
     ]);
 
     // Optional column.total: a React node or a function of all filtered rows

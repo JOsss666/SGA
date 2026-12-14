@@ -837,7 +837,7 @@ facturationController.getMonthlySalesReport = async (req, res) => {
     const values = [companyId];
     const whereClauses = [
         'invoice.company_id = $1',
-        `invoice.document_type = 'Sell Invoice'`,
+        `invoice.document_type IN ('Sell Invoice', 'Institutional Sell Invoice')`,
         `invoice.status = 'active'`
     ];
     appendBusinessDateRange({
@@ -854,6 +854,7 @@ facturationController.getMonthlySalesReport = async (req, res) => {
         const result = await useDataBase(`
             SELECT
                 invoice.id,
+                invoice.document_type,
                 invoice."ownSerial",
                 invoice.description,
                 invoice.total,

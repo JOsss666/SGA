@@ -2,6 +2,7 @@ import { useDataBase } from '../app.js';
 import dotenv from 'dotenv';
 import factusService from '../services/factusService.js';
 import sellInvoiceService from '../services/sellInvoiceService.js';
+import { sellInvoiceReferenceCode } from '../services/sellInvoiceTypes.js';
 
 dotenv.config();
 
@@ -322,7 +323,7 @@ electronicFacturationController.newInvoice = (req,res)=>{
                 preferredRangeId: info.numbering_range_id ?? info.document?.numbering_range_id ?? null,
                 allowedRangeIds: numberingPolicy.allowedRangeIds
             }),
-        "reference_code": `FVE_${info.document.ownSerial}`,
+        "reference_code": sellInvoiceReferenceCode(info.document.doc_type, info.document.ownSerial),
         "observation":info.document.e_invoiceDescription,
         "payment_method_code": info.document.paymentMethod_code,
         "payment_form": info.document.payment_form === '2' ? '2':'1',
@@ -520,6 +521,8 @@ electronicFacturationController.sellinvoiceReemision = async (req, res, next) =>
         return res.status(error.statusCode ?? 500).json({
             status: 'Error',
             message: error.message,
+            code: error.code,
+            stage: error.stage ?? 'sga_validation',
             errors: error.details,
             providerAccepted: error.providerAccepted === true
         });

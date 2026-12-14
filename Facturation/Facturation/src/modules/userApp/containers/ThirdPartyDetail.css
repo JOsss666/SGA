@@ -16,11 +16,12 @@
 }
 
 .ThirdPartyDetail .headerThirdParty .bgImage{
-    width: 100%;
+    width: auto;
     height: 100%;
     overflow: hidden;
     border-radius: 3vh;
     background-color: #000;
+    margin: 0 .5vh;
 }
 
 .ThirdPartyDetail .headerThirdParty .PathLocation{
@@ -133,6 +134,8 @@
 .ThirdPartyDetail .bodyThirdPartyDetails .menuSectionBody{
     padding: 1vh;
     width: fit-content;
+    max-width: 100%;
+    overflow-x: auto;
     display: flex;
     position: relative;
     
@@ -143,12 +146,13 @@
     font-weight: 400;
     color: var(--mainText);
     margin: auto 0;
-    margin-right: 5vh;
+    margin-right: 2vh;
     transition: .3s;
     cursor: pointer;
     padding: 1vh;
     border-radius: 1vh;
-    width: 13vw;
+    flex-shrink: 0;
+    width: 10vw;
     text-align: center;
 }
 
@@ -158,7 +162,7 @@
 
 .ThirdPartyDetail .bodyThirdPartyDetails .menuSectionBody .selectedIndicator{
     height: .25vh;
-    width: 13vw;
+    width: 10vw;
     border-radius: 1vh;
     position: absolute;
     bottom: .5vh;

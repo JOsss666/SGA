@@ -3,7 +3,9 @@ import { useDataBase, withTransaction } from "../app.js";
 import { appendBusinessDateRange, companyTimeZoneSql } from "../services/businessTimeZoneService.js";
 import { createProcessInstance, createProcessEvidenceService, isExternalAccess, resolveExternalAccessUser } from "../services/processInstanceService.js";
 import utilsController from './utilsController.js';
+import { recordExternalAudit } from '../services/externalAccessUserService.js';
 import { advanceErrorResponse, advanceProcessStep } from "../services/processStepService.js";
+import { expandSellInvoiceTypes, isSellInvoice } from '../services/sellInvoiceTypes.js';
 const processController = {};
 
 const handleEvidence = method => async (req, res) => {
@@ -273,7 +275,7 @@ processController.getDocuments = (req,res)=>{
             `);
         }
 
-        if(info.type == 'Sell Invoice'){
+        if(isSellInvoice(info.type)){
             variableColumns.push('electronic_document.number AS electronic_invoice_number')
             variableColumns.push('electronic_document.url AS electronic_invoice_url')
             variableJoins.push(`
@@ -1185,6 +1187,14 @@ processController.updateProcessInstanceStatus = (req,res)=>{
                 info.id
             ],2);
         }
+        if (consulta?.[0] && isExternalAccess(info)) {
+            // El cambio ya quedó guardado: un fallo del registro no lo convierte en error.
+            await withTransaction(client => recordExternalAudit(
+                (sql, params) => client.query(sql, params).then(response => response.rows),
+                { companyKey: info.company_key, key: info.access_key, action: 'process.status',
+                    entityType: 'process_instance', entityId: info.id }
+            )).catch(error => console.error('No se registró la auditoría externa:', error.message));
+        }
         res.writeHead(200,{'Content-Type':'text/plain'})
         res.end(JSON.stringify(consulta));
     });
@@ -1473,7 +1483,7 @@ async function validateFullProcessRequirements(instance_id, process_id, client) 
         // 3. Validamos faltantes
         let missingDocs = [];
         for (const req of requirements) {
-            const currentTotal = attachedDocs.filter(d => d.document_type === req.docType
+            const currentTotal = attachedDocs.filter(d => expandSellInvoiceTypes([req.docType]).includes(d.document_type)
                 && (req.paramdoc_id == null || String(d.paramdoc_id) === String(req.paramdoc_id)))
                 .reduce((sum, document) => sum + Number(document.total), 0);
 
@@ -1518,7 +1528,15 @@ processController.nextProcessStep = async (req, res) => {
                     );
                     info = { ...info, company_id: resolved.company_id, user_id: resolved.user_id };
                 }
-                return processController.advanceProcessInstance(client, info);
+                const advance = await processController.advanceProcessInstance(client, info);
+                if (advance?.success && isExternalAccess(info)) {
+                    await recordExternalAudit(
+                        (sql, params) => client.query(sql, params).then(r => r.rows),
+                        { companyKey: info.company_key, key: info.access_key, action: 'process.advance',
+                            entityType: 'process_instance', entityId: info.instance_id }
+                    );
+                }
+                return advance;
             });
             res.writeHead(200,{'Content-Type':'application/json'});
             res.end(JSON.stringify(result));

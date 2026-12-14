@@ -15,6 +15,7 @@ import { TaxInfo } from './ThirdPartiesDetailsSections/TaxInfo'
 import { RetentionsInfo } from './ThirdPartiesDetailsSections/RetentionsInfo'
 import { AttachedDocuments } from './ThirdPartiesDetailsSections/AttachedDocuments'
 import { PathLocation } from '../components/PathLocation'
+import { PortalUsers } from './ThirdPartiesDetailsSections/PortalUsers'
 
 export function ThirdPartyDetail(){
 
@@ -61,7 +62,8 @@ export function ThirdPartyDetail(){
         "Infrmación Tributaria",
         "Retenciones",
         "Documentos Adjuntos",
-        "Actividad"
+        "Actividad",
+        "Usuarios del portal"
     ]
 
     const dictionaryWords = {
@@ -118,7 +120,6 @@ export function ThirdPartyDetail(){
                     <div className="scoreContainer">
                         <CardRankingAnalytics value={10} title={'Documentos'} icon={<i className="fa-regular fa-file"/>}/>
                         <CardRankingAnalytics value={10} title={'Transacciones'} icon={<i className="fa-regular fa-file"/>}/>
-                        <CardRankingAnalytics value={10} title={'Posición'} icon={<i className="fa-regular fa-file"/>}/>
                     </div>
                     <div className="contactContainer">
                         <ButtonMenu title={'Correo'} onClick={()=>copyContactToClipboard(thirdPartyInfo.mail,'Correo')} children={<i className="bi bi-envelope"/>}/>
@@ -137,7 +138,8 @@ export function ThirdPartyDetail(){
                         <div className="selectedIndicator" style={{left:`${((actualSection/menuSections.length)*100)}%`}}/>
                     </div>
                     <div className="contentSection">
-                        <BoldTitle text={`${menuSections[actualSection]}`}/>
+                        {/* Usuarios del portal ya se identifica con la pestaña. */}
+                        {actualSection != 6 && <BoldTitle text={`${menuSections[actualSection]}`}/>}
                         <div className="variableContent">
                             {!loading && actualSection == 0 && (
                                 <GeneralInfo info={thirdPartyInfo} reloadFun={getThirdPartyInfo}/>
@@ -153,6 +155,9 @@ export function ThirdPartyDetail(){
                             )}
                             {!loading && actualSection == 4 && (
                                 <AttachedDocuments info={thirdPartyInfo} reloadFun={getThirdPartyInfo}/>
+                            )}
+                            {!loading && actualSection == 6 && thirdPartyInfo.id != undefined && (
+                                <PortalUsers info={thirdPartyInfo}/>
                             )}
                             {loading && (
                                 <LoadingSpace title={'Cargando información del tercero'} description={'Esto no debe tardar mucho...'}/>

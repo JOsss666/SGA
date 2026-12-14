@@ -1,6 +1,7 @@
 import { useDataBase, withTransaction } from "../app.js";
 import { prepareAdvanceDocument, applyCustomerAdvances, findDocumentRetry, saveDocumentRequest, moneyUnits, moneyText } from "../services/customerAdvanceService.js";
 import processController from "./processController.js";
+import { isSellInvoice } from '../services/sellInvoiceTypes.js';
 
 const utilsController = {};
 
@@ -292,7 +293,7 @@ utilsController.isPurchaseDocument = (docType) => (
 );
 
 utilsController.getDocumentPaidAmount = (info) => {
-    if (info.doc_type !== "Sell Invoice" && !utilsController.isPurchaseDocument(info.doc_type)) {
+    if (!isSellInvoice(info.doc_type) && !utilsController.isPurchaseDocument(info.doc_type)) {
         return info.total;
     }
 

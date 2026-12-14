@@ -36,7 +36,7 @@ function InvoiceNumberCell({ value, info }) {
                 event.stopPropagation();
                 popInAlert(<DocumentPreview data={{
                     doc_id: info.id,
-                    doc_type: 'Sell Invoice',
+                    doc_type: info.document_type,
                     ownSerial: value,
                     created_at: info.created_at
                 }} />);

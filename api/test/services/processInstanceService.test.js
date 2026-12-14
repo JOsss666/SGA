@@ -8,6 +8,8 @@ const input = () => ({ external_access:true, company_key:'company', access_key:'
 function fixture({ access = { company_id:7, responsable:83, internal_user_id:83 }, scope = true } = {}) {
     const writes = [];
     const client = { async query(sql, values) {
+        // Llave del acceso antiguo: no corresponde a ninguna persona del portal.
+        if (sql.includes('external_access_')) return { rows: [] };
         if (sql.includes('externalThirdPatiesAccess')) {
             assert.deepEqual(values, ['company', 'access']);
             assert.match(sql, /u.company_id = a.company_id/);

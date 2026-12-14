@@ -1,0 +1,84 @@
+.PortalUsers{
+    display: flex;
+    flex-direction: column;
+    gap: 2vh;
+    width: 100%;
+    margin: 1vh 0;
+    color: var(--mainText);
+}
+
+.PortalUsers .errorText{
+    margin: 0;
+    font-size: 14px;
+    color: var(--statusError);
+}
+
+.PortalUsers .filterSettings{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2vh;
+    width: 100%;
+}
+
+.PortalUsers .filterSettings .SearchBar{
+    flex: 0 1 420px;
+}
+
+.PortalUsers .FormButton{
+    width: auto;
+    min-height: 44px;
+    padding: 0 20px;
+}
+
+.PortalUsers .stateTag{
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+}
+
+.PortalUsers .activeTag{
+    background-color: var(--tagGreenBg);
+    color: var(--tagGreenText);
+}
+
+.PortalUsers .inactiveTag{
+    background-color: var(--tagRedBg);
+    color: var(--tagRedText);
+}
+
+.PortalUsers .portalActions{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.PortalUsers .FormButton:disabled{
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+/* El menú de opciones sobresale de su celda y de su fila. */
+.PortalUsers.sgaTreasury .universalRow .universalRowCell[data-column-key='actions']{
+    overflow: visible;
+}
+
+.PortalUsers.sgaTreasury .universalTable .universalTableVirtualRow:has(.MoreOptions .options){
+    z-index: 5;
+}
+
+.PortalUsers .MoreOptions{
+    width: fit-content;
+}
+
+.PortalUsers .MoreOptions .options{
+    width: max-content;
+    min-width: 220px;
+}
+
+/* La tabla estira los span de sus celdas; la etiqueta de estado va ajustada al texto. */
+.PortalUsers.sgaTreasury .universalRow .universalRowCell > span.stateTag{
+    display: inline-block;
+}

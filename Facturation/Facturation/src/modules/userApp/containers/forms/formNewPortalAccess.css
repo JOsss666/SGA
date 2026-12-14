@@ -1,0 +1,22 @@
+.formNewPortalAccess{
+    display: flex;
+    flex-direction: column;
+    gap: 1vh;
+    width: 100%;
+    padding: 6vh 2vh 2vh;
+    text-align: center;
+}
+
+.formNewPortalAccess form{
+    display: flex;
+    flex-direction: column;
+    gap: 3vh;
+    margin-top: 2vh;
+    text-align: left;
+}
+
+.formNewPortalAccess .formError{
+    margin: 0;
+    font-size: 14px;
+    color: var(--statusError);
+}

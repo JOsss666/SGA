@@ -1,9 +1,15 @@
-import { encrypt, useDataBase } from '../app.js';
+import { encrypt, useDataBase, withTransaction } from '../app.js';
+import { createExternalAccessUserService, resolveExternalKey, verifyPassword } from './externalAccessUserService.js';
 import utilsController from '../controllers/utilsController.js';
 import nexo360Controller from '../controllers/custom-controllers/nexo360Controller.js';
 import { createParameterDocumentService } from './parameterDocumentService.js';
 
 const externalThirdPartyAccesService = {};
+
+// Consulta que lanza si falla (useDataBase convierte los errores en un arreglo).
+const query = (sql, params) => withTransaction(client => client.query(sql, params).then(result => result.rows));
+
+externalThirdPartyAccesService.users = createExternalAccessUserService({ query, hashAccessPassword: encrypt });
 
 externalThirdPartyAccesService.registerParamDoc = async info => {
     const service = createParameterDocumentService({
@@ -43,59 +49,27 @@ const normalizeAccessKey = (info = {}) => {
     return { companyKey, accessKey };
 };
 
-externalThirdPartyAccesService.create = async (info = {}) => {
-    const { mail, pass } = normalizeCredentials(info);
-    const companyId = Number(info.company_id);
-    const thirdPartyId = Number(info.thirdParty_id);
-
-    if (!Number.isInteger(companyId) || companyId <= 0 || !Number.isInteger(thirdPartyId) || thirdPartyId <= 0) {
-        const error = new Error('company_id y thirdParty_id deben ser válidos.');
-        error.statusCode = 400;
-        throw error;
-    }
-
-    const [thirdPartyExists, thirdPartyRows] = await useDataBase(`
-        SELECT id
-        FROM "Ecosystem".thirdparties
-        WHERE id = $1 AND company_id = $2
-        LIMIT 1;
-    `, [thirdPartyId, companyId], 1);
-
-    if (!thirdPartyExists || thirdPartyRows.length === 0) {
-        const error = new Error('El tercero no pertenece a la compañía indicada.');
-        error.statusCode = 404;
-        throw error;
-    }
-
-    const row = await useDataBase(`
-        INSERT INTO "Ecosystem"."externalThirdPatiesAccess"
-            (company_id, "thirdParty_id", access_mail, access_password, enabled, config)
-        VALUES ($1, $2, $3, $4, COALESCE($5::boolean, true), COALESCE($6::jsonb, '{}'::jsonb))
-        ON CONFLICT (company_id, "thirdParty_id")
-        DO UPDATE SET
-            access_mail = EXCLUDED.access_mail,
-            access_password = EXCLUDED.access_password,
-            enabled = EXCLUDED.enabled,
-            config = EXCLUDED.config
-        RETURNING id, company_id, "thirdParty_id", "accesKey"::text AS "accesKey", access_mail, enabled, config;
-    `, [
-        companyId,
-        thirdPartyId,
-        mail,
-        encrypt(pass),
-        typeof info.enabled === 'boolean' ? info.enabled : true,
-        JSON.stringify(info.config || {})
-    ], 3);
-
-    if (!row || row[0] === false) {
-        throw new Error('No fue posible crear el acceso externo.');
-    }
-
-    return row;
-};
-
 externalThirdPartyAccesService.logIn = async (info = {}) => {
     const { mail, pass } = normalizeCredentials(info);
+
+    // Primero las personas del portal; si no coincide, el acceso único del tercero.
+    const [person] = await query(`
+        SELECT u.id, u.password_hash, u.user_key::text AS user_key, c.company_key
+        FROM "Ecosystem".external_access_users u
+        JOIN "Ecosystem"."externalThirdPatiesAccess" a
+            ON a.id = u.access_id AND a.company_id = u.company_id
+        JOIN "Ecosystem".companies c ON c.company_id = u.company_id
+        WHERE LOWER(u.mail) = $1
+          AND u.enabled = true
+          AND a.enabled = true
+          AND (a.expires_at IS NULL OR a.expires_at > CURRENT_TIMESTAMP)
+        LIMIT 1;
+    `, [mail]);
+    if (person && await verifyPassword(pass, person.password_hash)) {
+        await query(`UPDATE "Ecosystem".external_access_users SET last_login_at = now() WHERE id = $1;`, [person.id]);
+        return { company_key: person.company_key, user_key: person.user_key };
+    }
+
     const [ok, rows] = await useDataBase(`
         SELECT
             c.company_key,
@@ -113,7 +87,8 @@ externalThirdPartyAccesService.logIn = async (info = {}) => {
 };
 
 externalThirdPartyAccesService.getCompanyInfo = async (info = {}) => {
-    const { companyKey, accessKey } = normalizeAccessKey(info);
+    const { companyKey, accessKey: receivedKey } = normalizeAccessKey(info);
+    const { accessKey } = await resolveExternalKey(query, companyKey, receivedKey);
     const [ok, rows] = await useDataBase(`
         SELECT
             c.*,
@@ -137,7 +112,8 @@ externalThirdPartyAccesService.getCompanyInfo = async (info = {}) => {
 };
 
 externalThirdPartyAccesService.getUserInfo = async (info = {}) => {
-    const { companyKey, accessKey } = normalizeAccessKey(info);
+    const { companyKey, accessKey: receivedKey } = normalizeAccessKey(info);
+    const { accessKey, user } = await resolveExternalKey(query, companyKey, receivedKey);
     const [ok, rows] = await useDataBase(`
         SELECT
             a."thirdParty_id" AS user_id,
@@ -171,7 +147,14 @@ externalThirdPartyAccesService.getUserInfo = async (info = {}) => {
         LIMIT 1;
     `, [companyKey, accessKey], 1);
 
-    return ok && rows.length > 0 ? rows[0] : null;
+    if (!ok || rows.length === 0) return null;
+    // Una persona nunca recibe la llave del acceso padre, solo la suya.
+    return {
+        ...rows[0],
+        ...(user ? { user_key: receivedKey, user_mail: user.mail } : {}),
+        external_user_id: user ? Number(user.id) : null,
+        person_name: user?.full_name ?? null,
+    };
 };
 
 externalThirdPartyAccesService.getParamsDocs = async (info = {}) => {

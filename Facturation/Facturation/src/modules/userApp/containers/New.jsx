@@ -19,6 +19,7 @@ import { FormNewENote } from "./forms/FormNewENote";
 import { SellInvoiceDesign } from "./Alerts/SellInvoiceDesing";
 import { FormNewThirdPartyDelegation } from "./forms/FormNewThirdPartyDelegation";
 import { postInfo } from "../../../utils/functions";
+import { canCreateDocument } from "../../../utils/documentAccess";
 import './New.css'
 import { FormNewParameterDocument } from "./forms/FormNewParameterDocument";
 import { FormAccountingAdjustment } from "./forms/formAccountingAdjustment";
@@ -27,6 +28,7 @@ import { FormNewPurchaseOrder } from "./forms/FormNewPurchaseOrder";
 import { NewOptions } from "../components/newOptions";
 import { WarningOpenCashBox } from "../components/WarningOpenCashBox";
 import { FormDeliveryOrder } from "../../../../../../costume-modules/nexo360/src/containers/FormDeliveryOrder";
+import { FormNewPOSInvoice } from "./forms/FormNewPOSInvoice";
 
 export function New(){
     const {userConfig,appInfo,userInfo, appConfig} = useAppInfo();
@@ -108,14 +110,20 @@ export function New(){
             icon:<i className="fa-regular fa-file" />,
             action:() => popInAlert(<FormNewClientOrder canRepeatServices={true} />)
         },
-        {
+        ...(canCreateDocument(userConfig,'POSsellinvoice') ? [{
             id:'new-sell-invoice',
             text:'Factura de venta POS',
             icon:<i className="fa-solid fa-file-invoice" />,
-            action:() => popInAlert(<FormNewInvoice />),
+            action:() => popInAlert(<FormNewPOSInvoice />),
             disabled:disabledPOS,
             warning:<WarningOpenCashBox name={'Factura de venta POS '}/>
-        },
+        }] : []),
+        ...(canCreateDocument(userConfig,'sellinvoice') ? [{
+            id:'new-institutional-sell-invoice',
+            text:'Factura de venta',
+            icon:<i className="fa-solid fa-file-invoice" />,
+            action:() => popInAlert(<FormNewInvoice />)
+        }] : []),
         ...(userConfig?.access?.sections?.cashBoxes?.overAll ||
             userConfig?.access?.sections?.cashBoxes?.enabled?.length > 0 ? [{
                 id:'new-cash-receipt',

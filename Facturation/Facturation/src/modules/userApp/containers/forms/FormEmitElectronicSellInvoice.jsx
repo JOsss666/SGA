@@ -13,6 +13,23 @@ import { LoadingSpace } from "../LoadingSpace";
 import { MoreOptions } from "../../components/MoreOptions";
 import { getElectronicDocumentOptions } from "../../components/ElectronicDocumentCard";
 
+const formatErrorDetails = (value, path = '') => {
+    if (value == null) return [];
+    if (typeof value === 'string' || typeof value === 'number') {
+        const detail = String(value).trim();
+        return detail ? [`${path ? `${path}: ` : ''}${detail}`] : [];
+    }
+    if (Array.isArray(value)) {
+        return value.flatMap((entry, index) => formatErrorDetails(entry, path || `Detalle ${index + 1}`));
+    }
+    if (typeof value === 'object') {
+        return Object.entries(value).flatMap(([key, entry]) =>
+            formatErrorDetails(entry, path ? `${path}.${key}` : key)
+        );
+    }
+    return [];
+};
+
 export function FormEmitElectronicSellInvoice(){
 
     // requirements
@@ -40,7 +57,7 @@ export function FormEmitElectronicSellInvoice(){
         try {
             const res = await postInfo('/getDocuments',{
                 company_id:appInfo.company_id,
-                allowedTypes:['Sell Invoice'],
+                allowedTypes:['Sell Invoice','Institutional Sell Invoice'],
             });
             if(res[0]){
                 const invoices = res[1].map(element => ({
@@ -169,7 +186,9 @@ export function FormEmitElectronicSellInvoice(){
             });
             const bill = response?.data?.bill;
             if (response?.status !== 'Created' || !bill) {
-                throw new Error(response?.message ?? 'Factus no confirmó la emisión de la factura.');
+                const emissionError = new Error(response?.message ?? 'Factus no confirmó la emisión de la factura.');
+                Object.assign(emissionError, response);
+                throw emissionError;
             }
             setInvoiceElectronicInfo({
                 ...(response.electronicDocument ?? {
@@ -187,18 +206,34 @@ export function FormEmitElectronicSellInvoice(){
                 onClick:()=> bill.public_url && window.open(bill.public_url,'_blank','noopener,noreferrer')
             });
         } catch (error) {
-            const providerDetails = error?.errors == null
-                ? null
-                : typeof error.errors === 'string'
-                    ? error.errors
-                    : JSON.stringify(error.errors);
-            const errorDescription = error?.providerAccepted
-                ? 'Factus aceptó la factura, pero SGA no confirmó su asociación. Consulta el documento antes de intentar otra emisión.'
-                : [
-                    error?.message ?? 'Intenta nuevamente o consulta el estado de la factura en Factus.',
-                    error?.providerStatus ? `Código de Factus: ${error.providerStatus}` : null,
-                    providerDetails ? `Detalles: ${providerDetails}` : null
-                ].filter(Boolean).join('\n');
+            const genericMessages = new Set([
+                'Intenta nuevamente o consulta el estado de la factura en Factus.',
+                'Factus no confirmó la emisión de la factura.'
+            ]);
+            const apiDetails = error?.errors
+                ?? error?.details
+                ?? error?.error
+                ?? error?.data?.errors
+                ?? error?.data?.error;
+            const details = formatErrorDetails(
+                apiDetails ?? (genericMessages.has(error?.message) ? error?.responsePayload : null)
+            );
+            const primaryMessage = genericMessages.has(error?.message) ? '' : error?.message;
+            const errorDescription = [
+                error?.providerAccepted
+                    ? 'Factus aceptó la factura, pero SGA no confirmó su asociación. Consulta el documento antes de intentar otra emisión.'
+                    : null,
+                error?.stage === 'sga_validation'
+                    ? 'Origen: validación interna de SGA. Factus aún no recibió la factura.'
+                    : null,
+                primaryMessage,
+                error?.providerStatus ? `Código de Factus: ${error.providerStatus}` : null,
+                !error?.providerStatus && error?.httpStatus ? `Código HTTP: ${error.httpStatus}` : null,
+                details.length > 0 ? `Detalles devueltos por Factus/SGA:\n${details.join('\n')}` : null,
+                !primaryMessage && details.length === 0 && !error?.providerAccepted
+                    ? 'No llegó un detalle del servidor. Revisa el registro de la solicitud para ver el código de respuesta.'
+                    : null
+            ].filter(Boolean).join('\n');
             addNotification({
                 type:'error',
                 title:'No se pudo emitir la factura electrónica',

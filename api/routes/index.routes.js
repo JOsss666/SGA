@@ -500,6 +500,23 @@ router.post('/analytics/getProcessStepsCycleTime',AnalyticController.getProcessS
         externalAccesThirdPartyController.create,
         sessionErrorHandler
     );
+    for (const [path, handler] of [
+        ['list', externalAccesThirdPartyController.listUsers],
+        ['create', externalAccesThirdPartyController.createUser],
+        ['setEnabled', externalAccesThirdPartyController.setUserEnabled],
+        ['resetPassword', externalAccesThirdPartyController.resetUserPassword],
+        ['delete', externalAccesThirdPartyController.deleteUser]
+    ]) {
+        router.post(
+            `/externalAccess/users/${path}`,
+            express.json({ limit: '16kb', strict: true }),
+            requireTrustedOrigin,
+            authenticateSession,
+            requireCompanyAccess,
+            handler,
+            sessionErrorHandler
+        );
+    }
     router.post('/externalAccess/logIn', externalAccesThirdPartyController.logIn);
     router.post('/externalAccess/getCompanyInfo', externalAccesThirdPartyController.getCompanyInfo);
     router.post('/externalAccess/nexo360/getOtpProductionReport', express.json({ limit: '16kb' }),

@@ -41,6 +41,7 @@ const getDocumentsTool = Object.freeze({
                             // de PostgreSQL: uno inválido rompe el cast del ANY().
                             enum: [
                                 'Sell Invoice',
+                                'Institutional Sell Invoice',
                                 'Purchase Invoice',
                                 'Purchase Document',
                                 'Cash Recipt',

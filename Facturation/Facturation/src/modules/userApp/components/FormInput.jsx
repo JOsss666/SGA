@@ -1,9 +1,10 @@
-import { useRef } from 'react'
+import { useId, useRef } from 'react'
 import './FormInput.css'
 import { moneyFormat } from '../../../utils/functions';
 
-export function FormInput({action,title,defaultValue,placeholder,children,type,disabled,textArea,value,moneyF,min,max,required,step,onSubmit}){
+export function FormInput({action,title,defaultValue,placeholder,children,type,disabled,textArea,value,moneyF,min,max,required,step,onSubmit,autoComplete,minLength}){
 
+    const inputId = useId();
     const inRef = useRef();
     const moneyFspan = useRef();
 
@@ -20,7 +21,7 @@ export function FormInput({action,title,defaultValue,placeholder,children,type,d
 
     return(
         <div className="FacturationFormInput">
-            <label htmlFor="">{title}</label>
+            <label htmlFor={inputId}>{title}</label>
             <div className="inputContainer">
                 {moneyF && (
                     <span onClick={()=>{
@@ -29,6 +30,9 @@ export function FormInput({action,title,defaultValue,placeholder,children,type,d
                 )}
                 {!textArea && (
                     <input
+                        id={inputId}
+                        autoComplete={autoComplete}
+                        minLength={minLength}
                         required={required != undefined? required:true}
                         step={step}
                         min={min}
@@ -45,6 +49,7 @@ export function FormInput({action,title,defaultValue,placeholder,children,type,d
                 )}
                 {textArea && (
                     <textarea
+                        id={inputId}
                         value={value !== undefined ? value : undefined}
                         defaultValue={value === undefined ? defaultValue : undefined}
                         onChange={(event)=>action?.(event.target.value)}

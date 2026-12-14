@@ -49,7 +49,7 @@ const getElectronicInvoices = async(docsArray) => {
     const invoiceRes = await postInfo('/getDocuments',{
         company_id: appInfo.company_id,
         instance_id: instance_id,
-        allowedTypes:['Sell Invoice']
+        allowedTypes:['Sell Invoice','Institutional Sell Invoice']
     });
 
     if(!invoiceRes[0] || !invoiceRes[1]?.length){

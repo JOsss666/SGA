@@ -209,7 +209,7 @@ export function UserApp(){
                         <ServicesGrid/>
                     )}
                     <NotificationsMenuSpace visible={visibleNotifications}/>
-                    <UserCard name={userInfo.user_name} imgSrc={userInfo.img} desc={userInfo.user_roll} />
+                    <UserCard name={userInfo.person_name ?? userInfo.user_name} imgSrc={userInfo.img} desc={userInfo.person_name ? userInfo.user_name : userInfo.user_roll} />
                     <SwitchColorMode/>
                 </header>
                 <aside ref={asideMenuC}  className='asideMenuApp'>

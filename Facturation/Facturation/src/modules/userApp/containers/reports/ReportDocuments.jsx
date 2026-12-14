@@ -30,6 +30,7 @@ export function ReportDocuments({ type }) {
         'Purchase Document': "Documentos de Compra",
         'Inventory Consume': "Consumos de inventario",
         'Sell Invoice': "Facturas de venta",
+        'Institutional Sell Invoice': "Facturas de venta institucionales",
         TR: "Transacciónes",
         TR_details: "Detalles de la Transacción",
     };
@@ -75,6 +76,7 @@ export function ReportDocuments({ type }) {
         'Client Order': columnsOc,
         'Purchase Document': columnsDc,
         'Sell Invoice': columnsSellInvoice,
+        'Institutional Sell Invoice': columnsSellInvoice,
         'Inventory Consume': columnsDc,
         TR: columsTr,
         TR_details: columsTr_details,

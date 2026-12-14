@@ -55,23 +55,36 @@ export async function postInfo(route,informacion){
         })
         .then(response =>{
             if(response.ok == false){
-                return response.json().then(
-                    err => {
-                        const errorInfo = err && typeof err === 'object' && !Array.isArray(err)
-                            ? err
-                            : { message: String(err ?? '') };
-                        reject({
-                            ...errorInfo,
-                            httpStatus: response.status,
-                            statusText: response.statusText
-                        });
-                    },
-                    () => reject({
-                        message: `HTTP ${response.status} ${response.statusText}`.trim(),
+                return response.text().then(body => {
+                    let payload = body;
+                    try {
+                        payload = body ? JSON.parse(body) : {};
+                    } catch {
+                        payload = body;
+                    }
+
+                    const errorInfo = payload && typeof payload === 'object' && !Array.isArray(payload)
+                        ? payload
+                        : {};
+                    const nestedError = errorInfo.error;
+                    const message = [
+                        errorInfo.message,
+                        typeof nestedError === 'string' ? nestedError : nestedError?.message,
+                        errorInfo.detail,
+                        errorInfo.description,
+                        typeof payload === 'string' ? payload.trim() : ''
+                    ].find(value => typeof value === 'string' && value.trim());
+                    const requestError = new Error(
+                        message || `HTTP ${response.status} ${response.statusText}`.trim()
+                    );
+                    Object.assign(requestError, errorInfo, {
+                        ...(Array.isArray(payload) ? { errors: payload } : {}),
+                        responsePayload: payload,
                         httpStatus: response.status,
                         statusText: response.statusText
-                    })
-                );
+                    });
+                    reject(requestError);
+                });
             }
             return response.json()
         })
@@ -2333,6 +2346,7 @@ export async function scanDevices() {
 // el nombre real es el de la plantilla, así que se prefiere el `name` del documento.
 export const documentTypeNames = {
     "Sell Invoice": "Factura de Venta",
+    "Institutional Sell Invoice": "Factura de venta institucional",
     "Purchase Invoice": "Factura de Compra",
     "Cash Recipt": "Recibo de Caja",
     "Exit Recipt": "Recibo de Egreso",

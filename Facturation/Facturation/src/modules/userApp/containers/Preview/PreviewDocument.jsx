@@ -87,6 +87,7 @@ export function PreviewDocument({doc_id}){
 
     const dictionaryDocTypes = {
         "Sell Invoice": "Factura de Venta",
+        "Institutional Sell Invoice": "Factura de venta institucional",
         "Purchase Invoice": "Factura de Compra",
         "Cash Recipt": "Recibo de Caja",
         "Exit Recipt": "Recibo de Egreso",
@@ -272,6 +273,7 @@ const getSellInvoiceServices = async(instance_id)=>{
                 getAttachedServices();
                 break;
                 case "Sell Invoice":
+                case "Institutional Sell Invoice":
                 getSellInvoiceServices(docInfo.instance_id);
                 break;
                 case "JSON Parametrization":
@@ -346,7 +348,7 @@ const getSellInvoiceServices = async(instance_id)=>{
                             </div>
                 </div>
             )}
-                    {docInfo.document_type == 'Sell Invoice' && (
+                    {['Sell Invoice','Institutional Sell Invoice'].includes(docInfo.document_type) && (
                         <div className="detailsDocument">
                             {attachedServices.map((element,index)=>(
                                 <div className="serviceDescriptionCard" key={index}>

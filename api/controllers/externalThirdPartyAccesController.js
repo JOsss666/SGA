@@ -4,6 +4,7 @@ import externalThirdPartyAccesService from '../services/externalThirdPartyAccesS
 import utilsController from './utilsController.js';
 import sessionRepository from '../repositories/sessionRepository.js';
 import { createSupplierDelegationService } from '../services/supplierDelegationService.js';
+import { recordExternalAudit } from '../services/externalAccessUserService.js';
 
 const externalAccesThirdPartyController = {};
 externalAccesThirdPartyController.getOtpProductionReport = createNexoOtpReportHandler({
@@ -37,7 +38,17 @@ const resolveExternalDelegationAuth = async (info) => {
     };
 };
 
-const handleExternalDelegation = (operation) => async (req, res) => {
+// Deja constancia de qué persona delegó. La delegación ya está guardada, así que un
+// fallo aquí solo se informa en el log.
+const auditDelegation = async (info, action, entityId) => {
+    await utilsController.withTransaction(client => recordExternalAudit(
+        (sql, params) => client.query(sql, params).then(result => result.rows),
+        { companyKey: info.company_key, key: info.access_key || info.user_key, action,
+            entityType: action === 'delegation.register' ? 'process_instance' : 'document', entityId }
+    )).catch(error => console.error('No se registró la auditoría externa:', error.message));
+};
+
+const handleExternalDelegation = (operation, audit) => async (req, res) => {
     try {
         const info = await readBody(req);
         const auth = await resolveExternalDelegationAuth(info);
@@ -45,7 +56,9 @@ const handleExternalDelegation = (operation) => async (req, res) => {
             res.status(401).json({ ok: false, error: 'Acceso externo no válido.' });
             return;
         }
-        res.json(await operation(info, auth));
+        const result = await operation(info, auth);
+        if (audit) await auditDelegation(info, audit.action, audit.entityId(info));
+        res.json(result);
     } catch (error) {
         const status = error.statusCode || (error.code === '23505' ? 409 : 500);
         if (status >= 500) console.error('Error de delegación externa:', error);
@@ -98,10 +111,6 @@ const handleExternalAccess = (req, res, serviceMethod, successMessage) => {
             console.error('Error en acceso externo:', error);
             sendResponse(res, error.statusCode || 500, 'ERROR', null, error.message || 'No fue posible procesar el acceso externo.');
         });
-};
-
-externalAccesThirdPartyController.create = (req, res) => {
-    handleExternalAccess(req, res, externalThirdPartyAccesService.create, 'Acceso externo guardado correctamente.');
 };
 
 externalAccesThirdPartyController.logIn = (req, res) => {
@@ -168,16 +177,52 @@ externalAccesThirdPartyController.registerParamDoc = async (req, res) => {
     }
 };
 
+// Administración de las personas del portal desde la aplicación interna. La compañía y
+// el autor salen de la sesión, nunca del cuerpo de la solicitud.
+const handleUserAdmin = (method) => async (req, res) => {
+    try {
+        const info = await readBody(req);
+        const actor = { companyId: req.auth.companyId, actorId: req.auth.userId, roleId: req.auth.roleId };
+        const users = externalThirdPartyAccesService.users;
+        if (method !== 'list') await users.assertCanEdit(actor);
+        const data = await users[method]({
+            thirdPartyId: info.thirdParty_id,
+            userId: info.external_user_id,
+            fullName: info.full_name,
+            mail: info.mail,
+            password: info.pass,
+            enabled: info.enabled,
+            responsibleId: info.responsible_id,
+            expiresOn: info.expires_on,
+            ...actor,
+        });
+        sendResponse(res, 200, 'OK', data);
+    } catch (error) {
+        const status = error.statusCode || 500;
+        if (status >= 500) console.error('Error administrando usuarios del portal:', error.message);
+        sendResponse(res, status, 'ERROR', null, status < 500 ? error.message : 'No fue posible completar la operación.');
+    }
+};
+
+externalAccesThirdPartyController.create = handleUserAdmin('createAccess');
+externalAccesThirdPartyController.listUsers = handleUserAdmin('list');
+externalAccesThirdPartyController.createUser = handleUserAdmin('create');
+externalAccesThirdPartyController.setUserEnabled = handleUserAdmin('setEnabled');
+externalAccesThirdPartyController.resetUserPassword = handleUserAdmin('resetPassword');
+externalAccesThirdPartyController.deleteUser = handleUserAdmin('remove');
+
 externalAccesThirdPartyController.delegationList = handleExternalDelegation(
     (info, auth) => delegationService.list(info.instance_id, auth, info.delegation_document_id)
 );
 
 externalAccesThirdPartyController.delegationRegister = handleExternalDelegation(
-    (info, auth) => delegationService.register(info, auth)
+    (info, auth) => delegationService.register(info, auth),
+    { action: 'delegation.register', entityId: info => info.instance_id }
 );
 
 externalAccesThirdPartyController.delegationUpdate = handleExternalDelegation(
-    (info, auth) => delegationService.update(info, auth)
+    (info, auth) => delegationService.update(info, auth),
+    { action: 'delegation.update', entityId: info => info.delegation_document_id }
 );
 
 export default externalAccesThirdPartyController;

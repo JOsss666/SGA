@@ -72,6 +72,19 @@ const loadActor = async (companyId, userId) => {
     return { userId: Number(userId), roleConfig: parseConfig(membership.role_config) };
 };
 
+// El asistente crea facturas POS ('Sell Invoice'), así que solo exige ese permiso.
+const assertPOSSellInvoiceCreateAccess = (roleConfig) => {
+    const permission = roleConfig?.access?.services?.sga?.AI?.documents?.POSsellinvoice;
+
+    if (permission?.overAll !== true && permission?.create !== true) {
+        throw invalid(
+            'El rol no tiene permiso para crear facturas de venta POS.',
+            'ROLE_ACCESS_DENIED',
+            403
+        );
+    }
+};
+
 // El rol limita tiendas, centros de costo, negocios y cajas. overAll = sin límite.
 const assertRoleAccess = (roleConfig, path, id, label) => {
     const rule = path.reduce((node, key) => node?.[key], roleConfig?.access);
@@ -172,6 +185,7 @@ export const buildSellInvoiceInfo = async ({ args, context }) => {
     const companyId = Number(context.companyId);
     const requestId = requireRequestId(args.request_id);
     const actor = await loadActor(companyId, context.userId);
+    assertPOSSellInvoiceCreateAccess(actor.roleConfig);
     const common = await loadCommon({ companyId, args, actor });
     const conceptId = requireId(args.concept_id, 'concept_id');
     const [concept] = await query(`

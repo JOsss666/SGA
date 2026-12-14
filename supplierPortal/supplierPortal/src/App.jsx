@@ -7,8 +7,8 @@ import { SignUp } from './modules/Login/SignUp';
 import { PreviewDocument } from './modules/userApp/containers/Preview/PreviewDocument';
 import { PreviewProcess } from './modules/userApp/containers/Preview/PreviewProcess';
 import { AlertsHolder } from './modules/userApp/containers/AlertsHolder';
-//export const urlSer = 'http://localhost:3000';
-export const urlSer = 'https://api.sga360.co';
+// Para probar contra una API local: VITE_API_URL=http://localhost:3000
+export const urlSer = import.meta.env.VITE_API_URL || 'https://api.sga360.co';
 export const isElectron = navigator.userAgent.toLowerCase().includes('electron');
 
 function App() {
