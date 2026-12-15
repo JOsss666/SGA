@@ -1,202 +1,377 @@
 import { useEffect, useState } from "react";
-import { useAlert, useAppInfo, useNotifications, usePreview } from "../../../../context/context";
-import { BoldTitle } from "../../components/BoldTitle";
+import { useAlert, useAppInfo, useNotifications } from "../../../../context/context";
 import { ButtonMenu } from "../../components/ButtonMenu";
-import './DocumentPreview.css'
+import "./DocumentPreview.css";
 import { ShareDocuments } from "./ShareDocument";
 import { ChatSpace } from "../ChatSpace";
-import { OpCard } from "../../components/OpCard";
-import { DocumentCard } from "../../components/DocumentCard";
 import { DocumentRender } from "./documents render/DocumentRender";
 import { formatDate, postInfo } from "../../../../utils/functions";
 import { PreviewLinkedDocument } from "./documents render/PreviewLinkedDocuments";
 import { ActionsPannel } from "../../components/actionsPannel";
+import { FormNewClientOrder } from "../forms/FormNewClientOrder";
+import { FormNewFacturationOrder } from "../../components/FormNewFacturationOrder";
+import { FormNewPurchaseOrder } from "../forms/FormNewPurchaseOrder";
 
-// Acciones del documento que ya tienen endpoint (/documents/<kind>).
 const DOCUMENT_ACTIONS = {
-    activate:{
-        confirm:'¿Activar este documento? Sus transacciones en borrador pasarán a contabilizadas.',
-        success:'Documento activado',
-        failure:'No se pudo activar el documento'
+    activate: {
+        confirm:
+            "¿Activar este documento? Sus transacciones en borrador pasarán a contabilizadas.",
+        success: "Documento activado",
+        failure: "No se pudo activar el documento",
     },
-    cancel:{
-        confirm:'¿Cancelar este documento? Sus transacciones contables también quedarán canceladas.',
-        success:'Documento cancelado',
-        failure:'No se pudo cancelar el documento'
-    }
+    cancel: {
+        confirm:
+            "¿Cancelar este documento? Sus transacciones contables también quedarán canceladas.",
+        success: "Documento cancelado",
+        failure: "No se pudo cancelar el documento",
+    },
 };
 
-export function DocumentPreview({data}){
-    const {popInAlert,popOutAlert} = useAlert();
-    const [openTools,setOpenTools] = useState(false);
-    const [activeTool, setActiveTool] = useState('Share')
-    const {addNotification} = useNotifications();
-    const {appInfo,userInfo} = useAppInfo();
-    const [info,setInfo] = useState(data != undefined ? data:{});
-    const [docStatus,setDocStatus] = useState(null);
-    const [statusLoading,setStatusLoading] = useState(true);
-    const [busy,setBusy] = useState(false);
+export function DocumentPreview({ data }) {
+    const { popInAlert } = useAlert();
+    const { addNotification } = useNotifications();
+    const { appInfo, userInfo } = useAppInfo();
+
+    const [openTools, setOpenTools] = useState(false);
+    const [activeTool, setActiveTool] = useState("Share");
+    const [info] = useState(data ?? {});
+    const [docStatus, setDocStatus] = useState(null);
+    const [statusLoading, setStatusLoading] = useState(true);
+    const [busy, setBusy] = useState(false);
+    const [previewVersion, setPreviewVersion] = useState(0);
+
+    const documentId = info.doc_id ?? info.id;
+    const documentType =
+        info.doc_type ?? info.document_type ?? info.docType;
 
     const messages = [
         {
-            user_name:'Ana Torres',
-            text:'Hola! Ya revisé la factura, se ve todo correcto por ahora.',
-            user_id:0,
-            timestamp:'9:32'
+            user_name: "Ana Torres",
+            text: "Hola! Ya revisé la factura, se ve todo correcto por ahora.",
+            user_id: 0,
+            timestamp: "9:32",
         },
         {
-            user_name:'Ana Torres',
-            kind:'voice',
-            voice:{duration:'00:35'},
-            user_id:0,
-            timestamp:'9:32'
+            user_name: "Ana Torres",
+            kind: "voice",
+            voice: { duration: "00:35" },
+            user_id: 0,
+            timestamp: "9:32",
         },
         {
-            text:'Aquí está el enlace para la reunión de revisión, revísala por favor',
-            user_id:1,
-            timestamp:'9:33'
+            text: "Aquí está el enlace para la reunión de revisión, revísala por favor",
+            user_id: 1,
+            timestamp: "9:33",
         },
         {
-            kind:'link',
-            link:{title:'Revisión de factura',subtitle:'meet.google.com/factura-review'},
-            reaction:'👍',
-            user_id:1,
-            timestamp:'9:33'
-        }
+            kind: "link",
+            link: {
+                title: "Revisión de factura",
+                subtitle: "meet.google.com/factura-review",
+            },
+            reaction: "👍",
+            user_id: 1,
+            timestamp: "9:33",
+        },
     ];
 
-    const handleToolChange = (tool)=>{
-        if(openTools){
-            if(activeTool == tool){
-                setOpenTools(false)
-            }
-        }else{
-            setOpenTools(true)
+    const handleToolChange = (tool) => {
+        if (openTools && activeTool === tool) {
+            setOpenTools(false);
+        } else {
+            setOpenTools(true);
         }
+
         setActiveTool(tool);
-    }
+    };
 
-    useEffect(()=>{
-        console.log(info)
-    },[info])
-
-    // Los llamadores del preview no pasan el estado: se lee el vigente del documento.
-    useEffect(()=>{
-        if(!info.doc_id || !appInfo?.company_id){
+    useEffect(() => {
+        if (!documentId || !appInfo?.company_id) {
             setStatusLoading(false);
             return undefined;
         }
+
         let active = true;
         setStatusLoading(true);
-        postInfo('/getDocuments',{company_id:appInfo.company_id,id:info.doc_id})
-            .then(res=>{
-                if(active) setDocStatus(res?.[0] ? res[1]?.[0]?.status ?? null : null);
-            })
-            .catch(()=>{
-                if(active) setDocStatus(null);
-            })
-            .finally(()=>{
-                if(active) setStatusLoading(false);
-            });
-        return ()=>{ active = false; };
-    },[info.doc_id,appInfo?.company_id])
 
-    const runDocumentAction = async(kind)=>{
-        const copy = DOCUMENT_ACTIONS[kind];
-        if(busy || !info.doc_id || !copy) return;
-        if(!window.confirm(copy.confirm)) return;
+        postInfo("/getDocuments", {
+            company_id: appInfo.company_id,
+            id: documentId,
+        })
+            .then((res) => {
+                if (active) {
+                    setDocStatus(res?.[0] ? res[1]?.[0]?.status ?? null : null);
+                }
+            })
+            .catch(() => {
+                if (active) setDocStatus(null);
+            })
+            .finally(() => {
+                if (active) setStatusLoading(false);
+            });
+
+        return () => {
+            active = false;
+        };
+    }, [documentId, appInfo?.company_id]);
+
+    const runDocumentAction = async (kind) => {
+        const actionInfo = DOCUMENT_ACTIONS[kind];
+
+        if (busy || !documentId || !actionInfo) return;
+        if (!window.confirm(actionInfo.confirm)) return;
+
         setBusy(true);
-        try{
-            const res = await postInfo(`/documents/${kind}`,{
-                company_id:appInfo.company_id,
-                user_id:userInfo.user_id,
-                doc_id:info.doc_id
+
+        try {
+            const res = await postInfo(`/documents/${kind}`, {
+                company_id: appInfo.company_id,
+                user_id: userInfo.user_id,
+                doc_id: documentId,
             });
-            if(res?.current_status) setDocStatus(res.current_status);
+
+            if (res?.current_status) {
+                setDocStatus(res.current_status);
+            }
+
             addNotification({
-                type:'aproved',
-                title:copy.success,
-                description:`${info.doc_type} # ${info.ownSerial}${res?.changed === false ? ': ya estaba en ese estado.' : '.'}${res?.ledgerRefreshPending ? ' Los saldos contables se actualizarán en breve.' : ''}`
+                type: "aproved",
+                title: actionInfo.success,
+                description:
+                    `${documentType} # ${info.ownSerial}` +
+                    (res?.changed === false ? ": ya estaba en ese estado." : ".") +
+                    (res?.ledgerRefreshPending
+                        ? " Los saldos contables se actualizarán en breve."
+                        : ""),
             });
-        }catch(error){
+        } catch (error) {
             addNotification({
-                type:'error',
-                title:copy.failure,
-                description:error?.message ?? 'Intenta nuevamente.'
+                type: "error",
+                title: actionInfo.failure,
+                description: error?.message ?? "Intenta nuevamente.",
             });
-        }finally{
+        } finally {
             setBusy(false);
         }
-    }
+    };
 
-    const actionsLocked = busy || statusLoading || !info.doc_id;
+    const openClientOrderEditor = () => {
+        if (!documentId || documentType !== "Client Order") return;
 
-    return(
+        popInAlert(
+            <FormNewClientOrder
+                params={{ doc_id: documentId }}
+                editMode
+                reloadFun={() => {
+                    setPreviewVersion((version) => version + 1);
+                }}
+            />
+        );
+    };
+    const openFacturationOrderEditor = () => {
+        if (!documentId || documentType !== "Facturation Order") return;
+
+        popInAlert(
+            <FormNewFacturationOrder
+                params={{ doc_id: documentId }}
+                editMode
+                reloadFun={() => {
+                    setPreviewVersion((version) => version + 1);
+                }}
+            />
+        );
+    };
+
+    const openPurchaseOrderEditor = () => {
+        if (!documentId || documentType !== "Purchase Order") return;
+
+        popInAlert(
+            <FormNewPurchaseOrder
+                params={{ doc_id: documentId }}
+                editMode
+                reloadFun={() => {
+                    setPreviewVersion((version) => version + 1);
+                }}
+            />
+        );
+    };
+
+
+    const actionsLocked = busy || statusLoading || !documentId;
+
+    return (
         <div className="DocumentPreview">
             <header>
                 <div className="docInfo">
-                    <i class="fa-solid fa-file-code "/>
-                    <strong>{`${info.doc_type} # ${info.ownSerial}`}</strong>
+                    <i className="fa-solid fa-file-code" />
+                    <strong>{`${documentType} # ${info.ownSerial ?? documentId}`}</strong>
                     <span>{formatDate(info.created_at)}</span>
                 </div>
+
                 <div className="MenuPreviewOptions">
-                    <ButtonMenu title={'Documentos asociados'} noRotate={true} onClick={()=>handleToolChange('linkedDocs')}><i className="fa-regular fa-folder-open"/></ButtonMenu>
-                    <ButtonMenu title={'Acciones'} noRotate={true} onClick={()=>handleToolChange('actionsPannel')}><i className="bi bi-hand-index-thumb"/></ButtonMenu>
-                    <ButtonMenu title={'Guardar'}><i className="fa-solid fa-floppy-disk"/></ButtonMenu>
-                    <ButtonMenu title={'Descargar'} noRotate={true} ><i className="fa-solid fa-download"/></ButtonMenu>
-                    <ButtonMenu title={'Imprimir'}><i className="fa-solid fa-print"/></ButtonMenu>
-                    <ButtonMenu noRotate={true} onClick={()=>{handleToolChange('Share')}}  title={'Compartir'}><i className="fa-solid fa-share-nodes"/></ButtonMenu>
-                    <ButtonMenu noRotate={true} onClick={()=>{handleToolChange('Comments')}} title={'Comentarios'}><i className="fa-regular fa-comments"/></ButtonMenu>
-                    <ButtonMenu title={'Reportar'} onClick={()=>{handleToolChange('Report')}} ><i className="fa-regular fa-flag"/></ButtonMenu>
-                    <ButtonMenu noRotate={true} title={'Fijar En Favoritos'}><i className="fa-regular fa-bookmark"/></ButtonMenu>
+                    <ButtonMenu
+                        title="Documentos asociados"
+                        noRotate
+                        onClick={() => handleToolChange("linkedDocs")}
+                    >
+                        <i className="fa-regular fa-folder-open" />
+                    </ButtonMenu>
+
+                    <ButtonMenu
+                        title="Acciones"
+                        noRotate
+                        onClick={() => handleToolChange("actionsPannel")}
+                    >
+                        <i className="bi bi-hand-index-thumb" />
+                    </ButtonMenu>
+
+                    <ButtonMenu title="Guardar">
+                        <i className="fa-solid fa-floppy-disk" />
+                    </ButtonMenu>
+
+                    <ButtonMenu title="Descargar" noRotate>
+                        <i className="fa-solid fa-download" />
+                    </ButtonMenu>
+
+                    <ButtonMenu title="Imprimir">
+                        <i className="fa-solid fa-print" />
+                    </ButtonMenu>
+
+                    <ButtonMenu
+                        noRotate
+                        onClick={() => handleToolChange("Share")}
+                        title="Compartir"
+                    >
+                        <i className="fa-solid fa-share-nodes" />
+                    </ButtonMenu>
+
+                    <ButtonMenu
+                        noRotate
+                        onClick={() => handleToolChange("Comments")}
+                        title="Comentarios"
+                    >
+                        <i className="fa-regular fa-comments" />
+                    </ButtonMenu>
+
+                    <ButtonMenu
+                        title="Reportar"
+                        onClick={() => handleToolChange("Report")}
+                    >
+                        <i className="fa-regular fa-flag" />
+                    </ButtonMenu>
+
+                    <ButtonMenu noRotate title="Fijar en favoritos">
+                        <i className="fa-regular fa-bookmark" />
+                    </ButtonMenu>
                 </div>
+
                 {openTools && (
                     <div className="ToolsContainer">
-                        {activeTool == 'linkedDocs' && (
-                            <PreviewLinkedDocument id={info.doc_id}/>
+                        {activeTool === "linkedDocs" && (
+                            <PreviewLinkedDocument id={documentId} />
                         )}
-                        {activeTool == 'actionsPannel' && (
-                            <ActionsPannel actions={[
-                                {
-                                    title:'Acciones',
-                                    actions:[
-                                        {icon:<i className="bi bi-x-circle"/>,name:'Cancelar',
-                                            action:()=>runDocumentAction('cancel'),
-                                            disabled:actionsLocked || docStatus === 'cancelled'},
-                                        {icon:<i className="bi bi-check-circle"/>,name:'Activar',
-                                            action:()=>runDocumentAction('activate'),
-                                            disabled:actionsLocked || docStatus === 'active'},
-                                        {icon:<i className="bi bi-pen"/>,name:'Editar',disabled:true},
-                                    ]
-                                },
-                                (true && (
+
+                        {activeTool === "actionsPannel" && (
+                            <ActionsPannel
+                                actions={[
                                     {
-                                        title:'Proceso',
-                                        actions:[
-                                            {icon:<i className="bi bi-x-circle"/>,name:'Cancelar proceso',disabled:true},
-                                            {icon:<i className="bi bi-arrow-up"/>,name:'Avanzar proceso',disabled:true},
-                                            {icon:<i className="bi bi-arrow-down"/>,name:'Retrocede proceso',disabled:true},
-                                            {icon:<i className="bi bi-pen"/>,name:'Editar proceso',disabled:true},
-                                        ]
-                                    }
-                                ))
-                            ]}/>
+                                        title: "Acciones",
+                                        actions: [
+                                            {
+                                                icon: <i className="bi bi-x-circle" />,
+                                                name: "Cancelar",
+                                                action: () =>
+                                                    runDocumentAction("cancel"),
+                                                disabled:
+                                                    actionsLocked ||
+                                                    docStatus === "cancelled",
+                                            },
+                                            {
+                                                icon: <i className="bi bi-check-circle" />,
+                                                name: "Activar",
+                                                action: () =>
+                                                    runDocumentAction("activate"),
+                                                disabled:
+                                                    actionsLocked ||
+                                                    docStatus === "active",
+                                            },
+                                            {
+                                                icon: <i className="bi bi-pen" />,
+                                                name: "Editar",
+                                                action:
+                                                    documentType === "Client Order"
+                                                        ? openClientOrderEditor
+                                                        : documentType === "Facturation Order"
+                                                            ? openFacturationOrderEditor
+                                                            : openPurchaseOrderEditor,
+                                                disabled:
+                                                    busy ||
+                                                    !documentId ||
+                                                    ![
+                                                        "Client Order",
+                                                        "Facturation Order",
+                                                        "Purchase Order",
+                                                    ].includes(String(documentType ?? "").trim()) ||
+                                                    (documentType === "Purchase Order" && docStatus !== "draft"),
+                                           
+                                            },
+                                ],
+                                    },
+                            {
+                                title: "Proceso",
+                                actions: [
+                                    {
+                                        icon: <i className="bi bi-x-circle" />,
+                                        name: "Cancelar proceso",
+                                        disabled: true,
+                                    },
+                                    {
+                                        icon: <i className="bi bi-arrow-up" />,
+                                        name: "Avanzar proceso",
+                                        disabled: true,
+                                    },
+                                    {
+                                        icon: <i className="bi bi-arrow-down" />,
+                                        name: "Retroceder proceso",
+                                        disabled: true,
+                                    },
+                                    {
+                                        icon: <i className="bi bi-pen" />,
+                                        name: "Editar proceso",
+                                        disabled: true,
+                                    },
+                                ],
+                            },
+                                ]}
+                            />
                         )}
-                        {activeTool == 'Share' && (
-                            <ShareDocuments info={info}/>
-                        )}{activeTool == 'Comments' && (
-                            <ChatSpace messages={messages} chatInfo={{
-                                name:`Comentarios Documento`,
-                                chatImg:'',
-                                otherOptions:false
-                            }} icon={<i className="fa-regular fa-comments"/>} />
+
+                        {activeTool === "Share" && (
+                            <ShareDocuments info={info} />
+                        )}
+
+                        {activeTool === "Comments" && (
+                            <ChatSpace
+                                messages={messages}
+                                chatInfo={{
+                                    name: "Comentarios Documento",
+                                    chatImg: "",
+                                    otherOptions: false,
+                                }}
+                                icon={<i className="fa-regular fa-comments" />}
+                            />
                         )}
                     </div>
                 )}
             </header>
+
             <div className="spaceDoc">
-                <DocumentRender id={info.doc_id} docType={info.doc_type} />
+                <DocumentRender
+                    key={previewVersion}
+                    id={documentId}
+                    docType={documentType}
+                />
             </div>
         </div>
-    )
+    );
 }
