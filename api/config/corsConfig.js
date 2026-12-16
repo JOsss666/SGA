@@ -1,9 +1,6 @@
-export const allowedOrigins = Object.freeze([
-    'http://localhost:5173',
-    'http://localhost:5174',
-    'http://localhost:5175',
-    'http://localhost:3000',
-    'https://sga-1-wv7x.onrender.com',
+import 'dotenv/config';
+
+const productionOrigins = [
     'https://facturation.sga360.co',
     'https://www.inventory.sga360.co',
     'https://inventory.sga360.co',
@@ -14,10 +11,16 @@ export const allowedOrigins = Object.freeze([
     'https://treasury.sga360.co',
     // External connections
     'https://suppliers.sga360.co',
-    'https://clients.sga360.co',
-    // Despliegues en Render de los portales externos
-    'https://clients-portal-bulx.onrender.com',
-    'https://suppliers-portal.onrender.com'
-]);
+    'https://clients.sga360.co'
+];
+
+// Solo para desarrollo local: se declaran en el .env de la máquina del
+// desarrollador (nunca en producción) y solo se aceptan orígenes localhost.
+const localDevOrigins = (process.env.CORS_DEV_ORIGINS || '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter((origin) => /^http:\/\/localhost:\d+$/.test(origin));
+
+export const allowedOrigins = Object.freeze([...productionOrigins, ...localDevOrigins]);
 
 export default allowedOrigins;

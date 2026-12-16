@@ -50,6 +50,12 @@
     color: var(--mainText);
 }
 
+.newOptions .newOptionsEmpty{
+    color: var(--mainText);
+    transition: .3s;
+    font-size: clamp(2px,2vh,20px);
+}
+
 .newOptions .newOptionsList .newOptionsItem .newOptionsAction .newOptionsIcon{
     color: var(--descriptionText);
     margin: auto 0;
