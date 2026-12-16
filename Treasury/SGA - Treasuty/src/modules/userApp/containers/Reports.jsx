@@ -1,17 +1,15 @@
 import { BrowserRouter as Router, Route, Routes,useLocation, useNavigate  } from 'react-router-dom';
 import { BoldTitle } from "../components/BoldTitle";
-import React, { Suspense } from 'react';
+import { lazy, Suspense } from 'react';
 import { DescriptionSpan } from "../components/DescriptionSpan";
 import { DespleList } from "../components/DespleList";
-import './Reports.css'
 import { ReportDocuments } from './reports/ReportDocuments';
+import { SalesReport } from './reports/SalesReport';
 import { ReportTransactionDetails } from '../components/ReportTransactionDetails';
 import { ReportBalance } from './reports/ReportBalance';
 import { CardReport } from '../components/CardReport';
 import { SearchBar } from '../components/SearchBar';
 import { SelectOptions } from '../components/SelectOptions';
-import { FormButton } from '../components/FormButton';
-import { useEffect, useState } from 'react';
 import { ReportKardex } from './reports/ReportKardex';
 import { PathLocation } from '../components/PathLocation';
 import { ReportAccountTransactions } from './reports/ReportAccountTransactions';
@@ -22,26 +20,42 @@ import { useAppInfo,useAiAssistant, useAlert } from '../../../context/context';
 import { CashBoxesCloseReport } from './reports/CashBoxesCloseReport';
 import { ReportHistorialInstance } from './reports/ReportHIstorialInstance';
 import { PortfolioReportDetail } from './reports/PortfolioReportDetail';
+import { AdvancesReport } from './reports/AdvancesReport';
+import { AdvancesReportDetail } from './reports/AdvancesReportDetail';
+import { AiButton } from '../components/ChatAiComponents/AiButton';
+import './Reports.css'
 
-// Costume modules
-
-    // Z&J S.A.S
-    const CustomZJClicksReport = React.lazy(() => 
-        import('../../../customModules/zjSAS.S/src/containers/reports/ClicksReport').then(module => ({ default: module.ClicksReport }))
-    );
-    const CustomZJServicesReport = React.lazy(() => 
-        import('../../../customModules/zjSAS.S/src/containers/reports/ServiceMovements').then(module => ({ default: module.ServiceMovements }))
-    );
-
-    const CustomZJAuditoryClicksReport = React.lazy(() => 
-        import('../../../customModules/zjSAS.S/src/containers/reports/AuditoryClicksReport').then(module => ({ default: module.AuditoryClicksReport }))
-    );
+// Informes personalizados propios de Tesorería (Z&J S.A.S)
+const zjReports = [
+    {
+        path: 'zjClicksReport',
+        title: 'Informe de clicks (Beta)',
+        description: 'Versión de prueba Beta V 1.1',
+        type: 'processes',
+        Component: lazy(() => import('../../../customModules/zjSAS.S/src/containers/reports/ClicksReport').then(module => ({ default: module.ClicksReport })))
+    },
+    {
+        path: 'zjServicesReport',
+        title: 'Informe de servicios (Alpha)',
+        description: 'Versión de prueba Alpha V 1.1',
+        type: 'inventarios',
+        Component: lazy(() => import('../../../customModules/zjSAS.S/src/containers/reports/ServiceMovements').then(module => ({ default: module.ServiceMovements })))
+    },
+    {
+        path: 'zjAuditoryClicksReport',
+        title: 'Auditoria de clicks (V0.01)',
+        description: 'Versión de prueba Alpha V 1.1',
+        type: 'processes',
+        Component: lazy(() => import('../../../customModules/zjSAS.S/src/containers/reports/AuditoryClicksReport').then(module => ({ default: module.AuditoryClicksReport })))
+    }
+];
 
 export function Reports(){
 
     const {userConfig,userInfo,appInfo,appConfig} = useAppInfo();
     const navigate = useNavigate();
     const location = useLocation();
+    const customReports = appConfig?.access?.services?.personalized?.['custom-modules']?.['z&j_clicksControl']?.access ? zjReports : [];
 
     console.log(userConfig)
     
@@ -58,41 +72,9 @@ export function Reports(){
                             <BoldTitle text={'Informes de procesos'}/>
                             <DescriptionSpan text={'Selecciona el informe que necesites'}/>
                         </div>
-                        <div className="menuBar">
-                            <div className="spaceSelectReports">
-                                <DespleList children={<i className="fa-solid fa-book"/>} father={{
-                                    title:'Informes de Documentos'
-                                }} options={[
-                                    {title:'Ordenes de cliente (OC)',children:<i className="fa-solid fa-file-contract"/>,action:handleNavigate,path:'OCS'},
-                                    {title:'Ordenes de producción (OP)',children:<i className="fa-solid fa-file-lines"/>,action:handleNavigate,path:'OPS'},
-                                    {title:'Documentos de compra (DC)',children:<i className="fa-solid fa-file-lines"/>,action:handleNavigate,path:'DCS'},
-                                    {title:'Consumos de inventario (CI)',children:<i className="fa-solid fa-file-lines"/>,action:handleNavigate,path:'CIS'},
-                                    {title:'Facturas de venta (FV)',children:<i className="fa-solid fa-file-invoice"/>,action:handleNavigate,path:'FVS'},
-                                    {title:'Transacciones (TR)',children:<i className="fa-solid fa-magnifying-glass-chart"/>,action:handleNavigate,path:'TRS'},
-                                    {title:'Informes adicionales',options:[
-                                        {title:'Informe Costos Operativos',children:<i className="fa-solid fa-book"/>},
-                                    ]}
-                                ]}/>
-                                <DespleList children={<i className="fa-solid fa-book"/>} father={{
-                                    title:'Informes por estado'
-                                }} options={[
-                                    {title:'Documentos reportados',children:<i className="fa-solid fa-book"/>},
-                                    {title:'Balance de prueba',children:<i className="fa-solid fa-book"/>,action:handleNavigate,path:'Balance'},
-                                    {title:'Estado de Existencias y Movimientos (Kardex)',children:<i className="fa-solid fa-book"/>,action:handleNavigate,path:'kardex'},
-                                    {title:'Estado Ordenes de producción',children:<i className="fa-solid fa-file-lines"/>},
-                                    {title:'Volumen ordenes de clientes',children:<i className="fa-solid fa-file-lines"/>},
-                                    {title:'Informes adicionales',options:[
-                                        {title:'Informe Costos Operativos',children:<i className="fa-solid fa-book"/>}
-                                    ]}
-                                ]}/>
-                            </div>
-                            <div className="optionsBar">
-                                <i className="fa-solid fa-bars IconList"/>
-                                <i className="fa-solid fa-table-cells-large IconList"/>
-                                <SearchBar placeholder={'Buscar'}/>
-                                <SelectOptions title={'Filtro'} options={['ninguno']}/>
-                                <SelectOptions title={'Orden'} options={['Alfabetico','Fecha de Creación','Rol']}/>
-                            </div>
+                        <div className="filterSettings">
+                            <SearchBar placeholder={'Buscar informe'}/>
+                            <AiButton/>
                         </div>
                         <div className="galleryReports">
                             {false && <CardReport type={'Documento'} title={'Ordenes de cliente (OCS)'} description={'Consulta los detalles de todas tus Ordenes de cliente'} onClick={()=>{
@@ -130,21 +112,15 @@ export function Reports(){
                             <CardReport type={'contable'} title={'Informe de cartera (Alpha)'} description={'Versión de prueba Alpha V 0.1'} onClick={()=>{
                                 handleNavigate('BriefCases')
                             }}/>
-                            {appConfig?.access?.services?.personalized?.['custom-modules']?.["z&j_clicksControl"]?.access && (
-                                <CardReport type={'processes'} title={'Informe de clicks (Beta)'} description={'Versión de prueba Beta V 1.1'} onClick={()=>{
-                                    handleNavigate('zjClicksReport')
-                                }}/>
-                            )}
-                            {appConfig?.access?.services?.personalized?.['custom-modules']?.["z&j_clicksControl"]?.access && (
-                                <CardReport type={'inventarios'} title={'Informe de servicios (Alpha)'} description={'Versión de prueba Alpha V 1.1'} onClick={()=>{
-                                    handleNavigate('zjServicesReport')
-                                }}/>
-                            )}
-                            {appConfig?.access?.services?.personalized?.['custom-modules']?.["z&j_clicksControl"]?.access && (
-                                <CardReport type={'processes'} title={'Auditoria de clicks (V0.01)'} description={'Versión de prueba Alpha V 1.1'} onClick={()=>{
-                                    handleNavigate('zjAuditoryClicksReport')
-                                }}/>
-                            )}
+                            <CardReport type={'contable'} title={'Informe de ventas'} description={'Consulta las facturas de venta y el total vendido en el periodo'} onClick={()=>{
+                                handleNavigate('Sales')
+                            }}/>
+                            <CardReport type={'contable'} title={'Informe Saldos a favor (Alpha)'} description={'Consulte el saldo a favor (anticipos) de sus terceros'} onClick={()=>{
+                                handleNavigate('Advances')
+                            }}/>
+                            {customReports.map((report) => (
+                                <CardReport key={report.path} type={report.type} title={report.title} description={report.description} onClick={() => handleNavigate(report.path)}/>
+                            ))}
                             <CardReport type={'contable'} title={'Informe Cierres de caja'} description={'Consulte los cierres de caja'} onClick={()=>{
                                 handleNavigate('CashBoxesCloseReport')
                             }}/>
@@ -163,6 +139,7 @@ export function Reports(){
                 <Route path='/DCS' element={<ReportDocuments type={'Purchase Document'}/>} />
                 <Route path='/CIS' element={<ReportDocuments type={'Inventory Consume'}/>} />
                 <Route path='/FVS' element={<ReportDocuments type={'Sell Invoice'}/>} />
+                <Route path='/FVI' element={<ReportDocuments type={'Institutional Sell Invoice'}/>} />
                 <Route path='/TRS' element={<ReportDocuments type={'TR'}/>} />
                 <Route path='/TRS/:transaction_id' element={<ReportTransactionDetails/>} />
                 <Route path='/Balance' element={<ReportBalance/>}/>
@@ -171,30 +148,19 @@ export function Reports(){
                 <Route path='/Processes' element={<ProcessesReport/>}/>
                 <Route path='/Eficiency' element={<EficiencyReport/>}/>
                 <Route path='/BriefCases' element={<BriefCaseReport/>}/>
+                <Route path='/Sales' element={<SalesReport/>}/>
                 <Route path='/BriefCases/:thirdParty_id' element={<PortfolioReportDetail/>}/>
+                <Route path='/Advances' element={<AdvancesReport/>}/>
+                <Route path='/Advances/:thirdParty_id' element={<AdvancesReportDetail/>}/>
                 <Route path='/ProcessInstanceHistorial' element={<ReportHistorialInstance/>}/>
                 <Route path='/CashBoxesCloseReport' element={<CashBoxesCloseReport/>}/>
-                {appConfig?.access?.services?.personalized?.['custom-modules']?.["z&j_clicksControl"]?.access && (
-                    <Route path='/zjClicksReport' element={
-                    <Suspense fallback={<div>Cargando componente pesado...</div>}>
-                        <CustomZJClicksReport useAlert={useAlert} appInfo={appInfo} userConfig={userConfig} userInfo={userInfo} useAiAssistant={useAiAssistant}/>
-                    </Suspense>
+                {customReports.map(({ path, Component }) => (
+                    <Route key={path} path={`/${path}`} element={
+                        <Suspense fallback={<div role="status">Cargando informe personalizado...</div>}>
+                            <Component key={appInfo?.company_id} appInfo={appInfo} userInfo={userInfo} userConfig={userConfig} useAlert={useAlert} useAiAssistant={useAiAssistant}/>
+                        </Suspense>
                     }/>
-                )}
-                {appConfig?.access?.services?.personalized?.['custom-modules']?.["z&j_clicksControl"]?.access && (
-                    <Route path='/zjAuditoryClicksReport' element={
-                    <Suspense fallback={<div>Cargando modulo personalizado...</div>}>
-                        <CustomZJAuditoryClicksReport useAlert={useAlert} appInfo={appInfo} userConfig={userConfig} userInfo={userInfo} useAiAssistant={useAiAssistant}/>
-                    </Suspense>
-                    }/>
-                )}
-                {appConfig?.access?.services?.personalized?.['custom-modules']?.["z&j_clicksControl"]?.access && (
-                    <Route path='/zjServicesReport' element={
-                    <Suspense fallback={<div>Cargando componente pesado...</div>}>
-                        <CustomZJServicesReport appInfo={appInfo} userConfig={userConfig} userInfo={userInfo} useAiAssistant={useAiAssistant}/>
-                    </Suspense>
-                    }/>
-                )}
+                ))}
             </Routes>
         </div>
     )
