@@ -57,39 +57,107 @@
     outline-offset: 2px;
 }
 
-.ChatAi .noChatIMg{
-    flex: 1 1 auto;
-    min-height: 0;
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    position: relative;
+.ChatAi.chatAiEmpty{
+    box-sizing: border-box;
+    align-items: center;
+    gap: 0;
+    padding: clamp(4rem, 8vh, 6rem) clamp(1rem, 4vw, 4rem) clamp(1.5rem, 3vh, 3rem);
+    overflow-x: hidden;
+    overflow-y: auto;
+    background-color: var(--bg);
 }
 
-.ChatAi .noChatIMg img{
-    width: 100%;
-    margin: auto;
-    display: none;
-    mask-image: linear-gradient(#000 40%,transparent);
+.ChatAi.chatAiEmpty .chatAiWelcomeHeading,
+.ChatAi.chatAiEmpty .chatAiInput,
+.ChatAi.chatAiEmpty .chatEmptyPreferences,
+.ChatAi.chatAiEmpty .chatSuggestions{
+    width: min(100%, 72rem);
+    flex: 0 0 auto;
 }
 
-.ChatAi .noChatIMg .mainChatWelcome{
-    display: flex;
-    flex-direction: column;
-    width: 75%;
-    height: fit-content;
-    margin: auto;
-    margin-bottom: 6vh;
-}
-
-.ChatAi .noChatIMg .mainChatWelcome span{
-    font-size: clamp(2.5px,2.5vh,25px);
+.ChatAi.chatAiEmpty .chatAiWelcomeHeading{
+    margin: auto auto clamp(1.5rem, 4vh, 3rem);
     color: var(--mainText);
-    margin-bottom: 1vh;
+    font-family: 'inter', sans-serif;
+    font-size: clamp(2rem, 4.5vw, 3.75rem);
+    font-weight: 500;
+    line-height: 1.15;
+    text-align: center;
+    overflow-wrap: anywhere;
 }
 
-.ChatAi .noChatIMg .mainChatWelcome .MainTitleAi{
-    font-weight: 500;
+.ChatAi.chatAiEmpty .chatAiInput{
+    margin: 0;
+    padding: .65rem;
+    border: 1px solid var(--inputsBorder);
+    border-radius: 1.4rem;
+    outline: none;
+    background: var(--menuAside);
+}
+
+.ChatAi.chatAiEmpty .chatAiInput:focus-within{
+    border-color: var(--chatAccent);
+}
+
+.ChatAi.chatAiEmpty .chatAiInput .ChatComposer{
+    min-height: 0;
+    padding: .35rem .6rem 0;
+    background: transparent;
+}
+
+.ChatAi.chatAiEmpty .chatAiInput .ChatComposer textarea{
+    min-height: clamp(5.5rem, 12vh, 8rem);
+    font-size: clamp(1rem, 2.1vh, 1.25rem);
+}
+
+.ChatAi.chatAiEmpty .toolsOptions{
+    align-items: center;
+    padding: .25rem .3rem;
+}
+
+.ChatAi.chatAiEmpty .toolsOptions .rightAlOptions{
+    margin: 0 0 0 auto;
+}
+
+.ChatAi.chatAiEmpty .chatEmptyAddButton{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--mainText);
+    font-size: 1.25rem;
+    cursor: pointer;
+}
+
+.ChatAi.chatAiEmpty .chatEmptyAddButton:hover{
+    background: var(--cardHover);
+}
+
+.ChatAi.chatAiEmpty .chatEmptyAddButton:focus-visible{
+    outline: 2px solid var(--chatAccent);
+    outline-offset: 2px;
+}
+
+.ChatAi.chatAiEmpty .chatEmptyPreferences{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    padding: .35rem .5rem 0;
+}
+
+.ChatAi.chatAiEmpty .chatEmptyPreferences .agentsSelectorChevron{
+    color: var(--descriptionText);
+    font-size: .75rem;
+}
+
+.ChatAi.chatAiEmpty .chatEmptyPreferences .chatAiDropdownChevron{
+    display: inline-block;
+    margin-left: .5rem;
 }
 
 
@@ -323,36 +391,53 @@
 }
 
 
-.ChatAi .mainChatWelcome .chatSuggestions{
+.ChatAi.chatAiEmpty .chatSuggestions{
     display: flex;
-    flex-wrap: wrap;
-    gap: 1vh;
-    margin-top: 2.5vh;
+    flex-direction: column;
+    align-items: stretch;
+    gap: .15rem;
+    margin: clamp(1.5rem, 3.5vh, 3rem) auto auto;
+    padding: 0 .5rem;
 }
 
-.ChatAi .mainChatWelcome .chatSuggestions button{
-    display: inline-flex;
+.ChatAi.chatAiEmpty .chatSuggestions button{
+    display: flex;
     align-items: center;
-    gap: 1vh;
-    padding: 1vh 1.8vh;
-    border-radius: 3vh;
-    border: solid .1vh var(--inputsBorder);
-    background-color: var(--menuAside);
+    gap: 1rem;
+    min-height: 2.75rem;
+    width: 100%;
+    min-width: 0;
+    padding: .45rem .7rem;
+    border: 0;
+    border-radius: .7rem;
+    background: transparent;
     color: var(--descriptionText);
     font: inherit;
-    font-size: clamp(2px,2vh,20px);
+    font-size: clamp(.95rem, 1.9vh, 1.15rem);
     cursor: pointer;
     text-align: left;
 }
 
-.ChatAi .mainChatWelcome .chatSuggestions button:hover{
-    background-color: var(--iconHover);
-    border-color: var(--chatAccent);
+.ChatAi.chatAiEmpty .chatSuggestions button:hover{
+    background: var(--cardHover);
     color: var(--mainText);
 }
 
-.ChatAi .mainChatWelcome .chatSuggestions button i{
-    color: var(--chatAccent);
+.ChatAi.chatAiEmpty .chatSuggestions button:focus-visible{
+    outline: 2px solid var(--chatAccent);
+    outline-offset: 2px;
+}
+
+.ChatAi.chatAiEmpty .chatSuggestions button i{
+    flex: 0 0 1.5rem;
+    text-align: center;
+}
+
+.ChatAi.chatAiEmpty .chatSuggestions button span{
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 
@@ -455,7 +540,16 @@
         padding-bottom: 4vh;
     }
 
-    .ChatAi .mainChatWelcome .chatSuggestions button{
+    .ChatAi.chatAiEmpty .chatEmptyPreferences{
+        padding-inline: 0;
+        flex-wrap: wrap;
+    }
+
+    .ChatAi.chatAiEmpty .chatSuggestions{
+        padding-inline: 0;
+    }
+
+    .ChatAi.chatAiEmpty .chatSuggestions button{
         width: 100%;
     }
 

@@ -6,7 +6,6 @@ import {getAttached, postInfo} from '../../../utils/functions'
 import { AI_AGENTS, listAgents, listModels, streamAgentPrompt, readDocument, listConversations, createConversation, getConversationMessages } from '../../../services/aiPromptService';
 import { useAiAssistant, useAppInfo, useNotifications } from '../../../context/context';
 import { ChatMessage } from '../components/ChatMessage';
-import { MainTitleAi } from '../components/ChatAiComponents/MainTitleAi';
 import { ChatComposer } from '../components/ChatAiComponents/ChatComposer';
 import { AiAddHandler } from '../components/ChatAiComponents/AiAddHandler';
 import { AgentsSelector } from '../components/ChatAiComponents/AgentsSelector';
@@ -894,9 +893,31 @@ export function ChatAi({visible}){
         setVisibleChatsMenu(false);
     };
 
+    const isEmpty = !loadingConversation && chat.length === 0;
+    const firstName = String(userInfo?.user_name ?? '').trim().split(/\s+/)[0];
+    const agentSelector = (
+        <AgentsSelector
+            onChange={setSelectedAgentId}
+            options={agentOptions}
+            value={selectedAgentId}
+            disabled={loading}
+            showChevron={isEmpty}
+        />
+    );
+    const modelSelector = (
+        <ChatAiDropdown
+            label="Modelo de IA"
+            value={selectedModelId}
+            options={modelOptions}
+            onChange={setSelectedModelId}
+            hint={TIER_SHORT_LABELS[tier]}
+            variant="inline"
+        />
+    );
+
     return(
         <div
-            className={`ChatAi ${visible? 'appearChatAi':'desapearChatAi'}`}
+            className={`ChatAi ${visible? 'appearChatAi':'desapearChatAi'} ${isEmpty ? 'chatAiEmpty' : ''}`}
             onDragEnter={handleDragEnter}
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
@@ -976,29 +997,10 @@ export function ChatAi({visible}){
                     )}
                 </div>
             )}
-            {!loadingConversation && chat.length == 0 && (
-                <div className={`noChatIMg`}>
-                    <img src="https://cdnmain.sga360.co/static/ChatGPT_Image_29_sept_2025_16_21_31_shjyfv.webp" alt="" />
-                    <div className="mainChatWelcome">
-                        <span>😎 Hola {userInfo.user_name}</span>
-                        <MainTitleAi text={`¿ Listo para empezar ?`}/>
-                        <div className="chatSuggestions">
-                            {SUGGESTIONS.map(suggestion => (
-                                <button
-                                    type="button"
-                                    key={suggestion.text}
-                                    onClick={()=>{
-                                        setSearchVal(suggestion.text);
-                                        composerRef.current?.focus();
-                                    }}
-                                >
-                                    <i className={`fa-solid ${suggestion.icon}`}/>
-                                    {suggestion.text}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-                </div>
+            {isEmpty && (
+                <h2 className="chatAiWelcomeHeading">
+                    {firstName ? `¿Qué sigue, ${firstName}?` : '¿Qué sigue?'}
+                </h2>
             )}
 
             <div className={`chatAiInput ${chat.length >0 ? 'fullWidthChat':''}`}>
@@ -1029,7 +1031,7 @@ export function ChatAi({visible}){
                     onSubmit={sendAiPrompt}
                     disabled={disabled || loadingConversation}
                     maxLength={MAX_PROMPT_CHARACTERS}
-                    placeholder={'Pregunta lo que necesites'}
+                    placeholder={isEmpty ? 'Describe una tarea o haz una pregunta' : 'Pregunta lo que necesites'}
                     attachments={attached}
                     onRemoveAttachment={deleteAttached}
                     onRetryAttachment={retryAttachment}
@@ -1037,22 +1039,14 @@ export function ChatAi({visible}){
                     canSubmit={canSendPrompt}
                 />
                 <div className="toolsOptions">
-                    <ButtonMenu onClick={openAddOptions} noRotate={true} title={'Agregar'}><i className="fa-solid fa-plus"/></ButtonMenu>
-                    <AgentsSelector
-                        onChange={setSelectedAgentId}
-                        options={agentOptions}
-                        value={selectedAgentId}
-                        disabled={loading}
-                    />
+                    {isEmpty
+                        ? <button type="button" className="chatEmptyAddButton" aria-label="Agregar" onClick={openAddOptions}>
+                            <i className="fa-solid fa-plus" aria-hidden="true"/>
+                        </button>
+                        : <ButtonMenu onClick={openAddOptions} noRotate={true} title={'Agregar'}><i className="fa-solid fa-plus"/></ButtonMenu>}
+                    {!isEmpty && agentSelector}
                     <div className="rightAlOptions">
-                        <ChatAiDropdown
-                            label="Modelo de IA"
-                            value={selectedModelId}
-                            options={modelOptions}
-                            onChange={setSelectedModelId}
-                            hint={TIER_SHORT_LABELS[tier]}
-                            variant="inline"
-                        />
+                        {!isEmpty && modelSelector}
                         <button
                             type="button"
                             className="chatAiIconButton"
@@ -1086,6 +1080,30 @@ export function ChatAi({visible}){
                     </div>
                 </div>
             </div>
+            {isEmpty && (
+                <div className="chatEmptyPreferences">
+                    {agentSelector}
+                    {modelSelector}
+                </div>
+            )}
+            {isEmpty && (
+                <div className="chatSuggestions" role="group" aria-label="Acciones sugeridas">
+                    {SUGGESTIONS.map(suggestion => (
+                        <button
+                            type="button"
+                            key={suggestion.text}
+                            title={suggestion.text}
+                            onClick={() => {
+                                setSearchVal(suggestion.text);
+                                composerRef.current?.focus();
+                            }}
+                        >
+                            <i className={`fa-solid ${suggestion.icon}`} aria-hidden="true"/>
+                            <span>{suggestion.text}</span>
+                        </button>
+                    ))}
+                </div>
+            )}
             {/* Fuera del panel desplegable: si se desmonta antes de que el
                 usuario elija el archivo, el evento change nunca llega. */}
             <input type="file" hidden ref={fileInput} onChange={handleFilesSelected}/>
