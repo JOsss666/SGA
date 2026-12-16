@@ -527,8 +527,20 @@ export async function createAccount(client, info) {
         "La política de moneda de la cuenta"
     );
 
+    const primaryCurrencyOnly = currencyPolicy.allowed_currencies === undefined;
+
+    if (
+        primaryCurrencyOnly &&
+        (typeof currencyPolicy.primary_currency !== "string" ||
+            !currencyPolicy.primary_currency.trim())
+    ) {
+        throw new Error("La moneda principal de la cuenta es obligatoria.");
+    }
+
     const allowedCurrencies = normalizeCurrencyList(
-        currencyPolicy.allowed_currencies,
+        primaryCurrencyOnly
+            ? [currencyPolicy.primary_currency]
+            : currencyPolicy.allowed_currencies,
         "allowed_currencies"
     );
 
@@ -542,6 +554,15 @@ export async function createAccount(client, info) {
     const primaryCurrency = currencyPolicy.primary_currency
         .trim()
         .toUpperCase();
+
+    if (
+        primaryCurrencyOnly &&
+        (!/^[A-Z]{3}$/.test(primaryCurrency) ||
+            (typeof Intl.supportedValuesOf === "function" &&
+                !Intl.supportedValuesOf("currency").includes(primaryCurrency)))
+    ) {
+        throw new Error("La moneda principal no es válida.");
+    }
 
     if (!allowedCurrencies.includes(primaryCurrency)) {
         throw new Error(
@@ -587,60 +608,64 @@ export async function createAccount(client, info) {
         );
     }
 
-    const bankDefaults = getJsonObject(
-        bank.defaults,
-        "La parametrización predeterminada del banco"
-    );
-    const institutionParametrization = getJsonObject(
-        bank.institution_parametrization,
-        "La parametrización de la institución"
-    );
-
-    const institutionCurrencies =
-        institutionParametrization.operating_currencies;
-
-    if (
-        !Array.isArray(institutionCurrencies) ||
-        institutionCurrencies.length === 0
-    ) {
-        throw new Error(
-            "La institución no tiene monedas de operación configuradas."
+    // Los clientes que envían una política completa conservan sus validaciones.
+    // Una moneda principal única se registra como única moneda de la cuenta.
+    if (!primaryCurrencyOnly) {
+        const bankDefaults = getJsonObject(
+            bank.defaults,
+            "La parametrización predeterminada del banco"
         );
-    }
-
-    const normalizedInstitutionCurrencies = institutionCurrencies.map(
-        currency => String(currency).trim().toUpperCase()
-    );
-
-    const bankAllowedCurrencies = bankDefaults.allowed_currencies;
-
-    if (
-        bankAllowedCurrencies !== undefined &&
-        !Array.isArray(bankAllowedCurrencies)
-    ) {
-        throw new Error(
-            "Las monedas permitidas en los defaults del banco deben ser una lista."
+        const institutionParametrization = getJsonObject(
+            bank.institution_parametrization,
+            "La parametrización de la institución"
         );
-    }
 
-    const normalizedBankCurrencies = Array.isArray(bankAllowedCurrencies)
-        ? bankAllowedCurrencies.map(currency =>
-            String(currency).trim().toUpperCase()
-        )
-        : null;
+        const institutionCurrencies =
+            institutionParametrization.operating_currencies;
 
-    const unsupportedCurrencies = allowedCurrencies.filter(currency =>
-        !normalizedInstitutionCurrencies.includes(currency) ||
-        (
-            normalizedBankCurrencies !== null &&
-            !normalizedBankCurrencies.includes(currency)
-        )
-    );
+        if (
+            !Array.isArray(institutionCurrencies) ||
+            institutionCurrencies.length === 0
+        ) {
+            throw new Error(
+                "La institución no tiene monedas de operación configuradas."
+            );
+        }
 
-    if (unsupportedCurrencies.length > 0) {
-        throw new Error(
-            `La política incluye monedas no permitidas por la institución o el banco: ${unsupportedCurrencies.join(", ")}.`
+        const normalizedInstitutionCurrencies = institutionCurrencies.map(
+            currency => String(currency).trim().toUpperCase()
         );
+
+        const bankAllowedCurrencies = bankDefaults.allowed_currencies;
+
+        if (
+            bankAllowedCurrencies !== undefined &&
+            !Array.isArray(bankAllowedCurrencies)
+        ) {
+            throw new Error(
+                "Las monedas permitidas en los defaults del banco deben ser una lista."
+            );
+        }
+
+        const normalizedBankCurrencies = Array.isArray(bankAllowedCurrencies)
+            ? bankAllowedCurrencies.map(currency =>
+                String(currency).trim().toUpperCase()
+            )
+            : null;
+
+        const unsupportedCurrencies = allowedCurrencies.filter(currency =>
+            !normalizedInstitutionCurrencies.includes(currency) ||
+            (
+                normalizedBankCurrencies !== null &&
+                !normalizedBankCurrencies.includes(currency)
+            )
+        );
+
+        if (unsupportedCurrencies.length > 0) {
+            throw new Error(
+                `La política incluye monedas no permitidas por la institución o el banco: ${unsupportedCurrencies.join(", ")}.`
+            );
+        }
     }
 
     const ledgerAccountResult = await client.query(

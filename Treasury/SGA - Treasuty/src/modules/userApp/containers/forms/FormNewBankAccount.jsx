@@ -10,6 +10,7 @@ import { DescriptionSpan } from "../../components/DescriptionSpan";
 import { FormButton } from "../../components/FormButton";
 import { FormInput } from "../../components/FormInput";
 import { SearchinList } from "../../components/SearchInList";
+import { EnabledDocumentsSelector } from "../../components/enabledDocumentsSelector";
 import "./FormNewBankAccount.css";
 
 const documentOptions = [
@@ -21,6 +22,12 @@ const documentOptions = [
     { text: "POS", value: "pos" },
 ];
 
+const currencyOptions = (
+    typeof Intl.supportedValuesOf === "function"
+        ? Intl.supportedValuesOf("currency")
+        : ["COP", "USD", "EUR", "GBP", "MXN", "BRL", "CLP", "PEN"]
+).map((currency) => ({ text: currency, value: currency }));
+
 export function FormNewBankAccount({ info = {}, reloadFun }) {
     const { appInfo } = useAppInfo();
     const { addNotification } = useNotifications();
@@ -31,18 +38,13 @@ export function FormNewBankAccount({ info = {}, reloadFun }) {
     const [accountNumber, setAccountNumber] = useState("");
     const [ledgerAccountId, setLedgerAccountId] = useState("");
     const [ledgerAccounts, setLedgerAccounts] = useState([]);
-    const [allowedCurrencies, setAllowedCurrencies] = useState([]);
     const [primaryCurrency, setPrimaryCurrency] = useState("");
     const [inheritsFromBank, setInheritsFromBank] = useState(true);
     const [enabledDocuments, setEnabledDocuments] = useState([]);
+    const [documentsCustomized, setDocumentsCustomized] = useState(false);
     const [loadingData, setLoadingData] = useState(true);
     const [loading, setLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState("");
-
-    const currencyOptions = allowedCurrencies.map((currency) => ({
-        text: currency,
-        value: currency,
-    }));
 
     const ledgerAccountOptions = ledgerAccounts.map((account) => ({
         text: `${account.code ?? ""} ${account.name ?? ""}`.trim(),
@@ -63,12 +65,9 @@ export function FormNewBankAccount({ info = {}, reloadFun }) {
             }
 
             try {
-                const [banksResult, institutionsResult, ledgerResult] =
+                const [banksResult, ledgerResult] =
                     await Promise.all([
                         postInfo("/treasury/banks/listBanks", {
-                            company_id: appInfo.company_id,
-                        }),
-                        postInfo("/treasury/banks/listInstitutions", {
                             company_id: appInfo.company_id,
                         }),
                         postInfo("/getAccounts", {
@@ -77,9 +76,6 @@ export function FormNewBankAccount({ info = {}, reloadFun }) {
                     ]);
 
                 const banks = Array.isArray(banksResult) ? banksResult : [];
-                const institutions = Array.isArray(institutionsResult)
-                    ? institutionsResult
-                    : [];
                 const ledgerRows = Array.isArray(ledgerResult?.[1])
                     ? ledgerResult[1]
                           :[];
@@ -103,44 +99,16 @@ export function FormNewBankAccount({ info = {}, reloadFun }) {
                     );
                 }
 
-                const institution = institutions.find(
-                    (item) =>
-                        String(item.institution_id) ===
-                        String(bank.institution_id)
-                );
-
-                const institutionCurrencies = Array.isArray(
-                    institution?.operating_currencies
-                )
-                    ? institution.operating_currencies.map((currency) =>
-                          String(currency).toUpperCase()
-                      )
-                    : [];
-
-                const bankCurrencies = Array.isArray(
-                    bank.defaults?.allowed_currencies
-                )
-                    ? bank.defaults.allowed_currencies.map((currency) =>
-                          String(currency).toUpperCase()
-                      )
-                    : institutionCurrencies;
-
-                const availableCurrencies = institutionCurrencies.filter(
-                    (currency) => bankCurrencies.includes(currency)
-                );
-
                 if (isMounted) {
                     setLedgerAccounts(accounts);
-                    setAllowedCurrencies(availableCurrencies);
-
                     const bankPrimaryCurrency = String(
                         bank.defaults?.primary_currency ?? ""
-                    ).toUpperCase();
+                    ).trim().toUpperCase();
 
                     setPrimaryCurrency(
-                        availableCurrencies.includes(bankPrimaryCurrency)
+                        currencyOptions.some((option) => option.value === bankPrimaryCurrency)
                             ? bankPrimaryCurrency
-                            : availableCurrencies[0] ?? ""
+                            : ""
                     );
 
                     setEnabledDocuments(
@@ -148,6 +116,7 @@ export function FormNewBankAccount({ info = {}, reloadFun }) {
                             ? bank.defaults.enabled_documents
                             : []
                     );
+                    setDocumentsCustomized(false);
                 }
             } catch (error) {
                 if (isMounted) {
@@ -169,15 +138,6 @@ export function FormNewBankAccount({ info = {}, reloadFun }) {
         };
     }, [appInfo.company_id, bankId]);
 
-    function handleCurrenciesChange(values) {
-        const currencies = Array.isArray(values) ? values : [];
-        setAllowedCurrencies(currencies);
-
-        if (!currencies.includes(primaryCurrency)) {
-            setPrimaryCurrency(currencies[0] ?? "");
-        }
-    }
-
     async function handleSubmit(event) {
         event.preventDefault();
         setErrorMessage("");
@@ -197,16 +157,8 @@ export function FormNewBankAccount({ info = {}, reloadFun }) {
             return;
         }
 
-        if (allowedCurrencies.length === 0) {
-            setErrorMessage("Selecciona al menos una moneda permitida.");
-            return;
-        }
-
-        if (
-            !primaryCurrency ||
-            !allowedCurrencies.includes(primaryCurrency)
-        ) {
-            setErrorMessage("Selecciona una moneda principal permitida.");
+        if (!currencyOptions.some((option) => option.value === primaryCurrency)) {
+            setErrorMessage("Selecciona una moneda principal.");
             return;
         }
 
@@ -219,7 +171,7 @@ export function FormNewBankAccount({ info = {}, reloadFun }) {
 
         setLoading(true);
 
-        const overrides = enabledDocuments.length
+        const overrides = !inheritsFromBank || documentsCustomized
             ? { enabled_documents: enabledDocuments }
             : {};
 
@@ -230,7 +182,6 @@ export function FormNewBankAccount({ info = {}, reloadFun }) {
                 account_number: accountNumber.trim(),
                 account_id: ledgerAccountId,
                 currency_policy: {
-                    allowed_currencies: allowedCurrencies,
                     primary_currency: primaryCurrency,
                 },
                 inheritance: {
@@ -265,7 +216,7 @@ export function FormNewBankAccount({ info = {}, reloadFun }) {
         <section className="FormNewBankAccount">
             <header className="FormNewBankAccountHeader">
                 <BoldTitle text="Crear cuenta bancaria" />
-                <DescriptionSpan text="Registra una cuenta bancaria y configura su vínculo contable y monedas permitidas." />
+                <DescriptionSpan text="Registra una cuenta bancaria y configura su vínculo contable y moneda principal." />
             </header>
 
             <form onSubmit={handleSubmit}>
@@ -296,31 +247,12 @@ export function FormNewBankAccount({ info = {}, reloadFun }) {
 
                 <div className="FormNewBankAccountField">
                     <SearchinList
-                        title="Monedas permitidas"
-                        placeHolder="Selecciona una o varias monedas"
-                        list={currencyOptions}
-                        value={allowedCurrencies}
-                        action={handleCurrenciesChange}
-                        multiple
-                        keepOpenOnMultiple
-                        disabled={loading || loadingData}
-                    />
-                </div>
-
-                <div className="FormNewBankAccountField">
-                    <SearchinList
                         title="Moneda principal"
                         placeHolder="Selecciona la moneda principal"
-                        list={currencyOptions.filter((currency) =>
-                            allowedCurrencies.includes(currency.value)
-                        )}
+                        list={currencyOptions}
                         value={primaryCurrency}
                         action={setPrimaryCurrency}
-                        disabled={
-                            loading ||
-                            loadingData ||
-                            allowedCurrencies.length === 0
-                        }
+                        disabled={loading || loadingData}
                     />
                 </div>
 
@@ -339,14 +271,14 @@ export function FormNewBankAccount({ info = {}, reloadFun }) {
                 </div>
 
                 <div className="FormNewBankAccountField FormNewBankAccountDocuments">
-                    <SearchinList
+                    <EnabledDocumentsSelector
                         title="Documentos habilitados para esta cuenta"
-                        placeHolder="Selecciona documentos para personalizar la cuenta"
-                        list={documentOptions}
+                        options={documentOptions}
                         value={enabledDocuments}
-                        action={setEnabledDocuments}
-                        multiple
-                        keepOpenOnMultiple
+                        onChange={(documents) => {
+                            setEnabledDocuments(documents);
+                            setDocumentsCustomized(true);
+                        }}
                         disabled={loading || loadingData}
                     />
                 </div>

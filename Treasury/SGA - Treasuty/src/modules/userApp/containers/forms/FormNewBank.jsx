@@ -6,6 +6,7 @@ import { DescriptionSpan } from "../../components/DescriptionSpan";
 import { FormButton } from "../../components/FormButton";
 import { FormInput } from "../../components/FormInput";
 import { SearchinList } from "../../components/SearchInList";
+import { EnabledDocumentsSelector } from "../../components/enabledDocumentsSelector";
 import "./FormNewBank.css";
 
 const documentOptions = [
@@ -225,14 +226,11 @@ export function FormNewBank({ reloadFun }) {
                 </div>
 
                 <div className="FormNewBankField FormNewBankDocuments">
-                    <SearchinList
+                    <EnabledDocumentsSelector
                         title="Documentos habilitados"
-                        placeHolder="Selecciona los documentos permitidos"
-                        list={documentOptions}
+                        options={documentOptions}
                         value={enabledDocuments}
-                        action={setEnabledDocuments}
-                        multiple
-                        keepOpenOnMultiple
+                        onChange={setEnabledDocuments}
                         disabled={loading}
                     />
                 </div>

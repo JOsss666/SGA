@@ -588,6 +588,67 @@ test("rechaza monedas no permitidas por la institución o el banco", async () =>
         /monedas no permitidas/
     );
 });
+
+test("crea una cuenta con una única moneda principal sin exigir listas del banco", async () => {
+    const calls = [];
+    const client = {
+        async query(sql, values) {
+            calls.push({ sql, values });
+            if (sql.includes('FROM "Treasury".banks AS b')) {
+                return {
+                    rows: [{
+                        id: 4,
+                        defaults: { allowed_currencies: ["USD"] },
+                        institution_parametrization: {},
+                    }],
+                };
+            }
+            if (sql.includes('"Ecosystem".contable_accounts')) {
+                return { rows: [{ id: 55 }] };
+            }
+            return {
+                rows: [{
+                    id: 12, bank_id: 4, account_number: "123",
+                    account_id: 55, currency_policy: JSON.parse(values[4]),
+                    overrides: JSON.parse(values[5]), is_active: true,
+                }],
+            };
+        },
+    };
+
+    const account = await createAccount(client, {
+        company_id: 7,
+        bank_id: 4,
+        account_number: "123",
+        account_id: 55,
+        currency_policy: { primary_currency: " cop " },
+    });
+
+    assert.deepEqual(account.currency_policy, {
+        primary_currency: "COP",
+        allowed_currencies: ["COP"],
+    });
+    assert.match(calls.at(-1).sql, /INSERT INTO "Treasury"\.bank_accounts/);
+});
+
+test("rechaza una moneda principal inválida antes de consultar el banco", async () => {
+    const client = {
+        async query() {
+            assert.fail("No debe consultar datos para una moneda inválida.");
+        },
+    };
+
+    await assert.rejects(
+        createAccount(client, {
+            company_id: 7,
+            bank_id: 4,
+            account_number: "123",
+            account_id: 55,
+            currency_policy: { primary_currency: "INVALID" },
+        }),
+        /moneda principal no es válida/
+    );
+});
 test("la cuenta contable puede ser de la empresa o del plan compartido (company_id 0)", async () => {
     const ledgerQueries = [];
 
