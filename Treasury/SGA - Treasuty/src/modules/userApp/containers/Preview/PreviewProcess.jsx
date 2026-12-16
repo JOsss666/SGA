@@ -208,7 +208,7 @@ const getElectronicInvoices = async(docsArray) => {
         }
         } else {
         // 2. Fallback: Si el navegador no lo soporta (ej. navegadores viejos o sin HTTPS)
-        alert("Tu navegador no soporta la función de compartir. Copia el link: " + url);
+        alert("Tu navegador no soporta la función de compartir. Copia el link: " + info.link);
         // Aquí podrías abrir un modal propio o copiar al portapapeles
         }
     };

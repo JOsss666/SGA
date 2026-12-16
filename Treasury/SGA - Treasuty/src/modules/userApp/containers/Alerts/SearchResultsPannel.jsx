@@ -10,6 +10,10 @@ import { FormSelectNewProcess } from "../forms/FormSelectNewProcess";
 import { FormNewClientOrder } from "../forms/FormNewClientOrder";
 import { FormNewCashRecipt } from "../forms/FormNewCashRecipt";
 import { FormNewInvoice } from "../forms/FormNewInvoice";
+import { FormNewFacturationOrder } from "../../components/FormNewFacturationOrder";
+import { FormNewPurchaseOrder } from "../forms/FormNewPurchaseOrder";
+import { FormAccountingAdjustment } from "../forms/formAccountingAdjustment";
+import { FormNewThirdPartyDelegation } from "../forms/FormNewThirdPartyDelegation";
 import { FormNewPurchase } from "../forms/FormNewPurchase";
 import { FormNewENote } from "../forms/FormNewENote";
 import { FormNewUser } from "../forms/FormNewUser";
@@ -230,7 +234,13 @@ export function SearchResultsPannel({searchValue}){
         ...(canCreateDocuments ? [
             {text:'Crear factura de venta', description:'Generar una nueva factura', icon:<i className="fa-solid fa-file-invoice"/>, children:<FormNewInvoice/>},
             {text:'Crear compra', description:'Registrar una factura o documento de compra', icon:<i className="fa-solid fa-cart-shopping"/>, children:<FormNewPurchase/>},
-            {text:'Crear nota débito o crédito', description:'Generar una nota para un documento', icon:<i className="fa-solid fa-note-sticky"/>, children:<FormNewENote/>}
+            {text:'Crear nota débito o crédito', description:'Generar una nota para un documento', icon:<i className="fa-solid fa-note-sticky"/>, children:<FormNewENote/>},
+            {text:'Crear orden de facturación', description:'Registrar una orden de facturación', icon:<i className="bi bi-receipt-cutoff"/>, children:<FormNewFacturationOrder/>},
+            {text:'Crear orden de compra', description:'Registrar una orden de compra', icon:<i className="bi bi-receipt-cutoff"/>, children:<FormNewPurchaseOrder/>},
+            {text:'Crear ajuste contable', description:'Registrar un comprobante contable', icon:<i className="fa-solid fa-scale-balanced"/>, children:<FormAccountingAdjustment/>}
+        ] : []),
+        ...(canCreateDocuments && userConfig?.access?.sections?.reports?.documents?.ThirdPartyDelegation === true ? [
+            {text:'Asignar a proveedor', description:'Registrar una asignación a proveedor', icon:<i className="bi bi-person-bounding-box"/>, children:<FormNewThirdPartyDelegation instnacePreInfo={{}}/>}
         ] : []),
         ...(userConfig?.access?.sections?.users?.overAll && canCreateUsers ? [
             {text:'Crear usuario', description:'Agregar un usuario a la compañía', icon:<i className="fa-solid fa-person-circle-plus"/>, children:<FormNewUser/>}

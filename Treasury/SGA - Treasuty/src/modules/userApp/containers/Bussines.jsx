@@ -34,7 +34,7 @@ export function Bussines(){
     // Functions
 
     const handleNavigate = (path)=>{
-        navigate(`/SGA_management/${params.company_key}/${params.user_key}/myBussines/Bussines/${path}`)
+        navigate(`/SGA_treasury/${params.company_key}/${params.user_key}/myBussines/Bussines/${path}`)
     }
 
     const getBussines = async()=>{

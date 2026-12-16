@@ -36,7 +36,7 @@ export function CostCenters(){
 
     // Functions
     const handleNavigate = (path)=>{
-        navigate(`/SGA_management/${params.company_key}/${params.user_key}/myBussines/costCenters/${path}`)
+        navigate(`/SGA_treasury/${params.company_key}/${params.user_key}/myBussines/costCenters/${path}`)
     }
 
     const filterOptions = (value) => {

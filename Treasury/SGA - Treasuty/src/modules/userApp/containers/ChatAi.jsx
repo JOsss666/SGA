@@ -1,16 +1,30 @@
 
-import { forwardRef, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ButtonMenu } from '../components/ButtonMenu'
 import './ChatAi.css'
-import {getAttached, postInfo, formatDate, moneyFormat} from '../../../utils/functions'
-import { AI_AGENTS, DOCUMENT_ACCEPTED_EXTENSIONS, DOCUMENT_MAX_BYTES, listAgents, listModels, streamAgentPrompt, readDocument, listConversations, createConversation, getConversationMessages } from '../../../services/aiPromptService';
+import {getAttached, postInfo} from '../../../utils/functions'
+import { AI_AGENTS, listAgents, listModels, streamAgentPrompt, readDocument, listConversations, createConversation, getConversationMessages } from '../../../services/aiPromptService';
 import { useAiAssistant, useAppInfo, useNotifications } from '../../../context/context';
 import { ChatMessage } from '../components/ChatMessage';
-import { MainTitleAi } from '../components/ChatAiComponents/MainTitleAi';
 import { ChatComposer } from '../components/ChatAiComponents/ChatComposer';
 import { AiAddHandler } from '../components/ChatAiComponents/AiAddHandler';
 import { AgentsSelector } from '../components/ChatAiComponents/AgentsSelector';
+import { ChatsAiMenu } from '../components/ChatAiComponents/ChatsAiMenu';
+import { ChatAiDropdown } from '../components/ChatAiComponents/chatAiDropdown';
 import { buildAiAttachmentContext } from '../components/ChatAiComponents/aiAttachmentContext';
+import { buildSearchGroups } from '../components/ChatAiComponents/chatSearchResults';
+import {
+    ANY_ACCEPT,
+    IMAGE_ACCEPT,
+    IMAGE_EXTENSIONS,
+    formatFileSize,
+    getExtension,
+    getFileAttachmentId,
+    getFileIcon,
+    hasDraggedFiles,
+    normalizePastedFile,
+    validateAttachmentFile
+} from '../components/ChatAiComponents/attachmentFiles';
 import { ToolActivity, TypingIndicator } from '../components/ChatAiComponents/ToolActivity';
 import { stripAgentDebugMarker } from '../components/ChatAiComponents/agentText';
 import { ChatActionsContext } from '../components/ChatAiComponents/chatActionsContext';
@@ -82,511 +96,6 @@ const AI_TIER_OPTIONS = [
     { text:'Razonamiento', value:'think', description:'Dedica más capacidad a analizar la solicitud.', icon:'fa-lightbulb' },
     { text:'Pro', value:'pro', description:'Usa el perfil configurado para tareas exigentes.', icon:'fa-graduation-cap' }
 ];
-
-
-// Debe coincidir con DOCUMENT_MIME_BY_EXTENSION del backend (systemAIController).
-const IMAGE_EXTENSIONS = Object.freeze(['png', 'jpg', 'jpeg']);
-const IMAGE_ACCEPT = 'image/png,image/jpeg';
-const ANY_ACCEPT = DOCUMENT_ACCEPTED_EXTENSIONS.map(extension => `.${extension}`).join(',');
-
-const MIME_EXTENSION = { 'image/png': 'png', 'image/jpeg': 'jpg' };
-
-const FILE_ICONS = {
-    pdf: 'fa-file-pdf',
-    csv: 'fa-file-csv',
-    md: 'fa-file-lines',
-    png: 'fa-file-image',
-    jpg: 'fa-file-image',
-    jpeg: 'fa-file-image'
-};
-
-const getExtension = name => (name?.includes('.') ? name.split('.').pop().toLowerCase() : '');
-
-const getFileIcon = extension => FILE_ICONS[extension] || 'fa-file';
-
-const formatFileSize = bytes => {
-    if (!Number.isFinite(bytes)) return '';
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-};
-
-const getFileAttachmentId = file => `file:${file.name}:${file.size}:${file.lastModified}`;
-
-/**
- * Valida un archivo antes de subirlo. Devuelve el motivo del rechazo o null.
- */
-const validateAttachmentFile = file => {
-    const extension = getExtension(file.name);
-    if (!DOCUMENT_ACCEPTED_EXTENSIONS.includes(extension)) {
-        return `«${file.name}» no es compatible. Usa ${DOCUMENT_ACCEPTED_EXTENSIONS.join(', ').toUpperCase()}.`;
-    }
-    if (file.size > DOCUMENT_MAX_BYTES) {
-        return `«${file.name}» pesa ${formatFileSize(file.size)}; el máximo es ${formatFileSize(DOCUMENT_MAX_BYTES)}.`;
-    }
-    if (file.size === 0) return `«${file.name}» está vacío.`;
-    return null;
-};
-
-/**
- * Las capturas pegadas llegan como "image.png" (o sin extensión). Se les da un
- * nombre único y legible para que no colisionen entre sí.
- */
-const normalizePastedFile = (file, index = 0) => {
-    const extension = getExtension(file.name) || MIME_EXTENSION[file.type];
-    const isGeneric = !file.name || /^image\.\w+$/i.test(file.name) || !getExtension(file.name);
-    if (!isGeneric || !extension) return file;
-    const now = new Date();
-    const stamp = [now.getHours(), now.getMinutes(), now.getSeconds()]
-        .map(part => String(part).padStart(2, '0'))
-        .join('');
-    const suffix = index > 0 ? `-${index + 1}` : '';
-    return new File([file], `captura-${stamp}${suffix}.${extension}`, {
-        type: file.type,
-        lastModified: Date.now() + index
-    });
-};
-
-const hasDraggedFiles = event => Array.from(event.dataTransfer?.types || []).includes('Files');
-
-
-// Mismas categorías y textos que SearchResultsPannel (búsqueda global), para
-// que «/» liste los resultados con el mismo vocabulario.
-const CATEGORY_INFO = {
-    thirdParties: { title: 'Terceros', badge: 'Tercero', icon: 'fa-user' },
-    documents: { title: 'Documentos', badge: 'Documento', icon: 'fa-file-lines' },
-    electronicDocuments: { title: 'Documentos electrónicos', badge: 'Doc. electrónico', icon: 'fa-file-invoice' },
-    processes: { title: 'Procesos', badge: 'Proceso', icon: 'fa-diagram-project' },
-    transactions: { title: 'Transacciones', badge: 'Transacción', icon: 'fa-arrow-right-arrow-left' },
-    accounts: { title: 'Cuentas', badge: 'Cuenta', icon: 'fa-book-bookmark' }
-};
-
-const CATEGORY_ORDER = ['thirdParties', 'documents', 'processes', 'electronicDocuments', 'transactions', 'accounts'];
-
-const THIRD_PARTY_TYPES = {
-    client: 'Cliente',
-    supplier: 'Proveedor',
-    employee: 'Empleado',
-    contractor: 'Contratista',
-    partner: 'Socio',
-    other: 'Otro',
-    both: 'Cliente y Proveedor'
-};
-
-const DOCUMENT_TYPES = {
-    'Sell Invoice': 'Factura de venta',
-    'Institutional Sell Invoice': 'Factura de venta institucional',
-    'Purchase Invoice': 'Factura de compra',
-    'Purchase Document': 'Documento de compra',
-    'Purchase Order': 'Orden de compra',
-    'Equivalent Purchase Document': 'Documento equivalente de compra',
-    'Cash Recipt': 'Recibo de caja',
-    'Client Order': 'Orden de cliente',
-    'Credit Note': 'Nota crédito',
-    'Debit Note': 'Nota débito',
-    'Accounting Recipt': 'Comprobante contable',
-    'Transaction': 'Transacción'
-};
-
-const joinText = (...parts) => parts
-    .map(part => (part == null ? '' : String(part).trim()))
-    .filter(Boolean)
-    .join(' · ');
-
-const personName = (names, lastNames) => `${names ?? ''} ${lastNames ?? ''}`.trim();
-const money = value => (value == null || value === '' ? '' : `$ ${moneyFormat(value)}`);
-const date = value => (value ? formatDate(value, true) : '');
-
-const describeResult = (category, result) => {
-    switch (category) {
-        case 'thirdParties': return {
-            title: personName(result.names, result.lastNames) || result.indentification_number,
-            description: joinText(THIRD_PARTY_TYPES[result.type] ?? result.type, result.indentification_number, result.mail)
-        };
-        case 'documents': return {
-            title: joinText(DOCUMENT_TYPES[result.document_type] ?? result.document_type, result.ownSerial ? `#${result.ownSerial}` : result.electronicNumber),
-            description: joinText(personName(result.thirdPartyNames, result.thirdPartyLastNames), money(result.total), date(result.created_at), result.description)
-        };
-        case 'electronicDocuments': return {
-            title: joinText(result.number, DOCUMENT_TYPES[result.document_type] ?? result.document_type),
-            description: joinText(personName(result.thirdPartyNames, result.thirdPartyLastNames), result.ownSerial ? `#${result.ownSerial}` : '', date(result.created_at))
-        };
-        case 'processes': return {
-            title: joinText(result.processCode, result.ownSerial ? `#${result.ownSerial}` : ''),
-            description: joinText(personName(result.thirdPartyNames, result.thirdPartyLastNames), money(result.totalValue), date(result.created_at), result.processDescription)
-        };
-        case 'transactions': return {
-            title: joinText(DOCUMENT_TYPES[result.doc_type] ?? result.doc_type, money(result.total)),
-            description: joinText(result.conceptName, personName(result.thirdPartyNames, result.thirdPartyLastNames), date(result.doc_date ?? result.created_at))
-        };
-        case 'accounts': return {
-            title: joinText(result.code, result.name),
-            description: 'Cuenta contable'
-        };
-        default: return {
-            title: result.name ?? result.description ?? String(result.id ?? ''),
-            description: ''
-        };
-    }
-};
-
-/**
- * Convierte la respuesta de POST /search ([{title, results}]) en grupos del
- * menú «/». Cada opción adjunta el registro encontrado como contexto.
- */
-const buildSearchGroups = (categories, onSelect) => (Array.isArray(categories) ? categories : [])
-    .filter(category => CATEGORY_INFO[category?.title] && category.results?.length)
-    .sort((a, b) => CATEGORY_ORDER.indexOf(a.title) - CATEGORY_ORDER.indexOf(b.title))
-    .map(category => {
-        const info = CATEGORY_INFO[category.title];
-        return {
-            title: info.title,
-            remote: true,
-            options: category.results.map((result, index) => {
-                const { title, description } = describeResult(category.title, result);
-                return {
-                    key: `${category.title}:${result.id ?? index}`,
-                    title: title || info.badge,
-                    description,
-                    icon: info.icon,
-                    action: () => onSelect({
-                        id: `record:${category.title}:${result.id ?? `${title}-${index}`}`,
-                        label: title || info.badge,
-                        badge: info.badge,
-                        icon: info.icon,
-                        category: category.title,
-                        record: result
-                    })
-                };
-            })
-        };
-    });
-
-
-
-function ChatAiOption({
-    children,
-    label,
-    action,
-    active,
-    disabled = false
-}){
-    return(
-        <button
-            type="button"
-            className={`ChatAiOption ${active ? 'activeChatAiOption' : ''}`}
-            onClick={action}
-            disabled={disabled}
-            aria-pressed={active === undefined ? undefined : active}
-            title={label}
-        >
-            {children}
-            <span>{label}</span>
-        </button>
-    )
-}
-
-
-function ChatAiDropdown({
-    label,
-    value,
-    options = [],
-    onChange,
-    variant = 'default',
-    hint = ''
-}){
-    const [open, setOpen] = useState(false);
-    const [placement, setPlacement] = useState('bottom');
-    const rootRef = useRef();
-    const triggerRef = useRef();
-    const menuRef = useRef();
-    const optionRefs = useRef([]);
-    const menuId = `chatAiDropdown-${useId().replaceAll(':', '')}`;
-    const selectedOption = options.find(option => option.value === value) || options[0];
-
-    useLayoutEffect(() => {
-        if (!open) return undefined;
-
-        const updatePlacement = () => {
-            const trigger = triggerRef.current;
-            const menu = menuRef.current;
-            if (!trigger || !menu) return;
-
-            const triggerRect = trigger.getBoundingClientRect();
-            const menuHeight = menu.getBoundingClientRect().height;
-            let clipTop = 0;
-            let clipBottom = window.innerHeight;
-            let ancestor = rootRef.current?.parentElement;
-
-            while (ancestor && ancestor !== document.body) {
-                const overflowY = window.getComputedStyle(ancestor).overflowY;
-                if (['auto', 'scroll', 'hidden', 'clip'].includes(overflowY)) {
-                    const bounds = ancestor.getBoundingClientRect();
-                    const innerTop = bounds.top + ancestor.clientTop;
-                    clipTop = Math.max(clipTop, innerTop);
-                    clipBottom = Math.min(clipBottom, innerTop + ancestor.clientHeight);
-                }
-                ancestor = ancestor.parentElement;
-            }
-
-            const gap = 8;
-            const spaceAbove = Math.max(0, triggerRect.top - clipTop);
-            const spaceBelow = Math.max(0, clipBottom - triggerRect.bottom);
-            const fitsAbove = spaceAbove >= menuHeight + gap;
-            const fitsBelow = spaceBelow >= menuHeight + gap;
-
-            if (fitsBelow || (!fitsAbove && spaceBelow >= spaceAbove)) {
-                setPlacement('bottom');
-            } else {
-                setPlacement('top');
-            }
-        };
-
-        updatePlacement();
-        window.addEventListener('resize', updatePlacement);
-        window.addEventListener('scroll', updatePlacement, true);
-
-        const resizeObserver = typeof ResizeObserver === 'undefined'
-            ? null
-            : new ResizeObserver(updatePlacement);
-        if (resizeObserver && triggerRef.current && menuRef.current) {
-            resizeObserver.observe(triggerRef.current);
-            resizeObserver.observe(menuRef.current);
-        }
-
-        return () => {
-            window.removeEventListener('resize', updatePlacement);
-            window.removeEventListener('scroll', updatePlacement, true);
-            resizeObserver?.disconnect();
-        };
-    }, [open, options.length, selectedOption?.value]);
-
-    useEffect(() => {
-        if (!open) return undefined;
-
-        const closeOnOutsideClick = event => {
-            if (!rootRef.current?.contains(event.target)) setOpen(false);
-        };
-        document.addEventListener('pointerdown', closeOnOutsideClick);
-        optionRefs.current[options.findIndex(option => option.value === selectedOption?.value)]?.focus();
-
-        return () => document.removeEventListener('pointerdown', closeOnOutsideClick);
-    }, [open, options, selectedOption?.value]);
-
-    const focusOption = index => {
-        const count = options.length;
-        if (!count) return;
-        const nextIndex = (index + count) % count;
-        optionRefs.current[nextIndex]?.focus();
-    };
-
-    const handleMenuKeyDown = event => {
-        const currentIndex = optionRefs.current.indexOf(document.activeElement);
-        if (event.key === 'Escape') {
-            event.preventDefault();
-            event.stopPropagation();
-            setOpen(false);
-            triggerRef.current?.focus();
-        } else if (event.key === 'ArrowDown') {
-            event.preventDefault();
-            focusOption(currentIndex + 1);
-        } else if (event.key === 'ArrowUp') {
-            event.preventDefault();
-            focusOption(currentIndex - 1);
-        } else if (event.key === 'Home') {
-            event.preventDefault();
-            focusOption(0);
-        } else if (event.key === 'End') {
-            event.preventDefault();
-            focusOption(options.length - 1);
-        }
-    };
-
-    const selectOption = option => {
-        onChange?.(option.value);
-        setOpen(false);
-        requestAnimationFrame(() => triggerRef.current?.focus());
-    };
-
-    if (!selectedOption) return null;
-
-    return(
-        <div className={`chatAiDropdown ${variant === 'compact' ? 'compactChatAiDropdown' : ''} ${variant === 'inline' ? 'inlineChatAiDropdown' : ''}`} ref={rootRef}>
-            <span className="chatAiDropdownLabel">{label}</span>
-            <button
-                ref={triggerRef}
-                type="button"
-                className="chatAiDropdownTrigger"
-                aria-label={`${label}: ${selectedOption.text}${hint ? ` · ${hint}` : ''}`}
-                aria-haspopup="menu"
-                aria-expanded={open}
-                aria-controls={menuId}
-                onClick={() => setOpen(current => !current)}
-                onKeyDown={event => {
-                    if (event.key === 'ArrowDown' && !open) {
-                        event.preventDefault();
-                        setOpen(true);
-                    }
-                }}
-            >
-                <span className="chatAiDropdownSelected">
-                    {selectedOption.image
-                        ? <img className={`chatAiDropdownImage ${selectedOption.imageVariant === 'logo' ? 'chatAiDropdownLogo' : ''}`} src={selectedOption.image} alt="" aria-hidden="true"/>
-                        : selectedOption.icon && <i className={`fa-solid ${selectedOption.icon}`} aria-hidden="true"/>}
-                    <span className="chatAiDropdownSelectedCopy">
-                        <strong>{selectedOption.text}</strong>
-                        {hint && <span className="chatAiDropdownHint">{hint}</span>}
-                    </span>
-                </span>
-                <i className={`fa-solid ${open ? 'fa-chevron-up' : 'fa-chevron-down'} chatAiDropdownChevron`} aria-hidden="true"/>
-            </button>
-
-            {open && (
-                <div
-                    ref={menuRef}
-                    id={menuId}
-                    className={`chatAiDropdownOptions ${placement === 'top' ? 'chatAiDropdownOptionsTop' : ''}`}
-                    role="menu"
-                    aria-label={label}
-                    onKeyDown={handleMenuKeyDown}
-                >
-                    {options.map((option, index) => {
-                        const isSelected = option.value === selectedOption.value;
-                        return (
-                            <button
-                                ref={node => { optionRefs.current[index] = node; }}
-                                key={option.value}
-                                type="button"
-                                className={`chatAiDropdownOption ${isSelected ? 'selectedChatAiDropdownOption' : ''}`}
-                                role="menuitemradio"
-                                aria-checked={isSelected}
-                                onClick={() => selectOption(option)}
-                            >
-                                {option.image
-                                    ? <img className={`chatAiDropdownImage ${option.imageVariant === 'logo' ? 'chatAiDropdownLogo' : ''}`} src={option.image} alt="" aria-hidden="true"/>
-                                    : option.icon && <i className={`fa-solid ${option.icon}`} aria-hidden="true"/>}
-                                <span className="chatAiDropdownOptionCopy">
-                                    <strong>{option.text}</strong>
-                                    {option.description && <small>{option.description}</small>}
-                                </span>
-                                {isSelected && <i className="fa-solid fa-check chatAiDropdownCheck" aria-hidden="true"/>}
-                            </button>
-                        );
-                    })}
-                </div>
-            )}
-        </div>
-    );
-}
-
-
-const ChatsAiMenu = forwardRef(function ChatsAiMenu({
-    currentAgentId,
-    currentTier,
-    currentModelId = '',
-    conversations = [],
-    conversationId,
-    loadingConversations,
-    busy,
-    onSelectConversation,
-    agents = [],
-    tiers = [],
-    models = [],
-    onNewChat,
-    onSelectTier,
-    onSelectModel,
-    onClose
-}, ref){
-    const currentAgent = agents.find(agent => agent.value === currentAgentId);
-
-    return(
-        <aside
-            ref={ref}
-            id="chats-ai-menu"
-            className="ChatsAiMenu"
-            aria-label="Menú de chats del asistente"
-        >
-            <header className="ChatsAiMenuHeader">
-                <div className="ChatsAiMenuBrand">
-                    <strong>SGA 360 | Copilot </strong>
-                </div>
-                <div className="headeroptions">
-                    <button
-                        type="button"
-                        className="buttonHeader ChatsAiMenuClose"
-                        aria-label="Buscar en los chats"
-                        title='Buscar en los chats'
-                        onClick={onClose}
-                    >
-                        <i className="bi bi-search"/>
-                    </button>
-                    <button
-                        type="button"
-                        className="buttonHeader ChatsAiMenuClose"
-                        aria-label="Cerrar menú de chats"
-                        title='Cerrar menú de chats'
-                        onClick={onClose}
-                    >
-                        <i className="fa-solid fa-xmark" aria-hidden="true"/>
-                    </button>
-                </div>
-            </header>
-
-            <div className="ChatsAiMenuContent">
-
-                <section className="ChatsAiMenuSection" aria-labelledby="chats-ai-settings-title">
-                    <ChatAiDropdown
-                        label="Modelo de IA"
-                        value={currentModelId}
-                        options={models}
-                        onChange={onSelectModel}
-                    />
-                    <ChatAiDropdown
-                        label="Modo de uso"
-                        value={currentTier}
-                        options={tiers}
-                        onChange={onSelectTier}
-                    />
-                </section>
-
-                <div className="quickOptions">
-                    <ChatAiOption label="Chat nuevo" action={onNewChat}>
-                        <i className="fa-solid fa-plus" aria-hidden="true"/>
-                    </ChatAiOption>
-
-                    <ChatAiOption label="Solicitar ayuda" action={onNewChat}>
-                        <i className="bi bi-question-lg"/>
-                    </ChatAiOption>
-
-                    <ChatAiOption label="Reportar problema" action={onNewChat}>
-                        <i className="bi bi-flag"/>
-                    </ChatAiOption>
-                </div>
-
-                <section className="ChatsAiMenuSection" aria-labelledby="chats-ai-current-title">
-                    <h2 id="chats-ai-current-title">Conversaciones</h2>
-                    {loadingConversations && <p className="ChatsAiMenuEmpty">Cargando conversaciones…</p>}
-                    {!loadingConversations && conversations.length === 0 && <p className="ChatsAiMenuEmpty">Aún no tienes conversaciones guardadas.</p>}
-                    {conversations.map(conversation => (
-                        <ChatAiOption key={conversation.id}
-                            label={conversation.title || 'Chat sin título'}
-                            active={String(conversation.id) === String(conversationId)}
-                            disabled={busy}
-                            action={() => onSelectConversation(conversation.id)}>
-                            <i className="fa-regular fa-message" aria-hidden="true"/>
-                        </ChatAiOption>
-                    ))}
-                </section>
-
-            </div>
-
-            <footer className="ChatsAiMenuFooter">
-                <i className="fa-solid fa-circle-check" aria-hidden="true"/>
-                <span>{currentAgent?.text || 'Asistente de SGA360'}</span>
-            </footer>
-        </aside>
-    );
-});
 
 export function ChatAi({visible}){
     const {
@@ -1384,9 +893,31 @@ export function ChatAi({visible}){
         setVisibleChatsMenu(false);
     };
 
+    const isEmpty = !loadingConversation && chat.length === 0;
+    const firstName = String(userInfo?.user_name ?? '').trim().split(/\s+/)[0];
+    const agentSelector = (
+        <AgentsSelector
+            onChange={setSelectedAgentId}
+            options={agentOptions}
+            value={selectedAgentId}
+            disabled={loading}
+            showChevron={isEmpty}
+        />
+    );
+    const modelSelector = (
+        <ChatAiDropdown
+            label="Modelo de IA"
+            value={selectedModelId}
+            options={modelOptions}
+            onChange={setSelectedModelId}
+            hint={TIER_SHORT_LABELS[tier]}
+            variant="inline"
+        />
+    );
+
     return(
         <div
-            className={`ChatAi ${visible? 'appearChatAi':'desapearChatAi'}`}
+            className={`ChatAi ${visible? 'appearChatAi':'desapearChatAi'} ${isEmpty ? 'chatAiEmpty' : ''}`}
             onDragEnter={handleDragEnter}
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
@@ -1466,29 +997,10 @@ export function ChatAi({visible}){
                     )}
                 </div>
             )}
-            {!loadingConversation && chat.length == 0 && (
-                <div className={`noChatIMg`}>
-                    <img src="https://cdnmain.sga360.co/static/ChatGPT_Image_29_sept_2025_16_21_31_shjyfv.webp" alt="" />
-                    <div className="mainChatWelcome">
-                        <span>😎 Hola {userInfo.user_name}</span>
-                        <MainTitleAi text={`¿ Listo para empezar ?`}/>
-                        <div className="chatSuggestions">
-                            {SUGGESTIONS.map(suggestion => (
-                                <button
-                                    type="button"
-                                    key={suggestion.text}
-                                    onClick={()=>{
-                                        setSearchVal(suggestion.text);
-                                        composerRef.current?.focus();
-                                    }}
-                                >
-                                    <i className={`fa-solid ${suggestion.icon}`}/>
-                                    {suggestion.text}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-                </div>
+            {isEmpty && (
+                <h2 className="chatAiWelcomeHeading">
+                    {firstName ? `¿Qué sigue, ${firstName}?` : '¿Qué sigue?'}
+                </h2>
             )}
 
             <div className={`chatAiInput ${chat.length >0 ? 'fullWidthChat':''}`}>
@@ -1519,7 +1031,7 @@ export function ChatAi({visible}){
                     onSubmit={sendAiPrompt}
                     disabled={disabled || loadingConversation}
                     maxLength={MAX_PROMPT_CHARACTERS}
-                    placeholder={'Pregunta lo que necesites'}
+                    placeholder={isEmpty ? 'Describe una tarea o haz una pregunta' : 'Pregunta lo que necesites'}
                     attachments={attached}
                     onRemoveAttachment={deleteAttached}
                     onRetryAttachment={retryAttachment}
@@ -1527,22 +1039,14 @@ export function ChatAi({visible}){
                     canSubmit={canSendPrompt}
                 />
                 <div className="toolsOptions">
-                    <ButtonMenu onClick={openAddOptions} noRotate={true} title={'Agregar'}><i className="fa-solid fa-plus"/></ButtonMenu>
-                    <AgentsSelector
-                        onChange={setSelectedAgentId}
-                        options={agentOptions}
-                        value={selectedAgentId}
-                        disabled={loading}
-                    />
+                    {isEmpty
+                        ? <button type="button" className="chatEmptyAddButton" aria-label="Agregar" onClick={openAddOptions}>
+                            <i className="fa-solid fa-plus" aria-hidden="true"/>
+                        </button>
+                        : <ButtonMenu onClick={openAddOptions} noRotate={true} title={'Agregar'}><i className="fa-solid fa-plus"/></ButtonMenu>}
+                    {!isEmpty && agentSelector}
                     <div className="rightAlOptions">
-                        <ChatAiDropdown
-                            label="Modelo de IA"
-                            value={selectedModelId}
-                            options={modelOptions}
-                            onChange={setSelectedModelId}
-                            hint={TIER_SHORT_LABELS[tier]}
-                            variant="inline"
-                        />
+                        {!isEmpty && modelSelector}
                         <button
                             type="button"
                             className="chatAiIconButton"
@@ -1576,6 +1080,30 @@ export function ChatAi({visible}){
                     </div>
                 </div>
             </div>
+            {isEmpty && (
+                <div className="chatEmptyPreferences">
+                    {agentSelector}
+                    {modelSelector}
+                </div>
+            )}
+            {isEmpty && (
+                <div className="chatSuggestions" role="group" aria-label="Acciones sugeridas">
+                    {SUGGESTIONS.map(suggestion => (
+                        <button
+                            type="button"
+                            key={suggestion.text}
+                            title={suggestion.text}
+                            onClick={() => {
+                                setSearchVal(suggestion.text);
+                                composerRef.current?.focus();
+                            }}
+                        >
+                            <i className={`fa-solid ${suggestion.icon}`} aria-hidden="true"/>
+                            <span>{suggestion.text}</span>
+                        </button>
+                    ))}
+                </div>
+            )}
             {/* Fuera del panel desplegable: si se desmonta antes de que el
                 usuario elija el archivo, el evento change nunca llega. */}
             <input type="file" hidden ref={fileInput} onChange={handleFilesSelected}/>

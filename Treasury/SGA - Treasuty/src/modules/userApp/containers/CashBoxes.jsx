@@ -41,7 +41,7 @@ export function CashBoxes(){
     }
 
     const handleNavigate = (path)=>{
-        navigate(`/SGA_management/${params.company_key}/${params.user_key}/cashBoxes/${path}`);
+        navigate(`/SGA_treasury/${params.company_key}/${params.user_key}/cashBoxes/${path}`);
     }
 
     useEffect(()=>{

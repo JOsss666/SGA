@@ -3,6 +3,7 @@ import Papa from 'papaparse';
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
+import domtoimage from "dom-to-image-more";
 import QRCode from 'qrcode';
 import JsBarcode from 'jsbarcode';
 import ExcelJS from 'exceljs';

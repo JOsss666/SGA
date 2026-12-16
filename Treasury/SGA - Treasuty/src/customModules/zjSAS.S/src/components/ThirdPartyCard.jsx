@@ -7,7 +7,7 @@ export function ThirdPartyCard({ info, onCardClick }) {
 
     const handleButtonClick = (e, action) => {
         e.stopPropagation();
-        console.log(`${action} clicked for:`, thirdParty.id);
+        console.log(`${action} clicked for:`, info.id);
     };
 
 

@@ -4,7 +4,7 @@ import { copyToClipBoard } from '../../../utils/functions';
 import { TextMessage } from './ChatBubbleTypes/TextMessage';
 import { VoiceMessage } from './ChatBubbleTypes/VoiceMessage';
 import { LinkPreviewMessage } from './ChatBubbleTypes/LinkPreviewMessage';
-import { AttachmentCard } from './AttachedCard';
+import { AttachmentCard } from './ChatAiComponents/AttachmentCard';
 import './ChatMessage.css'
 
 export function ChatMessage({info,onRetry}){

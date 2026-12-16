@@ -10,7 +10,7 @@ export function SuspendedAccount(){
     const navigate = useNavigate();
 
     const handleRedirect = ()=>{
-        navigate(`/SGA_management/login`)
+        navigate(`/SGA_treasury/login`)
     }
 
     return(

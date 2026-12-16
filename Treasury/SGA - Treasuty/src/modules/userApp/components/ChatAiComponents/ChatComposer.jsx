@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useRef } from 'react';
-import { AttachmentCard } from '../AttachedCard';
+import { AttachmentCard } from './AttachmentCard';
 import './ChatComposer.css';
 
 const MAX_HEIGHT_VH = 18;

@@ -16,7 +16,7 @@ export function RowTableUsers({info,onClick,reloadFun}){
     const params = useParams();
 
     const handlenavigate = ()=>{
-        navigate(`/SGA_management/${params.company_key}/${params.user_key}/users/${info.user_id}`)
+        navigate(`/SGA_treasury/${params.company_key}/${params.user_key}/users/${info.user_id}`)
     }
 
     const deleteUser = async()=>{

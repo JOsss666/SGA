@@ -428,7 +428,7 @@ export function AppInfoProvider({children}){
     const navigate = useNavigate();
 
     const handleRedirect = ()=>{
-        navigate('/SGA_treasury/logIn')
+        navigate('/SGA_treasury/login')
     }
 
     const handleNavigate = (path)=>{
@@ -576,7 +576,8 @@ export function AppInfoProvider({children}){
         },[userConfig])
 
     useEffect(()=>{
-        if(location.pathname != '/SGA_management/logIn' && location.pathname != '/SGA_management/SignUp' && location.pathname != '/'){
+        const routeSegments = location.pathname.split('/').filter(Boolean);
+        if (routeSegments[0] === 'SGA_treasury' && routeSegments.length >= 3) {
             getAppData();
         }
     },[])

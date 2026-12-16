@@ -11,7 +11,7 @@ export function Services(){
     const params = useParams(); 
 
     const handleNavigate = (path)=>{
-        navigate(`/SGA_management/${params.company_key}/${params.user_key}/services/${path}`)
+        navigate(`/SGA_treasury/${params.company_key}/${params.user_key}/services/${path}`)
     }
 
     const [services,setServices] = useState([

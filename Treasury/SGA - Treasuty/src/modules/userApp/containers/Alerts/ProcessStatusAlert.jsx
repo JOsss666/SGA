@@ -1,11 +1,18 @@
 import { useEffect, useState, useMemo } from "react";
 import { BoldTitle } from "../../components/BoldTitle";
 import './ProcessStatusAlert.css'
-import { postInfo } from "../../../../utils/functions";
+import { postInfo, documentTypeName } from "../../../../utils/functions";
 import { useAlert, useAppInfo, useNotifications } from "../../../../context/context";
 import { FormInput } from "../../components/FormInput";
 import { LoadingSpace } from "../LoadingSpace";
 import { SelectTpeNewDoc } from "../forms/SelectTypeNewDoc";
+import { DocumentPreview } from "./DocumentPreview";
+import { FormNewThirdPartyDelegation } from "../forms/FormNewThirdPartyDelegation";
+import { SubProcessCard } from "../../components/SubProcessCard";
+
+// Un paso que pide factura de venta también se cumple con la institucional.
+const matchesDocType = (documentType, requiredType) => documentType === requiredType
+    || (requiredType === 'Sell Invoice' && documentType === 'Institutional Sell Invoice');
 
 export function ProcessStatusAlert({instance_id,reloadFun}){
 
@@ -60,7 +67,6 @@ export function ProcessStatusAlert({instance_id,reloadFun}){
             company_id:appInfo.company_id,
             id:instance_id
         })
-        console.log(res);
         if(res[0]){
             setInfo(res[1][0])
             await getProcessState();
@@ -111,7 +117,7 @@ export function ProcessStatusAlert({instance_id,reloadFun}){
         const allRequirementsMet = step.required_docs.every(req => {
             // Contamos cuántos documentos adjuntos coinciden con el docType requerido
             const attachedCount = step.attached_Docs?.filter(
-                attached => attached.document_type === req.docType
+                attached => matchesDocType(attached.document_type, req.docType)
             ).length || 0;
 
             // El requerimiento se cumple si la cantidad adjunta es >= al mínimo
@@ -134,15 +140,22 @@ export function ProcessStatusAlert({instance_id,reloadFun}){
     const advanceNextStep = async()=>{
         setDisabled(true);
         setLoading(true);
-        let res = await postInfo('/process/nextProcessStep',{
-            company_id:appInfo.company_id,
-            user_id:userInfo.user_id,
-            instance_id:info.id,
-            previous_step:currentStepData.id,
-            next_step:nextStepData.id,
-            user_roll:userInfo.role,
-            description
-        })
+        let res;
+        try{
+            res = await postInfo('/process/nextProcessStep',{
+                company_id:appInfo.company_id,
+                user_id:userInfo.user_id,
+                instance_id:info.id,
+                previous_step:currentStepData.id,
+                next_step:nextStepData.id,
+                user_roll:userInfo.role,
+                description
+            })
+        }catch(error){
+            // postInfo rechaza las respuestas HTTP de error y los fallos de red.
+            console.error('Error al avanzar el proceso:',error);
+            res = {success:false,error:error?.error || error?.message || 'No fue posible avanzar el proceso.'};
+        }
         if(res.success){
             addNotification({
                 type:'aproved',
@@ -199,7 +212,7 @@ export function ProcessStatusAlert({instance_id,reloadFun}){
                 ? true
                 : step.required_docs.every(req => {
                     const count = attached.filter(
-                        d => d.document_type === req.docType
+                        d => matchesDocType(d.document_type, req.docType)
                     ).length;
                     return count >= req.min;
                 });
@@ -295,6 +308,9 @@ export function ProcessStatusAlert({instance_id,reloadFun}){
                                                     </time>
                                                 </div>
                                             )}
+                                            {element.subprocesses?.map(child => (
+                                                <SubProcessCard info={child} reloadFun={getInstanceInfo}/>
+                                            ))}
                                             {(element.isCompleted || element.isActual) && !element.advancement && (
                                                 <span className="noAdvancementInfo">Sin registro de avance</span>
                                             )}
@@ -302,20 +318,35 @@ export function ProcessStatusAlert({instance_id,reloadFun}){
                                                 element.required_docs?.map((req, i) => (
                                                     <span key={i}className="requiredDocAlert" onClick={()=>{
                                                         console.log(`Abriendo formulario para: ${req.docType}`)
-                                                        popInAlert(<SelectTpeNewDoc docType={req.docType} info={{
-                                                            instance_id:info.id
+                                                        popInAlert(<SelectTpeNewDoc docType={req.docType} reloadFun={getInstanceInfo} info={{
+                                                            instance_id:info.id,
+                                                            step_id: element.id,
+                                                            // Tercero de la instancia: el paramDoc lo fija como cliente y oculta el campo.
+                                                            thirdParty_id: info.thirdParty_id,
+                                                            // Plantilla concreta exigida por el paso (para el paramDoc).
+                                                            paramdoc_id: req.paramdoc_id
                                                         }}/>)
                                                     }}>
                                                         <i className="fa-solid fa-triangle-exclamation"/>
-                                                        Requiere al menos {req.min} {req.docType}
+                                                        Requiere al menos {req.min} {documentTypeName(req.docType)}
                                                     </span>
                                                 ))}
                                             {element.attached_Docs.map((doc, i) => (
                                                 <span key={i} className="attachedDoc" onClick={()=>{
-                                                    window.open(`https://facturation.sga360.co/preview/Document/${appInfo.company_key}/${doc.doc_id}`,'_blank','noopener,noreferrer')
+                                                    const isAssignedDocument = doc.document_type === 'ThirdParty Delegation';
+                                                    popInAlert(isAssignedDocument
+                                                        ? <FormNewThirdPartyDelegation
+                                                            forUpdate
+                                                            asignedDocument={doc.doc_id}
+                                                            instnacePreInfo={{instance_id:info.id}}
+                                                            reloadFun={getInstanceInfo}
+                                                        />
+                                                        // DocumentPreview espera doc_type; el adjunto trae document_type.
+                                                        : <DocumentPreview data={{...doc, doc_type:doc.document_type}}/>
+                                                    );
                                                 }}>
                                                     <i className="fa-solid fa-file-circle-check"/>
-                                                    {`${doc.document_type} #${doc.ownSerial}`}
+                                                    {`${documentTypeName(doc.document_type, doc.name)} #${doc.ownSerial}`}
                                                 </span>
                                             ))}
                                         </div>

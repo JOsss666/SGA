@@ -14,6 +14,7 @@ import { NotificationsApp } from './NotificationsApp';
 import { AlertsHolder } from './AlertsHolder';
 import { AcountsPlan } from './AcountsPlan';
 import { TutorialAccountsPlan } from './tutorials/TutorialAccountsPlan';
+import { Tutorials } from './Tutorials';
 import { Reports } from './Reports';
 import { DocumentPreview } from './Alerts/DocumentPreview';
 import { ConceptsPlan } from './ConceptsPlan';
@@ -299,12 +300,8 @@ export function UserApp(){
                             <Route path='/concepts' element={<ConceptsPlan/>} />
                             <Route path='/accounts' element={!appInfo.accountPlanId != null? <AcountsPlan/>:<TutorialAccountsPlan/>} />
                             <Route path='/settings/*' element={<Settings/>} />
-                            <Route path='/tutorials' element={<NoAccess 
-                                title={'Seccion no disponible'}
-                                description={`Estamos trabajando para ofrecer esta seccion lo mas pronto posible :)`}
-                                img={'https://cdnmain.sga360.co/static/Grupo5logos_4_rhapbp.webp'}
-                                noExit={true}
-                                />} />
+                            <Route path='/tutorials' element={<Tutorials/>}/>
+
                             <Route path='/help' element={<NoAccess 
                                 title={'Seccion no disponible'}
                                 description={`Estamos trabajando para ofrecer esta seccion lo mas pronto posible :)`}
