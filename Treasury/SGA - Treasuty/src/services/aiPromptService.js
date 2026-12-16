@@ -46,7 +46,7 @@ const postJson = async (path, body, companyId) => {
         credentials: 'include',
         headers: {
             'Content-Type': 'application/json',
-            Accept: 'application/json',
+            'Accept': 'application/json',
             ...(companyId != null ? { 'X-SGA-Company-Id': String(companyId) } : {})
         },
         body: JSON.stringify(body)
@@ -63,6 +63,15 @@ const validateControllerPath = (path) => {
     }
 };
 
+/**
+ * Punto único para enviar solicitudes de IA desde el frontend.
+ *
+ * Agente:
+ * sendPrompt({ destination: 'agent', target: 'general-assistant', content: '...' })
+ *
+ * Controller legacy:
+ * sendPrompt({ destination: 'controller', target: '/processAiRequest', content: {...} })
+ */
 export async function sendPrompt({ destination, target, content, companyId }) {
     if (destination === AI_DESTINATIONS.AGENT) {
         if (typeof target !== 'string' || !target.trim()) {
@@ -103,7 +112,7 @@ export async function listAgents({ companyId, signal } = {}) {
         credentials: 'include',
         signal,
         headers: {
-            Accept: 'application/json',
+            'Accept': 'application/json',
             ...(companyId != null ? { 'X-SGA-Company-Id': String(companyId) } : {})
         }
     });
@@ -111,9 +120,43 @@ export async function listAgents({ companyId, signal } = {}) {
     return Array.isArray(data?.data) ? data.data : [];
 }
 
+// Modelos de OpenRouter permitidos por el backend (allowlist en systemAIConfig).
+export async function listModels({ companyId, signal } = {}) {
+    const response = await fetch(`${urlSer}/api/system-ai/v1/models`, {
+        method: 'GET',
+        credentials: 'include',
+        signal,
+        headers: {
+            'Accept': 'application/json',
+            ...(companyId != null ? { 'X-SGA-Company-Id': String(companyId) } : {})
+        }
+    });
+    const data = await parseResponse(response);
+    return Array.isArray(data?.data) ? data.data : [];
+}
+
+const conversationRequest = async (path, { companyId, method = 'GET', body, signal } = {}) => {
+    const response = await fetch(`${urlSer}/api/system-ai/v1/conversations${path}`, {
+        method, credentials: 'include', signal,
+        headers: { 'Accept': 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}),
+            ...(companyId != null ? { 'X-SGA-Company-Id': String(companyId) } : {}) },
+        ...(body ? { body: JSON.stringify(body) } : {})
+    });
+    return (await parseResponse(response))?.data;
+};
+
+export const listConversations = options => conversationRequest('', options);
+export const createConversation = ({ companyId, title }) => conversationRequest('', { companyId, method: 'POST', body: { title } });
+export const getConversationMessages = ({ companyId, conversationId, signal }) =>
+    conversationRequest(`/${encodeURIComponent(conversationId)}/messages`, { companyId, signal });
+
 export const DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;
 export const DOCUMENT_ACCEPTED_EXTENSIONS = Object.freeze(['pdf', 'jpg', 'jpeg', 'png', 'csv', 'md']);
 
+/**
+ * Sube un archivo al agente document-reader y devuelve su extracción
+ * estructurada, lista para adjuntarse como contexto de una pregunta.
+ */
 export async function readDocument({ file, companyId, signal }) {
     if (!file) {
         throw new AiRequestError('Debes seleccionar un archivo.', { code: 'DOCUMENT_REQUIRED' });
@@ -137,7 +180,7 @@ export async function readDocument({ file, companyId, signal }) {
         credentials: 'include',
         signal,
         headers: {
-            Accept: 'application/json',
+            'Accept': 'application/json',
             ...(companyId != null ? { 'X-SGA-Company-Id': String(companyId) } : {})
         },
         body
@@ -150,8 +193,10 @@ export async function readDocument({ file, companyId, signal }) {
 export async function streamAgentPrompt({
     target,
     content,
+    conversationId,
     history = [],
     tier,
+    model,
     mode,
     companyId,
     signal,
@@ -172,18 +217,19 @@ export async function streamAgentPrompt({
         signal,
         headers: {
             'Content-Type': 'application/json',
-            Accept: 'text/event-stream',
+            'Accept': 'text/event-stream',
             ...(companyId != null ? { 'X-SGA-Company-Id': String(companyId) } : {})
         },
         body: JSON.stringify({
             agent_id: target,
             input: content.trim(),
+            ...(conversationId != null ? { conversation_id: conversationId } : {}),
             ...(history.length ? { messages: history } : {}),
             ...(tier ? { tier } : {}),
+            ...(model ? { model } : {}),
             ...(mode ? { mode } : {})
         })
     });
-
     if (!response.ok || !response.body) {
         const details = await response.json().catch(() => null);
         throw new AiRequestError(details?.message || `La solicitud de IA falló (${response.status}).`, {
@@ -198,10 +244,12 @@ export async function streamAgentPrompt({
     let buffer = '';
     let completedData = null;
 
-    const consumeEvent = (block) => {
+    const consumeEvent = block => {
         let event = 'message';
         const dataLines = [];
         for (const line of block.split(/\r?\n/)) {
+            // Los ": ping" del heartbeat no son eventos: solo mantienen viva
+            // la conexión mientras una tool tarda en responder.
             if (line.startsWith(':')) continue;
             if (line.startsWith('event:')) event = line.slice(6).trim();
             if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
@@ -231,6 +279,8 @@ export async function streamAgentPrompt({
         }
         if (buffer.trim()) consumeEvent(buffer);
     } catch (error) {
+        // Detener es una acción del usuario, no un fallo: se conserva lo que
+        // ya se había recibido en lugar de propagar un error.
         if (error?.name === 'AbortError' || signal?.aborted) {
             return { aborted: true };
         }

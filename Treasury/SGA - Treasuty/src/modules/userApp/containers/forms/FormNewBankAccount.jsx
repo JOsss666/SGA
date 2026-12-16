@@ -292,10 +292,6 @@ export function FormNewBankAccount({ info = {}, reloadFun }) {
                         action={setLedgerAccountId}
                         disabled={loading || loadingData}
                     />
-                    <p className="FormNewBankAccountHint">
-                        Este campo vincula la cuenta bancaria con una cuenta
-                        contable existente.
-                    </p>
                 </div>
 
                 <div className="FormNewBankAccountField">

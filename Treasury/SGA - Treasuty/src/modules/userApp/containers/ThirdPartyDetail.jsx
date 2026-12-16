@@ -112,7 +112,7 @@ export function ThirdPartyDetail(){
                                 <ComercialInfo info={thirdPartyInfo} reloadFun={getThirdPartyInfo}/>
                             )}
                             {!loading && actualSection == 2 && (
-                                <TaxInfo info={thirdPartyInfo}/>
+                                <TaxInfo info={thirdPartyInfo} reloadFun={getThirdPartyInfo}/>
                             )}
                             {loading && (
                                 <LoadingSpace title={'Cargando información del tercero'} description={'Esto no debe tardar mucho...'}/>

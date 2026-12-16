@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { AI_DESTINATIONS, sendPrompt as sendAiRequest } from '../services/aiPromptService';
 import { postInfo } from '../utils/functions';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { BankIcon } from '../assets/BankIcon';
@@ -41,25 +42,23 @@ export function useAiAssistant(){
 
 export function NotificationsProvider({children}){
     const [notifications,setNotifications] = useState([]);
-    
-    const addNotification = (newNotification)=>{
-        let C = []
-        notifications.map((element)=>{
-            C.push(element)
-        })
-        C.push(newNotification)
-        setNotifications(C);
-    }
+    let localIndexOfNoti = 0;
 
-    const deleteNotification = (indexDel)=>{
-        let C = []
-        notifications.map((element,index)=>{
-            if(index != indexDel){
-                C.push(element)
-            }
-        })
-        setNotifications(C);
-    }
+    const addNotification = (newNotification) => {
+        // 1. Generamos un ID único basado en el tiempo para que no colisionen
+        const id = Date.now() + Math.random();
+
+        // 2. Usamos la sintaxis de actualización funcional para asegurar el estado más reciente
+        setNotifications(prev => [
+            ...prev,
+            { ...newNotification, id } // Agregamos el ID al objeto
+        ]);
+    };
+
+    const deleteNotification = (idToDelete) => {
+        // 3. Filtramos por el ID único, no por el índice
+        setNotifications(prev => prev.filter(element => element.id !== idToDelete));
+    };
 
     const clearNotifications = ()=>{
         setNotifications([])
@@ -78,7 +77,7 @@ export function NotificationsProvider({children}){
 
     return(
         <AppNotifications.Provider value={value}>
-            {children}  
+            {children}
         </AppNotifications.Provider>
     )
 }
@@ -202,55 +201,54 @@ export function AiAssistanProvider({children}){
     };
 
     const sendPrompt = async(text,attached,onlyResponse)=>{
-        startAiTask({task:text, process:'processAiRequest'});
-        try {
-            if(!onlyResponse){
-                setVisibleChatAi(true);
-                addMessage({
-                    text:text,
-                    user_id:userInfo.user_id,
-                    user_name:userInfo.user_name
-                })
-                let res = await postInfo('/processAiRequest',{
-                    text:text,
-                    attached,
-                    userInfo
-                })
+        // `onlyResponse` es una petición silenciosa en segundo plano (p. ej. el
+        // "Resumen IA" de la home). No debe activar el estado de carga visible
+        // del chat ni propagar errores que dejen el botón de enviar bloqueado.
+        if(onlyResponse){
+            try{
+                let res = (await sendAiRequest({
+                    destination: AI_DESTINATIONS.CONTROLLER,
+                    target: '/processAiRequest',
+                    content: { text, attached, userInfo },
+                    companyId: userInfo.company_id
+                })).data
                 if(res.AI_response[0]){
-                    const result = JSON.parse(res.AI_response[1]);
-                    addMessage({
-                        children:result,
-                        user_id:0
-                        })
-                    completeAiTask(result);
-                }else{
-                    const error = new Error('No fue posible procesar la solicitud de IA.');
-                    addMessage({
-                        text:`❌ Error, hubo un problema al intentar procesar tu solicitud, intentalo de nuevo.`,
-                        user_id:0,
-                        user_name:'Asistente AI'
-                    });
-                    failAiTask(error);
+                    return([true,JSON.parse(res.AI_response[1])])
                 }
-            }else{
-                let res = await postInfo('/processAiRequest',{
-                    text:text,
-                    attached,
-                    userInfo
-                })
-                console.log(res.AI_response)
-                if(res.AI_response[0]){
-                    const result = JSON.parse(res.AI_response[1]);
-                    completeAiTask(result);
-                    return([true,result])
-                }else{
-                    failAiTask(new Error('No fue posible procesar la solicitud de IA.'));
-                    return([false,[]])
-                }
+                return([false,[]])
+            }catch(error){
+                return([false,[]])
             }
-        } catch (error) {
-            failAiTask(error);
-            throw error;
+        }
+
+        setLoading(true)
+        try{
+            setVisibleChatAi(true);
+            addMessage({
+                text:text,
+                user_id:userInfo.user_id,
+                user_name:userInfo.user_name
+            })
+            let res = (await sendAiRequest({
+                destination: AI_DESTINATIONS.CONTROLLER,
+                target: '/processAiRequest',
+                content: { text, attached, userInfo },
+                companyId: userInfo.company_id
+            })).data
+            if(res.AI_response[0]){
+                addMessage({
+                    children:JSON.parse(res.AI_response[1]),
+                    user_id:0
+                })
+            }else{
+                addMessage({
+                    text:`❌ Error, hubo un problema al intentar procesar tu solicitud, intentalo de nuevo.`,
+                    user_id:0,
+                    user_name:'Asistente AI'
+                })
+            }
+        } finally {
+            setLoading(false)
         }
     }
 
@@ -318,6 +316,9 @@ export function AlertProvider({ children }) {
         return id;
     }, []);
 
+    // LIFO: sin argumentos siempre retira exclusivamente la alerta superior.
+    // expectedId permite que una tarea asincrona cierre su propia alerta solo
+    // cuando esta sigue siendo la que esta en primer plano.
     const popOutAlert = useCallback((expectedId) => {
         setTailAlerts(current => {
             if (current.length === 0) return current;
@@ -366,6 +367,7 @@ export function AlertProvider({ children }) {
     const clearAlerts = useCallback(() => setTailAlerts([]), []);
     const openAlert = tailAlerts.length > 0;
 
+    // Adaptador temporal para consumidores antiguos del contexto.
     const setOpenAlert = useCallback((isOpen) => {
         if (typeof isOpen === 'function') {
             setTailAlerts(current => isOpen(current.length > 0) ? current : []);
@@ -501,17 +503,17 @@ export function AppInfoProvider({children}){
         {text:'Bancos',path:'banks',icon:<BankIcon/>,img:<img src='https://res.cloudinary.com/djjxugmni/image/upload/v1761579581/ChatGPT_Image_27_oct_2025_10_28_59_3_juwusq.png'/>,action:handleNavigate},
             // bank Entities
             {text:'Mis bancos',path:'banks/entities',icon:<BankIcon/>,img:<img src='https://res.cloudinary.com/djjxugmni/image/upload/v1769618368/Gemini_Generated_Image_s5u7cls5u7cls5u7-2_zsw5jo.png'/>,action:handleNavigate},
-            
+
             // banking Accounts
             {text:'Resumen Operativo',path:'banks/accounts',icon:<BankIcon/>,img:<img src='https://res.cloudinary.com/djjxugmni/image/upload/v1761579581/ChatGPT_Image_27_oct_2025_10_28_59_3_juwusq.png'/>,action:handleNavigate},
 
         {text:'Cartera',path:'briefcases',icon:<PaymentsIcon/>,img:<img src='https://res.cloudinary.com/djjxugmni/image/upload/v1761579581/ChatGPT_Image_27_oct_2025_10_28_59_3_juwusq.png'/>,action:handleNavigate},
             // bank Entities
             {text:' Acuerdos De Pago',path:'briefcases/paymentAgreds',icon:<PaymentsIcon/>,img:<img src='https://res.cloudinary.com/djjxugmni/image/upload/v1769618368/Gemini_Generated_Image_s5u7cls5u7cls5u7-2_zsw5jo.png'/>,action:handleNavigate},
-            
+
             // banking Accounts
             {text:'Anticipos Y Saldos A Favor',path:'briefcases/advances',icon:<PaymentsIcon/>,img:<img src='https://res.cloudinary.com/djjxugmni/image/upload/v1761579581/ChatGPT_Image_27_oct_2025_10_28_59_3_juwusq.png'/>,action:handleNavigate},
-                
+
         {text:'Transferencias',path:'transfers',icon:<MoneyIcon/>,img:<img src='https://res.cloudinary.com/djjxugmni/image/upload/v1761579581/ChatGPT_Image_27_oct_2025_10_28_59_3_juwusq.png'/>,action:handleNavigate},
 
 
@@ -523,7 +525,7 @@ export function AppInfoProvider({children}){
         //{text:'Cobros',path:'collections',icon:<PaymentsIcon/>,img:<img src='https://res.cloudinary.com/djjxugmni/image/upload/v1761512639/ChatGPT_Image_26_oct_2025_16_03_39_d7hmbb.png'/>,action:handleNavigate},
         //{text:'Conciliación Bancaria',path:'bankReconciliation',icon:<ConciliationIcon/>,img:<img src='https://res.cloudinary.com/djjxugmni/image/upload/v1761512639/ChatGPT_Image_26_oct_2025_16_03_39_d7hmbb.png'/>,action:handleNavigate},
         //{text:'Gastos menores',path:'minorExpenses',icon:<CartShopIcon/>,img:<img src='https://res.cloudinary.com/djjxugmni/image/upload/v1761512639/ChatGPT_Image_26_oct_2025_16_03_39_d7hmbb.png'/>,action:handleNavigate},
-        
+
         {text:'Mensajes',path:'messages',icon:<img src='https://res.cloudinary.com/djjxugmni/image/upload/v1760913446/MensajesLogo2_y4fjoa.png'/>,action:handleNavigate},
         {text:'Calendario',path:'calendar',icon:<img src='https://res.cloudinary.com/djjxugmni/image/upload/v1760913184/LogoCalendario1_ig0avt.png'/>,action:handleNavigate},
         {text:'Informes',path:'reports',icon:<img src='https://res.cloudinary.com/djjxugmni/image/upload/v1760908279/InformesLogo1_iisxav.png'/>,action:handleNavigate},

@@ -10,26 +10,39 @@
     z-index: 45;
 }
 
+/* Disparador en línea, igual que el selector de modelo: avatar + nombre. */
 .AgentsSelector .agentsSelectorTrigger{
-    min-height: 4.6vh;
+    min-height: max(2.75rem, 4.6vh);
     display: flex;
     align-items: center;
-    gap: 1vh;
-    padding: .8vh 1.4vh;
-    border: solid .1vh transparent;
-    border-radius: 3vh;
+    gap: .9vh;
+    padding: 0 1.2vh 0 .8vh;
+    border: 0;
+    border-radius: 99vh;
     background: transparent;
     color: var(--mainText);
     font: inherit;
-    font-size: clamp(.88rem, 1.8vh, 1.05rem);
+    font-size: clamp(.88rem, 1.8vh, 1rem);
+    font-weight: 500;
+    white-space: nowrap;
     cursor: pointer;
+    transition: background-color .15s ease;
+}
+
+.AgentsSelector .agentsSelectorTrigger .agentsSelectorIcon{
+    width: 2.4vh;
+    height: 2.4vh;
+    flex: 0 0 2.4vh;
 }
 
 .AgentsSelector .agentsSelectorTrigger:hover,
+.AgentsSelector .agentsSelectorTrigger[aria-expanded="true"]{
+    background-color: color-mix(in srgb, var(--mainText) 8%, transparent);
+}
+
 .AgentsSelector .agentsSelectorTrigger:focus-visible{
-    border-color: var(--inputsBorder);
-    background-color: var(--cardHover);
-    outline: none;
+    outline: 2px solid var(--chatAccent);
+    outline-offset: 2px;
 }
 
 .AgentsSelector .agentsSelectorTrigger:disabled{ cursor: not-allowed; opacity: .55; }
@@ -54,15 +67,17 @@
     position: absolute;
     bottom: calc(100% + 1vh);
     left: 0;
-    min-width: min(28rem, 75vw);
+    min-width: min(30rem, 75vw);
     max-height: min(42vh, 26rem);
     display: flex;
     flex-direction: column;
-    padding: .8vh;
+    padding: .6vh;
     border: solid .1vh var(--inputsBorder);
-    border-radius: 1.8vh;
+    border-radius: 2vh;
     background-color: var(--inputsBg);
+    box-shadow: 0 1.2vh 3.6vh rgba(0, 0, 0, .28);
     overflow-y: auto;
+    overscroll-behavior: contain;
     z-index: 45;
 }
 
@@ -71,34 +86,76 @@
     bottom: auto;
     width: 100%;
     min-width: 0;
+    animation: appearAgentsSelector .16s ease-out both;
 }
 
+/* Misma fila que el menú «/»: icono · nombre · descripción en línea. */
 .AgentsSelector .agentsSelectorList > button{
     width: 100%;
-    min-height: 5.2vh;
+    min-height: max(2.75rem, 4.8vh);
+    flex: 0 0 auto;
     display: flex;
     align-items: center;
-    gap: 1vh;
-    padding: .9vh 1.2vh;
+    gap: 1.2vh;
+    padding: 0 1.2vh;
     border: 0;
     border-radius: 1.2vh;
     background: transparent;
     color: var(--mainText);
     font: inherit;
-    font-size: clamp(.85rem, 1.7vh, 1rem);
     text-align: left;
     cursor: pointer;
+    transition: background-color .15s ease;
 }
 
 .AgentsSelector .agentsSelectorList > button:hover,
 .AgentsSelector .agentsSelectorList > button:focus-visible,
 .AgentsSelector .agentsSelectorList .agentsSelectorOptionSelected{
-    background-color: var(--cardHover);
+    /* --cardHover casi no contrasta con --inputsBg en tema oscuro. */
+    background-color: color-mix(in srgb, var(--mainText) 8%, transparent);
     outline: none;
 }
 
-.AgentsSelector .agentsSelectorList > button > span:nth-child(2){ flex: 1 1 auto; }
-.AgentsSelector .agentsSelectorList > button > .fa-check{ color: var(--chatAccent); }
+.AgentsSelector .agentsSelectorList > button:focus-visible{
+    box-shadow: inset 0 0 0 .15vh var(--chatAccent);
+}
+
+.AgentsSelector .agentsSelectorList .agentsSelectorIcon{
+    width: 2.6vh;
+    height: 2.6vh;
+    flex: 0 0 2.6vh;
+}
+
+.AgentsSelector .agentsSelectorCopy{
+    min-width: 0;
+    flex: 1 1 auto;
+    display: flex;
+    align-items: baseline;
+    gap: 1.2vh;
+    overflow: hidden;
+}
+
+.AgentsSelector .agentsSelectorCopy strong{
+    flex: 0 0 auto;
+    font-size: clamp(.88rem, 1.75vh, 1rem);
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.AgentsSelector .agentsSelectorCopy small{
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+    color: var(--descriptionText);
+    font-size: clamp(.82rem, 1.6vh, .94rem);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.AgentsSelector .agentsSelectorList > button > .fa-check{
+    flex: 0 0 auto;
+    color: var(--chatAccent);
+}
 
 .AgentsSelector .agentsSelectorEmpty{
     padding: 2.4vh 1.4vh;
@@ -106,7 +163,17 @@
     text-align: center;
 }
 
+@keyframes appearAgentsSelector{
+    from{ opacity: 0; transform: translateY(1vh); }
+    to{ opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce){
+    .AgentsSelector.agentsSelectorPopup .agentsSelectorList{ animation: none; }
+}
+
 @media (max-width:500px){
-    .AgentsSelector .agentsSelectorTrigger > span:not(.agentsSelectorIcon){ display: none; }
+    .AgentsSelector .agentsSelectorCopy small{ display: none; }
+    .AgentsSelector .agentsSelectorTrigger .agentsSelectorTriggerText{ display: none; }
     .AgentsSelector .agentsSelectorList{ min-width: min(22rem, 88vw); }
 }

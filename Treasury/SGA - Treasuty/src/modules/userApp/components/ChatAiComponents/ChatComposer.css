@@ -13,13 +13,20 @@
     background-color: var(--menuAside);
 }
 
-.ChatComposer .composerImages{
+.ChatComposer .composerAttachments{
     width: 100%;
     display: flex;
     align-items: flex-start;
-    flex-wrap: wrap;
     gap: 1vh;
-    padding: .3vh .7vh .7vh;
+    margin: 0;
+    padding: .4vh .4vh .8vh;
+    list-style: none;
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
+
+.ChatComposer .composerAttachments > li{
+    flex: 0 0 auto;
 }
 
 .ChatComposer .composerInputRow{
@@ -47,37 +54,6 @@
     line-height: 1.5;
     max-height: 18vh;
     overflow-y: hidden;
-}
-
-.ChatComposer .composerAttachment{
-    display: inline-flex;
-    align-items: center;
-    gap: .65vh;
-    max-width: min(100%, 28rem);
-    padding: .55vh .9vh;
-    border: 1px solid var(--inputsBorder);
-    border-radius: 1vh;
-    color: var(--mainText);
-    background-color: var(--inputs);
-    font-size: clamp(1.8px,1.8vh,18px);
-    white-space: nowrap;
-}
-
-.ChatComposer .composerAttachment > span{
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.ChatComposer .composerAttachment > i:first-child{
-    color: var(--primaryColor);
-}
-
-.ChatComposer .composerAttachmentLoading{
-    opacity: .7;
-}
-
-.ChatComposer .composerImages .AttachedCard{
-    flex: 0 0 10vh;
 }
 
 .ChatComposer textarea::placeholder{

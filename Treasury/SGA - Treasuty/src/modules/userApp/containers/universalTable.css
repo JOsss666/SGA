@@ -2,7 +2,7 @@
     position: relative;
     display: flex;
     width: 100%;
-    height: 500px;
+    height: 60vh;
     min-width: 0;
     min-height: 0;
     flex-direction: column;
@@ -10,11 +10,35 @@
     border: .1vh solid var(--inputsBorder);
     border-radius: 1vh;
     background: var(--inputsBg);
-    box-shadow: var(--chatBubbleShadow);
 }
 
 .sgaTreasury .universalTable.disabled {
     cursor: not-allowed;
+}
+
+.universalTable .universalTableTotals {
+    display: flex;
+    width: 100%;
+    align-items: stretch;
+    border-bottom: .1vh solid var(--inputsBorder);
+    color: var(--mainText);
+    background: var(--menuAside);
+}
+
+.universalTable .universalTableTotalCell {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 1.1vh 1.4vh;
+    min-height: 3rem;
+    font-size: clamp(.78rem, 1.65vh, 1rem);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.universalTable .universalTableTotalCell span {
+    overflow-wrap: anywhere;
+    text-align: right;
 }
 
 .sgaTreasury .universalTable .universalTableHeaderViewport {
@@ -430,18 +454,4 @@
     .sgaTreasury .universalTable * {
         scroll-behavior: auto;
     }
-}
-
-/* Encabezados intrínsecos; sus medidas también se aplican a las filas virtuales. */
-.sgaTreasury .universalTable.fitContentColumns .universalTableSortButton {
-    flex: 0 0 auto;
-}
-.sgaTreasury .universalTable.fitContentColumns .universalTableSortButton span {
-    overflow: visible;
-    text-overflow: clip;
-    flex-shrink: 0;
-}
-.sgaTreasury .universalTable.fitContentColumns .universalTableHeaderCell,
-.sgaTreasury .universalTable.fitContentColumns .universalRowCell {
-    box-sizing: border-box;
 }

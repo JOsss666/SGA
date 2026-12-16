@@ -55,13 +55,6 @@
     outline-color: var(--chatAccent);
 }
 
-.FormNewBankAccountHint {
-    margin: 1vh 0 0;
-    padding-left: 1vw;
-    color: var(--descriptionText);
-    font-size: clamp(12px, 1.6vh, 16px);
-}
-
 .FormNewBankAccountInheritance {
     display: flex;
     align-items: center;

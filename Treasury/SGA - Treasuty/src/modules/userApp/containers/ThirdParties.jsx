@@ -48,7 +48,17 @@ export function ThirdParties() {
     };
 
     const handleCardClick = (thirdPartyId) => {
-        navigate(`/SGA_management/${params.company_key}/${params.user_key}/thirdParties/${thirdPartyId}`);
+        navigate(`/SGA_treasury/${params.company_key}/${params.user_key}/thirdParties/${thirdPartyId}`);
+    };
+
+    const handleEditThirdParty = (thirdPartyId) => {
+        popInAlert(
+            <FormNewThirdParties
+                thirdPartyId={thirdPartyId}
+                forUpdate={true}
+                reloadFun={fetchThirdParties}
+            />
+        );
     };
 
     const handleRetry = () => {
@@ -146,7 +156,7 @@ export function ThirdParties() {
                                             key={thirdParty.id}
                                             info={thirdParty}
                                             onCardClick={handleCardClick}
-                                            onEdit={handleCardClick}
+                                            onEdit={handleEditThirdParty}
                                             reloadFun={fetchThirdParties}
                                         />
                                     ))}
