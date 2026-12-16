@@ -1,0 +1,87 @@
+.universalTableSelection {
+    display: flex;
+    width: 100%;
+    min-height: 4.4vh;
+    align-items: center;
+    justify-content: center;
+    border-radius: 1vh;
+    cursor: pointer;
+}
+
+.universalTableSelection[aria-disabled='true'] {
+    cursor: not-allowed;
+    opacity: .48;
+}
+
+.universalTableSelection:focus-visible {
+    outline: .2vh solid var(--chatAccent);
+    outline-offset: -.2vh;
+}
+
+.universalTableSelection .CheckSquare {
+    padding: 0;
+}
+
+.universalTableSelection .CheckSquare .square {
+    margin-right: 0;
+}
+
+.universalTableSelection[aria-checked='mixed'] .CheckSquare .square {
+    outline-color: var(--chatAccent);
+    background: color-mix(in srgb, var(--chatAccent) 35%, var(--inputsBg));
+}
+
+.universalTableSelection .CheckSquare span {
+    display: none;
+}
+
+.universalTableSelectionBar {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1vh;
+    padding: .8vh 1.3vh;
+    border-bottom: .1vh solid var(--inputsBorder);
+    border-radius: 1vh 1vh 0 0;
+    background: var(--lightSelected);
+    color: var(--mainText);
+    font-size: clamp(.78rem, 1.65vh, 1rem);
+}
+
+.universalTableSelectionBar .universalTableSelectionActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .8vh;
+}
+
+.universalTableSelectionBar .universalTableSelectionActions button {
+    display: inline-flex;
+    min-height: 4vh;
+    align-items: center;
+    gap: .8vh;
+    padding: .6vh 1.4vh;
+    border: .1vh solid var(--inputsBorder);
+    border-radius: .7vh;
+    background: var(--inputsBg);
+    color: var(--mainText);
+    cursor: pointer;
+}
+
+.universalTableSelectionBar .universalTableSelectionActions button:hover:not(:disabled) {
+    background: var(--cardHover);
+}
+
+.universalTableSelectionBar .universalTableSelectionActions button:focus-visible {
+    outline: .2vh solid var(--chatAccent);
+}
+
+.universalTableSelectionBar .universalTableSelectionActions button:disabled {
+    cursor: not-allowed;
+    opacity: .48;
+}
+
+.universalRow .universalRowCell[data-column-key='tableSelection'] {
+    padding-inline: 0;
+}
