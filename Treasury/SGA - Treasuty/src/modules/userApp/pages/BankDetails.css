@@ -169,6 +169,16 @@
     gap: 18px;
 }
 
+.sgaTreasury .bankDetailsNotice {
+    margin: 0;
+    padding: 10px 14px;
+    border: 1px solid var(--inputsBorder);
+    border-radius: 8px;
+    background: var(--cardHover);
+    color: var(--mainText);
+    overflow-wrap: anywhere;
+}
+
 .sgaTreasury .bankDetailsToolbar {
     display: flex;
     align-items: center;

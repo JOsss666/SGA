@@ -12,9 +12,10 @@ import {
     ingestMovement,
     listMovements,
 } from "../services/banksMovementsService.js";
+import { getBankAccountStatement } from "../services/bankAccountStatementService.js";
 import utilsController from "./utilsController.js";
 
-const createHandler = (service, { includeActor = false } = {}) =>
+const createHandler = (service, { includeActor = false, readOnlySnapshot = false } = {}) =>
     async (req, res) => {
         try {
             const info = await utilsController.readJsonBody(req);
@@ -52,9 +53,12 @@ const createHandler = (service, { includeActor = false } = {}) =>
                 };
             }
 
-            const result = await utilsController.withTransaction((client) =>
-                service(client, info)
-            );
+            const result = await utilsController.withTransaction(async (client) => {
+                if (readOnlySnapshot) {
+                    await client.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
+                }
+                return service(client, info);
+            });
 
             return res.status(200).json(result);
         } catch (error) {
@@ -74,6 +78,7 @@ const banksController = {
     createAccount: createHandler(createAccount),
     registerMovement: createHandler(ingestMovement, { includeActor: true }),
     getAccountBalance: createHandler(getAccountBalance),
+    getAccountStatement: createHandler(getBankAccountStatement, { readOnlySnapshot: true }),
     listMovements: createHandler(listMovements),
 };
 

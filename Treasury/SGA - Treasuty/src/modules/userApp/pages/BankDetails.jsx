@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useAlert, useAppInfo } from "../../../context/context";
 import { postInfo } from "../../../utils/functions";
@@ -28,6 +28,7 @@ const movementColumns = [
     { key: "date", label: "Fecha", minWidth: "9rem" },
     { key: "reference", label: "Referencia", minWidth: "9rem" },
     { key: "description", label: "Descripción", minWidth: "14rem" },
+    { key: "source", label: "Origen", minWidth: "10rem" },
     { key: "type", label: "Tipo", minWidth: "9rem" },
     { key: "value", label: "Valor", minWidth: "10rem" },
     { key: "balance", label: "Saldo", minWidth: "10rem" },
@@ -65,17 +66,27 @@ const toRows = (result) => {
 };
 
 const formatCurrency = (value, currency = "COP") => {
-    const amount = Number(value) || 0;
+    const amount = typeof value === "string" && /^-?\d+(?:\.\d+)?$/.test(value)
+        ? value
+        : Number(value) || 0;
 
     try {
         return new Intl.NumberFormat("es-CO", {
             style: "currency",
             currency,
-            maximumFractionDigits: 2,
+            maximumFractionDigits: 6,
         }).format(amount);
     } catch {
-        return `${currency} ${amount.toLocaleString("es-CO")}`;
+        return `${currency} ${amount}`;
     }
+};
+
+const getBalanceLabel = (balances, available, primaryCurrency) => {
+    if (!available) return "Saldo no disponible";
+    if (balances.length) {
+        return balances.map((balance) => `${balance.currency} ${balance.balance}`).join(" / ");
+    }
+    return primaryCurrency ? formatCurrency(0, primaryCurrency) : "Sin movimientos";
 };
 
 const getDirectionLabel = (direction) => {
@@ -97,15 +108,7 @@ const getDirectionLabel = (direction) => {
     return labels[normalizedDirection] ?? direction ?? "—";
 };
 
-const getNextDayStart = (date) => {
-    if (!date) return undefined;
-
-    const nextDay = new Date(`${date}T00:00:00.000Z`);
-    nextDay.setUTCDate(nextDay.getUTCDate() + 1);
-    return nextDay.toISOString();
-};
-
-export function BankDetails({ info, onBack }) {
+export function BankDetails({ info }) {
     const { bank_id: routeBankId } = useParams();
     const { popInAlert } = useAlert();
     const { appInfo } = useAppInfo();
@@ -126,6 +129,9 @@ export function BankDetails({ info, onBack }) {
     const [loadingData, setLoadingData] = useState(true);
     const [loadingMovements, setLoadingMovements] = useState(false);
     const [dataError, setDataError] = useState("");
+    const [movementError, setMovementError] = useState("");
+    const [statementWarnings, setStatementWarnings] = useState([]);
+    const movementRequest = useRef(0);
 
     const bankId = String(
         routeBankId ?? info?.bank_id ?? info?.id ?? ""
@@ -163,17 +169,20 @@ export function BankDetails({ info, onBack }) {
             const accountsWithBalances = await Promise.all(
                 accountRows.map(async (account) => {
                     let balances = [];
+                    let balanceAvailable = false;
 
                     try {
                         const balanceResult = await postInfo(
-                            "/treasury/banks/getAccountBalance",
+                            "/treasury/banks/getAccountStatement",
                             {
                                 company_id: appInfo.company_id,
                                 bank_account_id: account.bank_account_id,
+                                summary_only: true,
                             }
                         );
 
-                        balances = toRows(balanceResult);
+                        balances = balanceResult.balances ?? [];
+                        balanceAvailable = balanceResult.balance_available === true;
                     } catch {
                         balances = [];
                     }
@@ -190,16 +199,7 @@ export function BankDetails({ info, onBack }) {
                     const primaryCurrency =
                         currencyPolicy.primary_currency ?? "";
 
-                    const balanceLabel = balances.length
-                        ? balances
-                              .map(
-                                  (balance) =>
-                                      `${balance.currency} ${balance.balance}`
-                              )
-                              .join(" / ")
-                        : primaryCurrency
-                          ? formatCurrency(0, primaryCurrency)
-                          : "Sin movimientos";
+                    const balanceLabel = getBalanceLabel(balances, balanceAvailable, primaryCurrency);
 
                     return {
                         ...account,
@@ -217,6 +217,7 @@ export function BankDetails({ info, onBack }) {
                             ? `Moneda principal: ${primaryCurrency}`
                             : "Cuenta bancaria",
                         balances,
+                        balanceAvailable,
                         balance: balanceLabel,
                         primaryCurrency,
                     };
@@ -247,62 +248,79 @@ export function BankDetails({ info, onBack }) {
     const activeAccount = accounts[safeAccountIndex];
 
     const loadMovements = useCallback(async () => {
+        const request = ++movementRequest.current;
         if (!appInfo?.company_id || !activeAccount?.bank_account_id) {
             setMovementRows([]);
+            setStatementWarnings([]);
+            setLoadingMovements(false);
             return;
         }
 
         setLoadingMovements(true);
+        setMovementRows([]);
+        setMovementError("");
+        setStatementWarnings([]);
 
         try {
-            const start = startDate
-                ? `${startDate}T00:00:00.000Z`
-                : undefined;
-            const end = getNextDayStart(endDate);
-
             const result = await postInfo(
-                "/treasury/banks/listMovements",
+                "/treasury/banks/getAccountStatement",
                 {
                     company_id: appInfo.company_id,
                     bank_account_id: activeAccount.bank_account_id,
-                    ...(start ? { start_date: start } : {}),
-                    ...(end ? { end_date: end } : {}),
+                    ...(startDate ? { start_date: startDate } : {}),
+                    ...(endDate ? { end_date: endDate } : {}),
                 }
             );
 
-            const transactions = toRows(result);
-
-            const rows = transactions.flatMap((transaction) =>
-                (Array.isArray(transaction.details)
-                    ? transaction.details
-                    : []
-                ).map((detail) => ({
-                    id: `${transaction.transaction_id}-${detail.id}`,
-                    date: String(transaction.created_at ?? "").slice(0, 10),
-                    reference:
-                        transaction.document_id ??
-                        transaction.idempotency_key ??
-                        transaction.transaction_id,
-                    description:
-                        transaction.description ??
-                        detail.concept ??
-                        "Movimiento bancario",
-                    type: getDirectionLabel(detail.direction),
-                    value: formatCurrency(detail.amount, detail.currency),
-                    balance: "—",
-                }))
-            );
+            if (request !== movementRequest.current) return;
+            const rows = (result.movements ?? []).map((movement) => ({
+                id: movement.id,
+                date: movement.business_date ?? "—",
+                reference: movement.reference ?? "—",
+                description: movement.description ?? "Movimiento contable",
+                source: movement.source,
+                type: getDirectionLabel(movement.direction),
+                value: movement.amount == null
+                    ? "—"
+                    : movement.currency
+                      ? formatCurrency(movement.amount, movement.currency)
+                      : `${movement.amount} (sin moneda)`,
+                balance: movement.balance == null
+                    ? "—"
+                    : formatCurrency(movement.balance, movement.currency),
+            }));
 
             setMovementRows(rows);
+            setStatementWarnings(result.warnings ?? []);
+            setAccounts((current) => current.map((account) =>
+                account.bank_account_id === activeAccount.bank_account_id
+                    ? {
+                          ...account,
+                          balances: result.balances ?? [],
+                          balanceAvailable: result.balance_available === true,
+                          balance: getBalanceLabel(
+                              result.balances ?? [],
+                              result.balance_available === true,
+                              account.primaryCurrency
+                          ),
+                      }
+                    : account
+            ));
         } catch (error) {
+            if (request !== movementRequest.current) return;
             setMovementRows([]);
-            setDataError(
+            setAccounts((current) => current.map((account) =>
+                account.bank_account_id === activeAccount.bank_account_id
+                    ? { ...account, balances: [], balanceAvailable: false, balance: "Saldo no disponible" }
+                    : account
+            ));
+            setMovementError(
                 error?.error?.message ??
                     error?.message ??
                     "No fue posible cargar los movimientos."
             );
         } finally {
-            setLoadingMovements(false);
+            if (request === movementRequest.current) setLoadingMovements(false);
         }
     }, [
         appInfo?.company_id,
@@ -313,6 +331,7 @@ export function BankDetails({ info, onBack }) {
 
     useEffect(() => {
         loadMovements();
+        return () => { movementRequest.current += 1; };
     }, [loadMovements]);
 
     const visibleMovements = useMemo(
@@ -451,7 +470,9 @@ export function BankDetails({ info, onBack }) {
                     </span>
 
                     <h1>
-                        {activeAccount?.balances?.length
+                        {activeAccount?.balanceAvailable === false
+                            ? "Saldo no disponible"
+                            : activeAccount?.balances?.length
                             ? activeAccount.balances
                                   .map((balance) =>
                                       formatCurrency(
@@ -610,13 +631,21 @@ export function BankDetails({ info, onBack }) {
                         </div>
                     </div>
 
-                    {loadingMovements && (
-                        <p>Cargando movimientos...</p>
+                    {movementError && (
+                        <p className="bankDetailsNotice" role="alert">
+                            {movementError}
+                        </p>
                     )}
+                    {statementWarnings.map((warning) => (
+                        <p className="bankDetailsNotice" role="status" key={warning}>
+                            {warning}
+                        </p>
+                    ))}
 
                     <UniversalTable
                         columns={movementColumns}
                         results={visibleMovements}
+                        loading={loadingData || loadingMovements}
                         searchValue={movementSearch}
                         getRowKey={(row) => row.id}
                         emptyMessage="No hay movimientos que coincidan con la búsqueda"
@@ -735,7 +764,9 @@ export function BankAccountCard({ account, bankName, onDetails }) {
     const [isFavorite, setIsFavorite] = useState(false);
     const [showBalance, setShowBalance] = useState(true);
 
-    const balanceText = account.balances?.length
+    const balanceText = account.balanceAvailable === false
+        ? "Saldo no disponible"
+        : account.balances?.length
         ? account.balances
               .map((balance) =>
                   formatCurrency(balance.balance, balance.currency)

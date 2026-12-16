@@ -423,6 +423,8 @@ router.post("/treasury/banks/registerMovement",...banksRouteMiddlewares,banksCon
 
 router.post("/treasury/banks/getAccountBalance",...banksRouteMiddlewares,banksController.getAccountBalance);
 
+router.post("/treasury/banks/getAccountStatement",...banksRouteMiddlewares,banksController.getAccountStatement);
+
 router.post("/treasury/banks/listMovements",...banksRouteMiddlewares,banksController.listMovements);
 
 // SGA Facturation
