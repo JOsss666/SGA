@@ -11,6 +11,7 @@ import { DescriptionSpan } from "../components/DescriptionSpan";
 import { FormButton } from "../components/FormButton";
 import { SearchBar } from "../components/SearchBar";
 import { BankCard } from "../components/BankCard";
+import { BankCardSkeleton } from "../components/bankCardSkeleton";
 import { FormNewBank } from "../containers/forms/FormNewBank";
 import "./Banks.css";
 
@@ -108,7 +109,11 @@ export function Banks() {
             )}
 
             {loading ? (
-                <p className="banksEmpty">Cargando bancos...</p>
+                <div className="banksCards" role="status" aria-label="Cargando bancos">
+                    {Array.from({ length: 4 }, (_, index) => (
+                        <BankCardSkeleton key={index} />
+                    ))}
+                </div>
             ) : (
                 <div className="banksCards">
                     {filteredBanks.length > 0 ? (
