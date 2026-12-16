@@ -9,7 +9,6 @@
     overflow-y: auto;
     padding: 3vh 3vw;
     color: var(--mainText);
-    background-color: var(--bg);
 }
 
 .FormNewBankHeader {
@@ -29,8 +28,7 @@
 }
 
 .FormNewBankField {
-    flex: 1 1 30%;
-    min-width: min(100%, 24vw);
+    width: 25vw;
 }
 
 .FormNewBankDocuments {

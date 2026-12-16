@@ -8,7 +8,6 @@
     overflow-y: auto;
     padding: 3vh 3vw;
     color: var(--mainText);
-    background-color: var(--bg);
 }
 
 .FormNewBankAccountHeader {
@@ -16,6 +15,8 @@
     flex-direction: column;
     gap: 1vh;
     padding-right: 5vw;
+    padding: 0 2vh;
+    margin-bottom: 2vh;
 }
 
 .FormNewBankAccount form {
@@ -31,29 +32,6 @@
     min-width: min(100%, 24vw);
 }
 
-.FormNewBankAccountField .FacturationFormInput,
-.FormNewBankAccountField .FacturationSearchinList {
-    width: 100%;
-}
-
-.FormNewBankAccount .FacturationFormInput label,
-.FormNewBankAccount .FacturationSearchinList label {
-    color: var(--mainText);
-    font-size: clamp(14px, 2vh, 20px);
-}
-
-.FormNewBankAccount .FacturationFormInput input,
-.FormNewBankAccount .FacturationSearchinList input {
-    color: var(--mainText);
-    background-color: var(--inputsBg);
-    border-color: var(--inputsBorder);
-    font-size: clamp(14px, 1.8vh, 18px);
-}
-
-.FormNewBankAccount .FacturationFormInput input:focus,
-.FormNewBankAccount .FacturationSearchinList input:focus {
-    outline-color: var(--chatAccent);
-}
 
 .FormNewBankAccountInheritance {
     display: flex;

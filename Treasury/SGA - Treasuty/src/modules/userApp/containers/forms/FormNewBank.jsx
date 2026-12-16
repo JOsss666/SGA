@@ -17,6 +17,12 @@ const documentOptions = [
     { text: "Ajuste", value: "ajuste" },
 ];
 
+const currencyOptions = (
+    typeof Intl.supportedValuesOf === "function"
+        ? Intl.supportedValuesOf("currency")
+        : ["COP", "USD", "EUR", "GBP", "MXN", "BRL", "CLP", "PEN"]
+).map((currency) => ({ text: currency, value: currency }));
+
 export function FormNewBank({ reloadFun }) {
     const { appInfo } = useAppInfo();
     const { addNotification } = useNotifications();
@@ -25,9 +31,7 @@ export function FormNewBank({ reloadFun }) {
     const [institutions, setInstitutions] = useState([]);
     const [institutionId, setInstitutionId] = useState("");
     const [alias, setAlias] = useState("");
-    const [availableCurrencies, setAvailableCurrencies] = useState([]);
-    const [allowedCurrencies, setAllowedCurrencies] = useState([]);
-    const [primaryCurrency, setPrimaryCurrency] = useState("");
+    const [currency, setCurrency] = useState("");
     const [enabledDocuments, setEnabledDocuments] = useState([]);
     const [loadingInstitutions, setLoadingInstitutions] = useState(true);
     const [loading, setLoading] = useState(false);
@@ -51,7 +55,6 @@ export function FormNewBank({ reloadFun }) {
                             ? result.map((institution) => ({
                                   text: institution.name,
                                   value: String(institution.institution_id),
-                                  data: institution,
                               }))
                             : []
                     );
@@ -76,33 +79,7 @@ export function FormNewBank({ reloadFun }) {
 
     function handleInstitutionChange(value) {
         setInstitutionId(value);
-
-        const institution = institutions.find(
-            (item) => item.value === String(value)
-        )?.data;
-
-        const currencies = Array.isArray(institution?.operating_currencies)
-            ? institution.operating_currencies
-            : [];
-
-        setAvailableCurrencies(
-            currencies.map((currency) => ({
-                text: currency,
-                value: currency,
-            }))
-        );
-        setAllowedCurrencies(currencies);
-        setPrimaryCurrency(currencies[0] ?? "");
         setErrorMessage("");
-    }
-
-    function handleAllowedCurrenciesChange(values) {
-        const currencies = Array.isArray(values) ? values : [];
-        setAllowedCurrencies(currencies);
-
-        if (!currencies.includes(primaryCurrency)) {
-            setPrimaryCurrency(currencies[0] ?? "");
-        }
     }
 
     async function handleSubmit(event) {
@@ -119,13 +96,8 @@ export function FormNewBank({ reloadFun }) {
             return;
         }
 
-        if (allowedCurrencies.length === 0) {
-            setErrorMessage("Selecciona al menos una moneda permitida.");
-            return;
-        }
-
-        if (!primaryCurrency || !allowedCurrencies.includes(primaryCurrency)) {
-            setErrorMessage("Selecciona una moneda principal permitida.");
+        if (!currencyOptions.some((option) => option.value === currency)) {
+            setErrorMessage("Selecciona una moneda.");
             return;
         }
 
@@ -137,8 +109,8 @@ export function FormNewBank({ reloadFun }) {
                 institution_id: institutionId,
                 alias: alias.trim(),
                 defaults: {
-                    allowed_currencies: allowedCurrencies,
-                    primary_currency: primaryCurrency,
+                    allowed_currencies: [currency],
+                    primary_currency: currency,
                     enabled_documents: enabledDocuments,
                 },
             });
@@ -161,8 +133,8 @@ export function FormNewBank({ reloadFun }) {
     return (
         <section className="FormNewBank">
             <header className="FormNewBankHeader">
-                <BoldTitle text="Crear banco" />
-                <DescriptionSpan text="Registra el banco de tu empresa y configura sus valores predeterminados." />
+                <BoldTitle text="Nuevo banco" />
+                <DescriptionSpan text={"Registra el banco de tu empresa y configura sus valores predeterminados."}/>
             </header>
 
             <form onSubmit={handleSubmit}>
@@ -193,35 +165,12 @@ export function FormNewBank({ reloadFun }) {
 
                 <div className="FormNewBankField">
                     <SearchinList
-                        title="Monedas permitidas"
-                        placeHolder={
-                            institutionId
-                                ? "Selecciona una o varias monedas"
-                                : "Selecciona primero una institución"
-                        }
-                        list={availableCurrencies}
-                        value={allowedCurrencies}
-                        action={handleAllowedCurrenciesChange}
-                        multiple
-                        keepOpenOnMultiple
-                        disabled={!institutionId || loading}
-                    />
-                </div>
-
-                <div className="FormNewBankField">
-                    <SearchinList
-                        title="Moneda principal"
-                        placeHolder={
-                            allowedCurrencies.length
-                                ? "Selecciona la moneda principal"
-                                : "Selecciona primero las monedas"
-                        }
-                        list={availableCurrencies.filter((currency) =>
-                            allowedCurrencies.includes(currency.value)
-                        )}
-                        value={primaryCurrency}
-                        action={setPrimaryCurrency}
-                        disabled={!allowedCurrencies.length || loading}
+                        title="Moneda"
+                        placeHolder="Selecciona una moneda"
+                        list={currencyOptions}
+                        value={currency}
+                        action={setCurrency}
+                        disabled={loading}
                     />
                 </div>
 

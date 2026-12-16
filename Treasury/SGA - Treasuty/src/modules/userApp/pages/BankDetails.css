@@ -262,7 +262,6 @@
     width: min(100%, 340px);
     min-height: 190px;
     flex-direction: column;
-    gap: 12px;
     padding: 20px;
     border: 1px solid var(--inputsBorder);
     border-radius: 18px;
@@ -271,24 +270,27 @@
 
 .sgaTreasury .bankAccountCardHeading {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
+    flex-direction: column;
+    width: 100%;
+    position: relative;
 }
 
 .sgaTreasury .bankAccountCardHeading h3 {
     overflow: hidden;
     margin: 0;
     color: var(--mainText);
-    font-size: clamp(15px, 1.9vh, 19px);
+    font-size: clamp(3px, 3vh, 30px);
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
 .sgaTreasury .bankAccountCardHeading > span {
     color: var(--descriptionText);
-    font-size: clamp(10px, 1.3vh, 13px);
+    font-size: clamp(15px, 1.5vh, 15px);
     white-space: nowrap;
+    position: absolute;
+    top: .5vh;
+    right: .5vh;
 }
 
 .sgaTreasury .bankAccountCardDescription {
@@ -296,18 +298,21 @@
     margin: 0;
     color: var(--descriptionText);
     line-height: 1.35;
+    font-size: clamp(2px,2vh,20px);
+    margin-top: .5vh;
 }
 
 .sgaTreasury .bankAccountCardBalance {
     display: flex;
     align-items: center;
     gap: 8px;
+    margin-bottom: 2vh;
 }
 
 .sgaTreasury .bankAccountCardBalance strong {
     color: var(--mainText);
-    font-size: clamp(18px, 2.3vh, 23px);
-    font-weight: 500;
+    font-size: clamp(3px, 3vh, 30px);
+    font-weight: 700;
 }
 
 .sgaTreasury .bankAccountCardBalance button {
@@ -316,6 +321,10 @@
     background: transparent;
     color: var(--descriptionText);
     cursor: pointer;
+}
+
+.sgaTreasury .bankAccountCardBalance button i{
+    font-size: clamp(2px,2vh,20px);
 }
 
 .sgaTreasury .bankAccountCardActions {
@@ -336,7 +345,8 @@
 .sgaTreasury .bankAccountFavorite {
     width: 40px;
     flex: 0 0 40px;
-    background: var(--iconHover);
+    background: var(--bg);
+    border: solid .1vh var(--inputsBorder);
     color: var(--mainText);
     font-size: clamp(14px, 1.7vh, 17px);
 }
@@ -348,8 +358,8 @@
 .sgaTreasury .bankAccountDetails {
     flex: 1;
     background: var(--chatAccent);
-    color: var(--bg);
-    font-size: clamp(12px, 1.4vh, 14px);
+    color: #fff;
+    font-size: clamp(2px, 2vh, 20px);
     font-weight: 500;
 }
 
