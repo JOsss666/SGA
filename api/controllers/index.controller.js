@@ -27,7 +27,7 @@ controller.uploadChunk = (req, res) => {
 
 controller.mergeChunks = (req, res) => {
     const { fileId, fileName } = req.body;
-    
+
     const chunkFolder = path.join(CHUNKS_DIR, fileId);
     const finalPath = path.join(FINAL_DIR, fileName);
 
@@ -160,12 +160,12 @@ controller.uploadFile = async (req, res) => {
 };
 
 
-controller.getAttachedFiles = (req,res)=>{
+controller.getAttachedFiles = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk;
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         let whereClauses = [];
         let values = []
@@ -173,14 +173,14 @@ controller.getAttachedFiles = (req,res)=>{
         whereClauses.push(`company_id = $1`)
         values.push(info.company_id)
 
-       if(info.allowedDocs != undefined){
-            whereClauses.push(`id = ANY($${values.length +1})`);
+        if (info.allowedDocs != undefined) {
+            whereClauses.push(`id = ANY($${values.length + 1})`);
             values.push(info.allowedDocs);
         }
 
         const whereQuery = whereClauses.length > 0
-        ? `WHERE ${whereClauses.join(" AND ")}`
-        : "";
+            ? `WHERE ${whereClauses.join(" AND ")}`
+            : "";
 
         let sentence = `
             SELECT * 
@@ -188,22 +188,22 @@ controller.getAttachedFiles = (req,res)=>{
             ${whereQuery} ORDER BY name ASC;
         `;
 
-        let consulta = await useDataBase(sentence,values,1);
-        res.writeHead(200,{'Content-Type':'text/plain'})
+        let consulta = await useDataBase(sentence, values, 1);
+        res.writeHead(200, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(consulta));
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
 
-controller.createCompany = (req,res)=>{
+controller.createCompany = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk;
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         let sentence = `
             INSERT INTO
@@ -224,34 +224,34 @@ controller.createCompany = (req,res)=>{
         let newompany_key = encrypt(`
             ${info.trade_name}*_${info.indentification_number}SGA_ab26212caa96090eacaebbf1${info.phone}_${actualDate.toISOString()}
         `);
-        let consulta = await useDataBase(sentence,[
+        let consulta = await useDataBase(sentence, [
             legal_name,
-                info.trade_name,
-                info.indentification_type,
-                info.indentification_number,
-                info.company_mail,
-                newompany_key,
-                info.phone,
-                info.country,
-                info.city,
-                info.address
-        ],2);
-        res.writeHead(200,{'Content-Type':'text/plain'})
+            info.trade_name,
+            info.indentification_type,
+            info.indentification_number,
+            info.company_mail,
+            newompany_key,
+            info.phone,
+            info.country,
+            info.city,
+            info.address
+        ], 2);
+        res.writeHead(200, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(consulta));
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
 
-controller.getUserInfo = (req,res)=>{
+controller.getUserInfo = (req, res) => {
     let data = ''
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk;
     })
-    req.on('end',async()=>{
-        if(data != ''){
+    req.on('end', async () => {
+        if (data != '') {
             let info = JSON.parse(data);
             let sentence = `
                 SELECT
@@ -276,26 +276,26 @@ controller.getUserInfo = (req,res)=>{
                     "Ecosystem".users_config.role = "Ecosystem".roles.id
                 WHERE
                     "Ecosystem".users.user_key = $1 ;`
-            let consulta = await useDataBase(sentence,[info],1);
-            res.writeHead(200,{'Content-Type':'text/plain'})
+            let consulta = await useDataBase(sentence, [info], 1);
+            res.writeHead(200, { 'Content-Type': 'text/plain' })
             res.end(JSON.stringify(consulta));
-        }else{
-            res.writeHead(200,{'Content-Type':'text/plain'})
+        } else {
+            res.writeHead(200, { 'Content-Type': 'text/plain' })
             res.end(JSON.stringify(false));
         }
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
 
-controller.getUsers = (req,res)=>{
+controller.getUsers = (req, res) => {
     let data = ''
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk;
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         let values = [];
         let whereClauses = [];
@@ -303,14 +303,14 @@ controller.getUsers = (req,res)=>{
         whereClauses.push(`"Ecosystem".users.company_id = $1`);
         values.push(info.company_id);
 
-        if(info.status){
-            whereClauses.push(`"Ecosystem".users.status = $${values.length +1}`)
+        if (info.status) {
+            whereClauses.push(`"Ecosystem".users.status = $${values.length + 1}`)
             values.push(info.status);
         }
-    
+
         const whereQuery = whereClauses.length > 0
-        ? `WHERE ${whereClauses.join(" AND ")}`
-        : "";
+            ? `WHERE ${whereClauses.join(" AND ")}`
+            : "";
 
         let sentence = `
             SELECT
@@ -335,24 +335,24 @@ controller.getUsers = (req,res)=>{
             ${whereQuery}
             ORDER BY "Ecosystem".users.user_name ASC;  
         `;
-        let consulta = await useDataBase(sentence,values,1);
-        res.writeHead(200,{'Content-Type':'text/plain'})
+        let consulta = await useDataBase(sentence, values, 1);
+        res.writeHead(200, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(consulta));
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
 
 
-controller.getCompanyInfo = (req,res)=>{
+controller.getCompanyInfo = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk
     })
-    req.on('end',async()=>{
-        if(data != undefined){
+    req.on('end', async () => {
+        if (data != undefined) {
             let info = JSON.parse(data);
             let sentence = `
                 SELECT 
@@ -376,26 +376,26 @@ controller.getCompanyInfo = (req,res)=>{
                 ON
                     "Ecosystem".companies.company_id = "Ecosystem".company_settings.company_id
                 WHERE "Ecosystem".companies.company_key = $1 ;`
-            let consulta = await useDataBase(sentence,[info],1);
-            res.writeHead(200,{'Content-Type':'text/plain'})
+            let consulta = await useDataBase(sentence, [info], 1);
+            res.writeHead(200, { 'Content-Type': 'text/plain' })
             res.end(JSON.stringify(consulta));
-        }else{
-            res.writeHead(200,{'Content-Type':'text/plain'})
+        } else {
+            res.writeHead(200, { 'Content-Type': 'text/plain' })
             res.end(JSON.stringify(consulta));
         }
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
 
-controller.createAccountsPlan = (req,res)=>{
+controller.createAccountsPlan = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk;
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         let sentence = `
             INSERT INTO
@@ -407,55 +407,55 @@ controller.createAccountsPlan = (req,res)=>{
             )
             VALUES($1,$2,$3);
         `;
-    let consulta = await useDataBase(sentence,[
-        info.company_id,
-        info.name,
-        info.typePLan
-    ],2);
-    res.writeHead(200,{'Content-Type':'text/plain'})
-    res.end(JSON.stringify(consulta));
+        let consulta = await useDataBase(sentence, [
+            info.company_id,
+            info.name,
+            info.typePLan
+        ], 2);
+        res.writeHead(200, { 'Content-Type': 'text/plain' })
+        res.end(JSON.stringify(consulta));
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
 
-controller.createCostCenter = (req,res)=>{
+controller.createCostCenter = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk;
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         let sentence = `
             INSERT INTO "Ecosystem"."costCenters"(
                 company_id,name,description,code,parent_id,path
             ) VALUES ($1,$2,$3,$4,$5,$6);
         `;
-        let consulta = await useDataBase(sentence,[
+        let consulta = await useDataBase(sentence, [
             info.company_id,
             info.name,
             info.description,
             info.code,
             info.parent_id,
             info.path
-        ],2);
-        res.writeHead(200,{'Content-Type':'text/plain'})
+        ], 2);
+        res.writeHead(200, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(consulta));
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
 
-controller.getCostCenters = (req,res)=>{
+controller.getCostCenters = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk;
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         let values = [];
         let whereClauses = []
@@ -463,8 +463,8 @@ controller.getCostCenters = (req,res)=>{
         whereClauses.push(`company_id = $1`)
         values.push(info.company_id);
 
-        if(info.allowedCostCenters != undefined){
-            whereClauses.push(`id = ANY($${values.length +1})`);
+        if (info.allowedCostCenters != undefined) {
+            whereClauses.push(`id = ANY($${values.length + 1})`);
             values.push(info.allowedCostCenters);
         }
 
@@ -480,50 +480,50 @@ controller.getCostCenters = (req,res)=>{
             ORDER BY
                 path ASC; 
         `
-        let consulta = await useDataBase(sentence,values,1);
-        res.writeHead(200,{'Content-Type':'text/plain'})
+        let consulta = await useDataBase(sentence, values, 1);
+        res.writeHead(200, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(consulta));
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
 
-controller.createBussines = (req,res)=>{
+controller.createBussines = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk;
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         let sentence = `
             INSERT INTO "Ecosystem".bussines(
                 company_id, name, description, img)
             VALUES ($1, $2, $3, $4);
         `
-        let consulta = await useDataBase(sentence,[
+        let consulta = await useDataBase(sentence, [
             info.company_id,
             info.name,
             info.description,
             info.photo
-        ],2)
-        res.writeHead(200,{'Content-Type':'text/plain'})
+        ], 2)
+        res.writeHead(200, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(consulta));
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
 
 
-controller.getBussines = (req,res)=>{
+controller.getBussines = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk;
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         let values = [];
         let whereClauses = [];
@@ -531,8 +531,8 @@ controller.getBussines = (req,res)=>{
         whereClauses.push(`company_id = $1`);
         values.push(info.company_id)
 
-        if(info.allowedBussines != undefined){
-            whereClauses.push(`id = ANY($${values.length +1})`);
+        if (info.allowedBussines != undefined) {
+            whereClauses.push(`id = ANY($${values.length + 1})`);
             values.push(info.allowedBussines);
         }
 
@@ -548,73 +548,73 @@ controller.getBussines = (req,res)=>{
             ORDER BY
                 name ASC ; 
         `;
-        let consulta = await useDataBase(sentence,values,1)
-        res.writeHead(200,{'Content-Type':'text/plain'})
+        let consulta = await useDataBase(sentence, values, 1)
+        res.writeHead(200, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(consulta));
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
 
-controller.createStore = (req,res)=>{
+controller.createStore = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk;
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         let sentence = `
             INSERT INTO "Ecosystem".stores(
                 company_id, name, zone, city, address)
             VALUES ($1, $2, $3, $4, $5);
         `;
-        let consulta = await useDataBase(sentence,[
+        let consulta = await useDataBase(sentence, [
             info.company_id,
             info.name,
             info.zone,
             info.city,
             info.address
-        ],2);
-        res.writeHead(200,{'Content-Type':'text/plain'})
+        ], 2);
+        res.writeHead(200, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(consulta));
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
 
-controller.deleteStore = (req,res)=>{
+controller.deleteStore = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk;
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         let sentence = `
             DELETE FROM "Ecosystem".stores WHERE company_id = $1 AND  id =$2 ;
         `
-        let consulta = await useDataBase(sentence,[
+        let consulta = await useDataBase(sentence, [
             info.company_id,
             info.store_id
-        ],2);
-        res.writeHead(200,{'Content-Type':'text/plain'})
+        ], 2);
+        res.writeHead(200, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(consulta));
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
 
-controller.getStores = (req,res)=>{
+controller.getStores = (req, res) => {
     let data = ''
-    req.on('data',chunk=>{
-        data += chunk; 
+    req.on('data', chunk => {
+        data += chunk;
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         let values = [];
         let whereClauses = [];
@@ -622,64 +622,64 @@ controller.getStores = (req,res)=>{
         whereClauses.push(`company_id = $${values.length + 1}`);
         values.push(info.company_id)
 
-        if(info.id != null){
+        if (info.id != null) {
             whereClauses.push(`id = $${values.length + 1}`)
             values.push(info.id)
         }
 
-        if(info.allowedStores != undefined){
-            whereClauses.push(`id = ANY($${values.length +1})`);
+        if (info.allowedStores != undefined) {
+            whereClauses.push(`id = ANY($${values.length + 1})`);
             values.push(info.allowedStores);
         }
-        
+
         const whereQuery = whereClauses.length > 0
-                ? `WHERE ${whereClauses.join(" AND ")}`
-                : "";
+            ? `WHERE ${whereClauses.join(" AND ")}`
+            : "";
 
         let sentence = `
             SELECT * FROM
                 "Ecosystem".stores
             ${whereQuery}
             `;
-        let consulta = await useDataBase(sentence,values,1);
-        res.writeHead(200,{'Content-Type':'text/plain'})
+        let consulta = await useDataBase(sentence, values, 1);
+        res.writeHead(200, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(consulta));
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
 
 
-controller.getRoles = (req,res)=>{
+controller.getRoles = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk;
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         let sentence = `
             SELECT company_id, name, description config, id
 	            FROM "Ecosystem".roles
             WHERE company_id = $1;
         `;
-        let consulta = await useDataBase(sentence,[info.company_id],1);
-        res.writeHead(200,{'Content-Type':'text/plain'})
+        let consulta = await useDataBase(sentence, [info.company_id], 1);
+        res.writeHead(200, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(consulta));
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
 
-controller.logIn = (req,res)=>{
+controller.logIn = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk;
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         let sentence = `
             SELECT
@@ -696,39 +696,39 @@ controller.logIn = (req,res)=>{
                 AND user_password = $2
             LIMIT 1;
         `
-        let consulta = await useDataBase(sentence,[info.mail,encrypt(info.pass)],1);
-        if(consulta[0]){
+        let consulta = await useDataBase(sentence, [info.mail, encrypt(info.pass)], 1);
+        if (consulta[0]) {
             let postSen = `
                 UPDATE "Ecosystem".users_access
                 SET user_session = true
                 WHERE user_id = $1
             `;
-            let postConsul = await useDataBase(postSen,[consulta[1][0].user_id],2);
-            if(postConsul){
-                res.writeHead(200,{'Content-Type':'text/plain'})
+            let postConsul = await useDataBase(postSen, [consulta[1][0].user_id], 2);
+            if (postConsul) {
+                res.writeHead(200, { 'Content-Type': 'text/plain' })
                 res.end(JSON.stringify(consulta));
-            }else{
-                res.writeHead(200,{'Content-Type':'text/plain'})
-                res.end(JSON.stringify([false,[]]));
+            } else {
+                res.writeHead(200, { 'Content-Type': 'text/plain' })
+                res.end(JSON.stringify([false, []]));
             }
-        }else{
-            res.writeHead(200,{'Content-Type':'text/plain'})
+        } else {
+            res.writeHead(200, { 'Content-Type': 'text/plain' })
             res.end(JSON.stringify(consulta));
         }
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
 
 
-controller.logOut = (req,res)=>{
+controller.logOut = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk;
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         let sentence = `
         UPDATE "Ecosystem".users_access
@@ -736,22 +736,22 @@ controller.logOut = (req,res)=>{
         WHERE user_id = $1
         ;
         `;
-        let consulta = await useDataBase(sentence,[info.user_id],2);
-        res.writeHead(200,{'Content-Type':'text/plain'})
+        let consulta = await useDataBase(sentence, [info.user_id], 2);
+        res.writeHead(200, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(consulta));
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
 
-controller.signUp = (req,res)=>{
+controller.signUp = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk;
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         let sentence = `
             INSERT
@@ -765,11 +765,11 @@ controller.signUp = (req,res)=>{
                 )
             VALUES($1,$2,$3,$4,$5) RETURNING user_id;
         `;
-        let newUserKey = encrypt(`${info.name.slice(1,info.name.length -1)}${info.mail.split('@')[0]}|SGA_ab26212caa96090eacaebbf1**_${info.pass}${actualDate.toISOString()}`);
-        const consulta = await useDataBase(sentence,[info.company_id,info.name,info.mail,encrypt(info.pass),newUserKey],3);
+        let newUserKey = encrypt(`${info.name.slice(1, info.name.length - 1)}${info.mail.split('@')[0]}|SGA_ab26212caa96090eacaebbf1**_${info.pass}${actualDate.toISOString()}`);
+        const consulta = await useDataBase(sentence, [info.company_id, info.name, info.mail, encrypt(info.pass), newUserKey], 3);
         let insert_id = parseInt(consulta.user_id)
         console.log(insert_id)
-        if (!isNaN(insert_id) && insert_id !== null){
+        if (!isNaN(insert_id) && insert_id !== null) {
             let posSen = `
                 INSERT INTO 
                     "Ecosystem".users_access 
@@ -786,74 +786,74 @@ controller.signUp = (req,res)=>{
                 ;
             `;
             let posCon = await useDataBase(posSen, [
-                consulta.user_id,                   
-                info.accessInventory,     
-                info.accessProcess,       
-                info.accessContability,   
-                info.accessFacturation,   
-                info.accessTreasury,      
-                info.accessCerticloud,    
+                consulta.user_id,
+                info.accessInventory,
+                info.accessProcess,
+                info.accessContability,
+                info.accessFacturation,
+                info.accessTreasury,
+                info.accessCerticloud,
                 info.accessCtools,
             ], 2);
             let insertRole = await useDataBase(`
                 INSERT INTO "Ecosystem".users_config(
                     user_id, company_id, role)
-                VALUES ($1, $2, $3);`,[consulta.user_id,info.company_id, info.userRol],2)
+                VALUES ($1, $2, $3);`, [consulta.user_id, info.company_id, info.userRol], 2)
             let insertMembership = await useDataBase(`
                 INSERT INTO "Ecosystem".user_company_memberships(
                     user_id, company_id, role_id, status)
                 VALUES ($1, $2, $3, 'active')
                 ON CONFLICT (user_id, company_id)
                 DO UPDATE SET role_id = EXCLUDED.role_id, status = 'active', updated_at = NOW();
-            `,[consulta.user_id, info.company_id, info.userRol],2)
-            if(posCon && insertRole && insertMembership){
-                res.writeHead(200,{'Content-Type':'text/plain'})
+            `, [consulta.user_id, info.company_id, info.userRol], 2)
+            if (posCon && insertRole && insertMembership) {
+                res.writeHead(200, { 'Content-Type': 'text/plain' })
                 res.end(JSON.stringify(true));
-            }else{
-                res.writeHead(200,{'Content-Type':'text/plain'})
+            } else {
+                res.writeHead(200, { 'Content-Type': 'text/plain' })
                 res.end(JSON.stringify(false));
             }
-        }else{
-            res.writeHead(200,{'Content-Type':'text/plain'})
+        } else {
+            res.writeHead(200, { 'Content-Type': 'text/plain' })
             res.end(JSON.stringify(consulta));
         }
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
 
-controller.deleteUser = (req,res)=>{
+controller.deleteUser = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk;
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         let sentence = `
             DELETE FROM "Ecosystem".users
             WHERE
                 user_id = $1 AND company_id = $2 ;
         `
-        let consulta = await useDataBase(sentence,[
-            info.user_id,info.company_id
-        ],2);
-        res.writeHead(200,{'Content-Type':'text/plain'})
+        let consulta = await useDataBase(sentence, [
+            info.user_id, info.company_id
+        ], 2);
+        res.writeHead(200, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(consulta));
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
 
-controller.insertNewAccount = (req,res)=>{
+controller.insertNewAccount = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk;
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         console.log(info);
         let sentence = `
@@ -868,8 +868,8 @@ controller.insertNewAccount = (req,res)=>{
                 type,
                 type_account
             )VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id;
-        `; 
-        let consulta = await useDataBase(sentence,[
+        `;
+        let consulta = await useDataBase(sentence, [
             info.accountPlanId,
             info.company_id,
             info.code,
@@ -877,23 +877,23 @@ controller.insertNewAccount = (req,res)=>{
             (info.code).length,
             info.type,
             info.typePlanAccount
-        ],3);
-        useDataBase(`REFRESH MATERIALIZED VIEW mv_account_hierarchy;`,[],2);
-        res.writeHead(200,{'Content-Type':'text/plain'})
+        ], 3);
+        useDataBase(`REFRESH MATERIALIZED VIEW mv_account_hierarchy;`, [], 2);
+        res.writeHead(200, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(consulta));
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
 
-controller.getAccountsPlan = (req,res)=>{
+controller.getAccountsPlan = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk;
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         let prevSen = `
             SELECT
@@ -902,9 +902,9 @@ controller.getAccountsPlan = (req,res)=>{
                 "Ecosystem".account_plans
             WHERE
                 "Ecosystem".account_plans.company_id = $1 OR "Ecosystem".account_plans.company_id = 1 ;
-        ` 
-        let prevCons = await useDataBase(prevSen,[info.company_id],1);
-        if(prevCons[0]){
+        `
+        let prevCons = await useDataBase(prevSen, [info.company_id], 1);
+        if (prevCons[0]) {
             let sentence = `
                 SELECT * FROM
                     "Ecosystem".contable_accounts
@@ -913,29 +913,29 @@ controller.getAccountsPlan = (req,res)=>{
                     AND type_account = $3
                 ORDER BY code ASC;  
             `;
-            let consulta = await useDataBase(sentence,[
+            let consulta = await useDataBase(sentence, [
                 info.company_id,
                 info.accountPlanId,
                 info.accountPlanType
-            ],1);
-            res.writeHead(200,{'Content-Type':'text/plain'})
-            res.end(JSON.stringify([prevCons,consulta]));
-        }else{
-            res.writeHead(200,{'Content-Type':'text/plain'})
-            res.end(JSON.stringify([false,'No existe un plan de cuentas.']));
+            ], 1);
+            res.writeHead(200, { 'Content-Type': 'text/plain' })
+            res.end(JSON.stringify([prevCons, consulta]));
+        } else {
+            res.writeHead(200, { 'Content-Type': 'text/plain' })
+            res.end(JSON.stringify([false, 'No existe un plan de cuentas.']));
         }
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
-controller.getAccounts = (req,res)=>{
+controller.getAccounts = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk;
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         let values = [];
         let whereClauses = [];
@@ -943,14 +943,14 @@ controller.getAccounts = (req,res)=>{
         whereClauses.push(` (company_id = $1 OR company_id = 0)`);
         values.push(info.company_id);
 
-        if(info.id != undefined){
-            whereClauses.push(`id = $${values.length +1}`);
+        if (info.id != undefined) {
+            whereClauses.push(`id = $${values.length + 1}`);
             values.push(info.id);
         }
-        
+
         const whereQuery = whereClauses.length > 0
-        ? `WHERE ${whereClauses.join(" AND ")}`
-        : "";
+            ? `WHERE ${whereClauses.join(" AND ")}`
+            : "";
 
         let sentence = `
             SELECT * FROM
@@ -959,22 +959,22 @@ controller.getAccounts = (req,res)=>{
             ORDER BY code ASC;  
         `;
 
-        let consulta = await useDataBase(sentence,values,1);
-        res.writeHead(200,{'Content-Type':'text/plain'})
+        let consulta = await useDataBase(sentence, values, 1);
+        res.writeHead(200, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(consulta));
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
 
-controller.createTax = (req,res)=>{
+controller.createTax = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk;
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         const validTaxTypes = ['purchase', 'sell', 'both'];
         const taxType = `${info.type ?? info.tax_type ?? 'both'}`.trim().toLowerCase();
@@ -1001,23 +1001,23 @@ controller.createTax = (req,res)=>{
                 )
             VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10);
         `;
-        let consulta = await useDataBase(sentence,[
+        let consulta = await useDataBase(sentence, [
             info.company_id,
             info.account_id,
             info.code,
             info.rate,
             info.base,
-            info.parent_id != undefined? info.parent_id:0,
-            info.path != undefined? info.path:'/',
+            info.parent_id != undefined ? info.parent_id : 0,
+            info.path != undefined ? info.path : '/',
             info.isRetention,
             taxType,
-            info.fiscal_tax_id != undefined? info.fiscal_tax_id:null
-        ],2);
-        res.writeHead(200,{'Content-Type':'text/plain'})
+            info.fiscal_tax_id != undefined ? info.fiscal_tax_id : null
+        ], 2);
+        res.writeHead(200, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(consulta));
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
@@ -1191,12 +1191,12 @@ controller.getWithholdings = async (req, res) => {
     }
 };
 
-controller.getConceptTaxes = (req,res)=>{
+controller.getConceptTaxes = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk;
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         let sentence = `
             SELECT
@@ -1219,12 +1219,12 @@ controller.getConceptTaxes = (req,res)=>{
             ORDER BY
                 "Ecosystem".contable_accounts.name ASC ;
         `
-        let consulta = await useDataBase(sentence,[info.concept_id],1);
+        let consulta = await useDataBase(sentence, [info.concept_id], 1);
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(consulta));
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
@@ -1257,40 +1257,40 @@ controller.deleteTax = (req, res) => {
     });
 };
 
-controller.createTaxCategory = (req,res)=>{
+controller.createTaxCategory = (req, res) => {
     let data = ''
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         let sentence = `
             INSERT INTO "Ecosystem"."teaxesCategories"(
                 company_id, name, code, parent_id, path)
             VALUES ($1, $2, $3, $4, $5);
         `
-        let consulta = await useDataBase(sentence,[
+        let consulta = await useDataBase(sentence, [
             info.company_id,
             info.name,
             info.code,
             info.parent_id,
             info.path
-        ],2);
+        ], 2);
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(consulta));
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
 
-controller.getTaxCategory = (req,res)=>{
+controller.getTaxCategory = (req, res) => {
     let data = ''
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         let sentence = `
             SELECT *
@@ -1302,14 +1302,14 @@ controller.getTaxCategory = (req,res)=>{
                 path ASC;
             ;
         `
-        let consulta = await useDataBase(sentence,[
+        let consulta = await useDataBase(sentence, [
             info.company_id
-        ],1);
+        ], 1);
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(consulta));
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
@@ -1318,12 +1318,12 @@ controller.getTaxCategory = (req,res)=>{
 
 // Devuelve el catálogo estándar de familias/tipos fiscales (Fiscal.taxes)
 // filtrado por país. El país llega desde el front (por ahora fijo 'Colombia').
-controller.getFiscalTaxTypes = (req,res)=>{
+controller.getFiscalTaxTypes = (req, res) => {
     let data = ''
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         const country = info.country ?? 'Colombia';
         let sentence = `
@@ -1339,12 +1339,12 @@ controller.getFiscalTaxTypes = (req,res)=>{
               AND t.active = TRUE
             ORDER BY t.name ASC;
         `
-        let consulta = await useDataBase(sentence,[country],1);
+        let consulta = await useDataBase(sentence, [country], 1);
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(consulta));
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
@@ -1378,9 +1378,9 @@ controller.createConcept = (req, res) => {
                     info.for_balance === true,
                     info.for_wallet === true,
                     info.for_cashExit === true,
-                ],3);
+                ], 3);
             let insertIdConcept = parseInt(newConcept.id);
-            if (typeof(insertIdConcept) !== "number") {
+            if (typeof (insertIdConcept) !== "number") {
                 console.log('No es número')
                 res.writeHead(200, { 'Content-Type': 'application/json' });
                 return res.end(JSON.stringify([false, "Error al crear concepto"]));
@@ -1441,12 +1441,12 @@ controller.updateConcept = (req, res) => {
                 info = JSON.parse(data);
             }
 
-            const { id } = req.params; 
+            const { id } = req.params;
 
             if (!id || Object.keys(info).length === 0) {
-                return res.status(400).json({ 
+                return res.status(400).json({
                     status: 'Error',
-                    message: "Faltan datos para actualizar o el ID del concepto." 
+                    message: "Faltan datos para actualizar o el ID del concepto."
                 });
             }
 
@@ -1455,7 +1455,7 @@ controller.updateConcept = (req, res) => {
                 FROM "Ecosystem".transactions
                 WHERE concept_id = $1 AND company_id = $2;
             `, [id, info.company_id], 7);
-            
+
             console.log(`Registros usando este concepto: ${countPrevUses}`);
 
             /*
@@ -1470,13 +1470,13 @@ controller.updateConcept = (req, res) => {
             */
 
             const allowedFields = [
-                'account_id', 
-                'status', 
-                'name', 
-                'tag', 
-                'for_wallet', 
-                'for_balance', 
-                'for_cashExit', 
+                'account_id',
+                'status',
+                'name',
+                'tag',
+                'for_wallet',
+                'for_balance',
+                'for_cashExit',
                 'order_index'
             ];
 
@@ -1494,9 +1494,9 @@ controller.updateConcept = (req, res) => {
             }
 
             if (setClauses.length === 0) {
-                return res.status(400).json({ 
+                return res.status(400).json({
                     status: 'Error',
-                    message: "Los campos enviados no son válidos." 
+                    message: "Los campos enviados no son válidos."
                 });
             }
 
@@ -1512,9 +1512,9 @@ controller.updateConcept = (req, res) => {
             const updateResult = await useDataBase(updateQuery, values, 3);
 
             if (!updateResult) {
-                return res.status(404).json({ 
+                return res.status(404).json({
                     status: 'Error',
-                    message: "Concepto no encontrado o no se hicieron cambios." 
+                    message: "Concepto no encontrado o no se hicieron cambios."
                 });
             }
 
@@ -1532,12 +1532,12 @@ controller.updateConcept = (req, res) => {
 };
 
 
-controller.getConcepts = (req,res)=>{
+controller.getConcepts = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk;
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         let values = []
         let whereClauses = []
@@ -1545,23 +1545,23 @@ controller.getConcepts = (req,res)=>{
         whereClauses.push('"Ecosystem".concepts.company_id = $1');
         values.push(info.company_id)
 
-        if(info.id != null){
+        if (info.id != null) {
             whereClauses.push(`"Ecosystem".concepts.id = $${values.length + 1}`)
             values.push(info.id)
         }
 
-        if(info.allowedConcepts != undefined){
-            whereClauses.push(`"Ecosystem".concepts.id = ANY($${values.length +1})`);
+        if (info.allowedConcepts != undefined) {
+            whereClauses.push(`"Ecosystem".concepts.id = ANY($${values.length + 1})`);
             values.push(info.allowedConcepts);
         }
 
-        if(info.status != null){
+        if (info.status != null) {
             whereClauses.push(`"Ecosystem".concepts.status = ${info.status}`);
         }
 
         const whereQuery = whereClauses.length > 0
-                ? `WHERE ${whereClauses.join(" AND ")}`
-                : "";
+            ? `WHERE ${whereClauses.join(" AND ")}`
+            : "";
 
         let sentence = `
             SELECT
@@ -1580,12 +1580,12 @@ controller.getConcepts = (req,res)=>{
             ;
         `;
 
-        let consulta = await useDataBase(sentence,values,1);
-        res.writeHead(200,{'Content-Type':'text/plain'})
+        let consulta = await useDataBase(sentence, values, 1);
+        res.writeHead(200, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(consulta));
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
@@ -1621,12 +1621,12 @@ controller.deleteConcept = (req, res) => {
     });
 };
 
-controller.createPaymentMethod = (req,res)=>{
+controller.createPaymentMethod = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         console.log(info)
         let sentence = `
@@ -1641,7 +1641,7 @@ controller.createPaymentMethod = (req,res)=>{
                 facturation_code, for_balance)
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
         `;
-        let consulta = await useDataBase(sentence,[
+        let consulta = await useDataBase(sentence, [
             info.company_id,
             info.name,
             info.account_id,
@@ -1651,22 +1651,22 @@ controller.createPaymentMethod = (req,res)=>{
             info.status,
             info.facturation_code,
             info.for_balance === true
-        ],2);
-        res.writeHead(200,{'Content-Type':'text/plain'})
+        ], 2);
+        res.writeHead(200, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(consulta));
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
 
-controller.getPaymentMethods = (req,res)=>{
+controller.getPaymentMethods = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk;
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         let values = [];
         let whereClauses = [];
@@ -1676,12 +1676,12 @@ controller.getPaymentMethods = (req,res)=>{
 
         whereClauses.push(`status = 'active'`);
 
-        if(info.allowedPaymentMethods != undefined){
-            whereClauses.push(`id = ANY($${values.length +1})`);
+        if (info.allowedPaymentMethods != undefined) {
+            whereClauses.push(`id = ANY($${values.length + 1})`);
             values.push(info.allowedPaymentMethods);
         }
 
-        if(info.for_wallet != undefined){
+        if (info.for_wallet != undefined) {
             whereClauses.push(`for_wallet = $${values.length + 1}`);
             values.push(info.for_wallet)
         }
@@ -1706,22 +1706,22 @@ controller.getPaymentMethods = (req,res)=>{
             ${whereQuery}
             ORDER BY order_index ASC, name ASC;
         `;
-        let consulta = await useDataBase(sentence,values,1);;
-        res.writeHead(200,{'Content-Type':'text/plain'})
+        let consulta = await useDataBase(sentence, values, 1);;
+        res.writeHead(200, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(consulta));
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
 
-controller.getDocParams = (req,res)=>{
+controller.getDocParams = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         let values = [];
         let whereClauses = [];
@@ -1729,11 +1729,11 @@ controller.getDocParams = (req,res)=>{
         whereClauses.push(`(company_id = 0 OR company_id = $1)`);
         values.push(info.company_id)
 
-        if(info.docType != undefined){
-            whereClauses.push(`document_type = $${values.length +1}`)
+        if (info.docType != undefined) {
+            whereClauses.push(`document_type = $${values.length + 1}`)
             values.push(info.docType)
         }
-        
+
         const whereQuery = `WHERE ${whereClauses.join(" AND ")}`;
 
         let sentence = `
@@ -1743,32 +1743,32 @@ controller.getDocParams = (req,res)=>{
             ORDER BY company_id ASC, execution_order ASC
         `
 
-        let consulta = await useDataBase(sentence,values,1);
+        let consulta = await useDataBase(sentence, values, 1);
         let response = {};
-        if(consulta[0]){
+        if (consulta[0]) {
             response.status = 'OK';
             response.data = consulta[1];
             response.message = 'Reglas obtenidas correctamente'
-        }else{
+        } else {
             response.status = 'Error',
-            response.data = [],
-            response.message = consulta[1]
+                response.data = [],
+                response.message = consulta[1]
         }
-        res.writeHead(200,{'Content-Type':'text/plain'})
+        res.writeHead(200, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(response));
     })
-        req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
 
-controller.createTransaction = (req,res)=>{
+controller.createTransaction = (req, res) => {
     let data = ''
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         try {
             const prepared = await utilsController.withTransaction(client => prepareAdvanceDocument(client, info));
@@ -1783,29 +1783,29 @@ controller.createTransaction = (req,res)=>{
         let consulta = await transactionController.createHeader(info);
         const transId = parseInt(consulta.id);
 
-        if(Number.isFinite(transId)){
+        if (Number.isFinite(transId)) {
             await documentController.applyPaymentToDocument(info.doc_id, info.total);
             let resultDetails = await transactionDetailController.createMany(info, transId);
             materializedViewsController.refreshAfterTransaction();
-            res.writeHead(200,{'Content-Type':'text/plain'})
-            res.end(JSON.stringify([consulta.id,resultDetails]));
-        }else{
-            res.writeHead(200,{'Content-Type':'text/plain'})
+            res.writeHead(200, { 'Content-Type': 'text/plain' })
+            res.end(JSON.stringify([consulta.id, resultDetails]));
+        } else {
+            res.writeHead(200, { 'Content-Type': 'text/plain' })
             res.end(JSON.stringify(false));
         }
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
 
-controller.createTransactionDetail = (req,res)=>{
+controller.createTransactionDetail = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         let sentence = `
             INSERT INTO
@@ -1822,30 +1822,30 @@ controller.createTransactionDetail = (req,res)=>{
             VALUES
             ($1,$2,$3,$4,$5,$6,$7);
         `
-        let consulta = await useDataBase(sentence,[
+        let consulta = await useDataBase(sentence, [
             info.transaction_id,
             info.account_id,
             info.account_type,
             info.type,
             info.subtotal,
             (info.total).toFixed(5),
-            info.paymentMethod_id != undefined? info.paymentMethod_id:undefined
-        ],2);
-        res.writeHead(200,{'Content-Type':'text/plain'})
+            info.paymentMethod_id != undefined ? info.paymentMethod_id : undefined
+        ], 2);
+        res.writeHead(200, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(consulta));
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
 
-controller.getTransactions = (req,res)=>{
+controller.getTransactions = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         let sentence = `
             SELECT
@@ -1889,12 +1889,12 @@ controller.getTransactions = (req,res)=>{
                 "Ecosystem".transactions.company_id = $1
             ORDER BY "Ecosystem".transactions.created_at DESC;
         `;
-        let consulta = await useDataBase(sentence,[info.company_id],1);
-        res.writeHead(200,{'Content-Type':'text/plain'})
+        let consulta = await useDataBase(sentence, [info.company_id], 1);
+        res.writeHead(200, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(consulta));
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
@@ -1903,84 +1903,99 @@ controller.getTransactions = (req,res)=>{
 
 /* ELIMINAR TRASACTIONS */
 
-controller.deleteTransaction = (req,res)=>{
+controller.deleteTransaction = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk;
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         const placeholders = info.transactions.map((_, i) => `$${i + 1}`).join(",");
         let sentence = `
                 DELETE FROM "Ecosystem".transactions
                 WHERE id IN (${placeholders});
             `;
-        let consulta = await useDataBase(sentence,[
+        let consulta = await useDataBase(sentence, [
             info.transactions
-        ],2);
-        res.writeHead(200,{'Content-Type':'text/plain'})
+        ], 2);
+        res.writeHead(200, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(consulta));
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
 
 
-controller.getTransactionDetails = (req,res)=>{
-    let data = '';
-    req.on('data',chunk=>{
+controller.getTransactionDetails = (req, res) => {
+    let data = "";
+
+    req.on("data", (chunk) => {
         data += chunk;
-    })
-    req.on('end',async()=>{
+    });
+
+    req.on("end", async () => {
         let info = JSON.parse(data);
-        console.log(info)
+        console.log(info);
+
         let values = [];
         let whereClauses = [];
         const start = info.start_date || null;
         const end = info.end_date || null;
         const columnDate = '"Ecosystem"."transaction_detail".created_at';
 
-        whereClauses.push(`"Ecosystem".transaction_detail.company_id = $1`)
-        values.push(info.company_id)
+        whereClauses.push(
+            `"Ecosystem".transaction_detail.company_id = $1`
+        );
+        values.push(info.company_id);
 
-        if(info.status != undefined){
-            whereClauses.push(`"Ecosystem".transaction_detail.status = $${values.length +1}`);
-            values.push(info.status)
+        if (info.status != undefined) {
+            whereClauses.push(
+                `"Ecosystem".transaction_detail.status = $${values.length + 1}`
+            );
+            values.push(info.status);
         }
 
-        if(info.transaction_id != undefined){
-            whereClauses.push(`"Ecosystem".transaction_detail.transaction_id = $${values.length +1}`)
-            values.push(info.transaction_id)
+        if (info.transaction_id != undefined) {
+            whereClauses.push(
+                `"Ecosystem".transaction_detail.transaction_id = $${values.length + 1}`
+            );
+            values.push(info.transaction_id);
         }
 
-        if(info.doc_id != undefined){
-            whereClauses.push(`"Ecosystem".transactions.doc_id = $${values.length +1}`)
-            values.push(info.doc_id)
+        if (info.doc_id != undefined) {
+            whereClauses.push(
+                `"Ecosystem".transactions.doc_id = $${values.length + 1}`
+            );
+            values.push(info.doc_id);
         }
 
         if (info.account_code != undefined) {
-            whereClauses.push(`"Ecosystem".contable_accounts.code LIKE $${values.length + 1}`);
+            whereClauses.push(
+                `"Ecosystem".contable_accounts.code LIKE $${values.length + 1}`
+            );
             values.push(`${info.account_code}%`);
         }
 
-        if(info.account_id != undefined){
-            whereClauses.push(`"Ecosystem".transaction_detail.account_id = $${values.length +1}`)
-            values.push(info.account_id)
+        if (info.account_id != undefined) {
+            whereClauses.push(
+                `"Ecosystem".transaction_detail.account_id = $${values.length + 1}`
+            );
+            values.push(info.account_id);
         }
+
         appendBusinessDateRange({
             whereClauses,
             values,
             column: columnDate,
             start,
-            end
+            end,
         });
-
 
         const whereQuery = `WHERE ${whereClauses.join(" AND ")}`;
 
-        let sentence = `
+        const sentence = `
             SELECT
                 "Ecosystem".transaction_detail.*,
                 ${columnDate} AT TIME ZONE (${companyTimeZoneSql('$1')}) AS created_at_local,
@@ -1993,16 +2008,18 @@ controller.getTransactionDetails = (req,res)=>{
                 "Ecosystem".documents."ownSerial",
                 "Ecosystem".payment_methods.name AS payment_name,
                 "Ecosystem".thirdparties.names AS thirdParty_name,
-                "Ecosystem".thirdparties.img AS thirdParty_img
+                "Ecosystem".thirdparties.img AS thirdParty_img,
+                "Facturation".shift_settlement_details."cashBox_id" AS cashBox_id,
+                "Facturation".shift_settlement_details.shift_id AS shift_id
             FROM
                 "Ecosystem".transaction_detail
             LEFT JOIN
                 "Ecosystem".contable_accounts
-            ON 
+            ON
                 "Ecosystem".transaction_detail.account_id = "Ecosystem".contable_accounts.id
             LEFT JOIN
                 "Ecosystem".payment_methods
-            ON 
+            ON
                 "Ecosystem".transaction_detail."paymentMethod_id" = "Ecosystem".payment_methods.id
             LEFT JOIN
                 "Ecosystem".thirdparties
@@ -2013,29 +2030,38 @@ controller.getTransactionDetails = (req,res)=>{
             ON
                 "Ecosystem".transaction_detail.transaction_id = "Ecosystem".transactions.id
             LEFT JOIN
+                "Facturation".shift_settlement_details
+            ON
+                "Facturation".shift_settlement_details."transactionDetail_id"
+                    = "Ecosystem".transaction_detail.id
+                AND "Facturation".shift_settlement_details.company_id
+                    = "Ecosystem".transaction_detail.company_id
+            LEFT JOIN
                 "Ecosystem".documents
             ON
                 "Ecosystem".transactions.doc_id = "Ecosystem".documents.id
             ${whereQuery}
             ORDER BY "Ecosystem".transaction_detail.created_at DESC;
         `;
-        let consulta = await useDataBase(sentence,values,1);
-        res.writeHead(200,{'Content-Type':'text/plain'})
+
+        let consulta = await useDataBase(sentence, values, 1);
+        res.writeHead(200, { "Content-Type": "text/plain" });
         res.end(JSON.stringify(consulta));
-    })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    });
+
+    req.on("error", (err) => {
+        res.writeHead(500, { "Content-Type": "text/plain" });
         res.end(JSON.stringify(err));
-    })
-}
+    });
+};
 
 
-controller.updateTransactionState = (req,res)=>{
+controller.updateTransactionState = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         console.log('Transacción a actualizar: ');
         console.log(info);
@@ -2047,8 +2073,8 @@ controller.updateTransactionState = (req,res)=>{
             WHERE
                 id = $2 ;
         `
-        let consulta1 = await useDataBase(sentence1,[info.status,info.transaction_id],2);
-        if(consulta1){
+        let consulta1 = await useDataBase(sentence1, [info.status, info.transaction_id], 2);
+        if (consulta1) {
             let sentence2 = `
                 UPDATE
                     "Ecosystem".transaction_detail
@@ -2057,27 +2083,27 @@ controller.updateTransactionState = (req,res)=>{
                 WHERE
                     transaction_id = $2 ;
             `
-            let consulta2 = await useDataBase(sentence2,[info.status,info.transaction_id],2);
-            useDataBase(`REFRESH MATERIALIZED VIEW CONCURRENTLY mv_account_movements;`,[],2);
-            res.writeHead(200,{'Content-Type':'text/plain'})
-            res.end(JSON.stringify([consulta1,consulta2]));
-        }else{
-            res.writeHead(200,{'Content-Type':'text/plain'})
+            let consulta2 = await useDataBase(sentence2, [info.status, info.transaction_id], 2);
+            useDataBase(`REFRESH MATERIALIZED VIEW CONCURRENTLY mv_account_movements;`, [], 2);
+            res.writeHead(200, { 'Content-Type': 'text/plain' })
+            res.end(JSON.stringify([consulta1, consulta2]));
+        } else {
+            res.writeHead(200, { 'Content-Type': 'text/plain' })
             res.end(JSON.stringify(consulta1));
         }
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
 
-controller.getDocuments = (req,res)=>{
+controller.getDocuments = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk;
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         let values = [];
         let whereClauses = [];
@@ -2091,14 +2117,14 @@ controller.getDocuments = (req,res)=>{
         };
 
         if (!isValidDate(startDate) || !isValidDate(endDate)) {
-            res.writeHead(400, {'Content-Type':'application/json'});
+            res.writeHead(400, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({
                 error: 'Las fechas deben tener formato YYYY-MM-DD y ser fechas válidas.'
             }));
             return;
         }
         if (startDate && endDate && startDate > endDate) {
-            res.writeHead(400, {'Content-Type':'application/json'});
+            res.writeHead(400, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({
                 error: 'La fecha inicial no puede ser posterior a la fecha final.'
             }));
@@ -2108,20 +2134,20 @@ controller.getDocuments = (req,res)=>{
         whereClauses.push(`"Ecosystem".documents.company_id = $1`);
         values.push(info.company_id)
 
-        if(info.allowedIds !== undefined){
-            if(!Array.isArray(info.allowedIds) || info.allowedIds.length > 1000){
-                res.writeHead(400, {'Content-Type':'application/json'});
-                res.end(JSON.stringify({error:'allowedIds debe ser un arreglo de máximo 1000 IDs.'}));
+        if (info.allowedIds !== undefined) {
+            if (!Array.isArray(info.allowedIds) || info.allowedIds.length > 1000) {
+                res.writeHead(400, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ error: 'allowedIds debe ser un arreglo de máximo 1000 IDs.' }));
                 return;
             }
             const allowedIds = [...new Set(info.allowedIds.map(String))];
-            if(allowedIds.some(id => !/^[1-9]\d*$/.test(id))){
-                res.writeHead(400, {'Content-Type':'application/json'});
-                res.end(JSON.stringify({error:'allowedIds contiene un ID inválido.'}));
+            if (allowedIds.some(id => !/^[1-9]\d*$/.test(id))) {
+                res.writeHead(400, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ error: 'allowedIds contiene un ID inválido.' }));
                 return;
             }
-            if(allowedIds.length === 0){
-                res.writeHead(200, {'Content-Type':'text/plain'});
+            if (allowedIds.length === 0) {
+                res.writeHead(200, { 'Content-Type': 'text/plain' });
                 res.end(JSON.stringify([true, []]));
                 return;
             }
@@ -2129,7 +2155,7 @@ controller.getDocuments = (req,res)=>{
             values.push(allowedIds);
         }
 
-        if(info.allowedTypes != undefined){
+        if (info.allowedTypes != undefined) {
             whereClauses.push(`"Ecosystem".documents.document_type = ANY($${values.length + 1}::document_types[])`);
             values.push(info.allowedTypes);
         }
@@ -2137,22 +2163,22 @@ controller.getDocuments = (req,res)=>{
         // Las órdenes de facturación se consumen en el formulario de factura por estado
         // (solo las activas). Se restringe a este tipo para no alterar a los demás consumidores,
         // que históricamente envían `status` sin que este endpoint lo aplique.
-        if(info.status != undefined && Array.isArray(info.allowedTypes) && info.allowedTypes.includes('Facturation Order')){
+        if (info.status != undefined && Array.isArray(info.allowedTypes) && info.allowedTypes.includes('Facturation Order')) {
             whereClauses.push(`"Ecosystem".documents.status = $${values.length + 1}::comercial_state`);
             values.push(info.status);
         }
 
-        if(info.instance_id != undefined){
-            whereClauses.push(`"Ecosystem".docs_instances.instance_id = $${values.length +1}`);
+        if (info.instance_id != undefined) {
+            whereClauses.push(`"Ecosystem".docs_instances.instance_id = $${values.length + 1}`);
             values.push(info.instance_id);
         }
 
-        if(info.id != undefined){
+        if (info.id != undefined) {
             whereClauses.push(`"Ecosystem".documents.id = $${values.length + 1}`);
             values.push(info.id)
         }
 
-        if(info.thirdParty_id != undefined){
+        if (info.thirdParty_id != undefined) {
             whereClauses.push(`"Ecosystem".documents."thirdParty_id" = $${values.length + 1}`);
             values.push(info.thirdParty_id)
         }
@@ -2192,22 +2218,22 @@ controller.getDocuments = (req,res)=>{
             ORDER BY id DESC, document_type ASC
         ;`;
 
-        let consulta = await useDataBase(sentence,values,1);
-        res.writeHead(200,{'Content-Type':'text/plain'})
+        let consulta = await useDataBase(sentence, values, 1);
+        res.writeHead(200, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(consulta));
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
 
-controller.getParamDocsOptions = (req,res)=>{
+controller.getParamDocsOptions = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk;
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         let values = [];
         let whereClauses = [];
@@ -2215,7 +2241,7 @@ controller.getParamDocsOptions = (req,res)=>{
         values.push(info.company_id);
         whereClauses.push(`a.company_id = $${values.length}`);
 
-        if(info.user_id != undefined){
+        if (info.user_id != undefined) {
             values.push(info.user_id);
             whereClauses.push(`a.user_id = $${values.length}`);
         }
@@ -2235,28 +2261,28 @@ controller.getParamDocsOptions = (req,res)=>{
             ORDER BY a.id;
         `;
 
-        let consulta = await useDataBase(sentence,values,1);
-        res.writeHead(200,{'Content-Type':'text/plain'})
+        let consulta = await useDataBase(sentence, values, 1);
+        res.writeHead(200, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(consulta));
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
 
-controller.getSalute = (req,res)=>{
+controller.getSalute = (req, res) => {
     console.log('Recibido')
-    req.on('end',async()=>{
-        res.writeHead(200,{'Content-Type':'text/plain'})
+    req.on('end', async () => {
+        res.writeHead(200, { 'Content-Type': 'text/plain' })
         res.end('Respuesta del servidor');
     })
 }
 
 
-controller.getThirdParties = (req,res)=>{
+controller.getThirdParties = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk
     })
     req.on('end', async () => {
@@ -2267,29 +2293,29 @@ controller.getThirdParties = (req,res)=>{
         whereClauses.push(`"Ecosystem".thirdparties.company_id = $1`);
         values.push(info.company_id);
 
-        if(info.id != undefined){
-            whereClauses.push(`"Ecosystem".thirdparties.id = $${values.length +1}`)
+        if (info.id != undefined) {
+            whereClauses.push(`"Ecosystem".thirdparties.id = $${values.length + 1}`)
             values.push(info.id)
         }
 
-        if(info.identificationNumber != undefined){
+        if (info.identificationNumber != undefined) {
             whereClauses.push(`"Ecosystem".thirdparties.indentification_number = $${values.length + 1}`)
             values.push(`${info.identificationNumber}`.trim())
         }
 
-        if(info.type != undefined){
+        if (info.type != undefined) {
             const thirdPartyType = `${info.type}`.trim().toLowerCase();
-            if(thirdPartyType === 'supplier'){
-                values.push('supplier','both');
+            if (thirdPartyType === 'supplier') {
+                values.push('supplier', 'both');
                 whereClauses.push(`"Ecosystem".thirdparties.type IN ($${values.length - 1}, $${values.length})`)
-            }else{
+            } else {
                 values.push(thirdPartyType)
                 whereClauses.push(`"Ecosystem".thirdparties.type = $${values.length}`)
             }
         }
 
         const whereQuery = `WHERE ${whereClauses.join(" AND ")}`;
-        
+
         // 1. Columnas básicas
         let selectColumns = `
             "Ecosystem".thirdParties.*
@@ -2357,26 +2383,26 @@ controller.getThirdParties = (req,res)=>{
             ${joinClause}
             ${whereQuery}
             ORDER BY "Ecosystem".thirdParties.names ASC
-            ${info.limit != undefined? `Limit ${info.limit}`:''}
+            ${info.limit != undefined ? `Limit ${info.limit}` : ''}
             ;
-        `; 
+        `;
 
         let consulta = await useDataBase(sentence, values, 1);
         res.writeHead(200, { 'Content-Type': 'application/json' }); // application/json es más profesional
         res.end(JSON.stringify(consulta));
     });
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
 
-controller.getThirdPartyDetails = (req,res)=>{
+controller.getThirdPartyDetails = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk;
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         let sentence = `
             SELECT
@@ -2393,15 +2419,15 @@ controller.getThirdPartyDetails = (req,res)=>{
                 "Ecosystem".thirdParties.company_id = $1
                 AND "Ecosystem".thirdParties.id = $2 ;
         `;
-        let consulta = await useDataBase(sentence,[
+        let consulta = await useDataBase(sentence, [
             info.company_id,
             info.id
-        ],1)
-        res.writeHead(200,{'Content-Type':'text/plain'})
+        ], 1)
+        res.writeHead(200, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(consulta));
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
@@ -2430,8 +2456,8 @@ controller.createThirdParty = (req, res) => {
         }
     });
 
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 };
@@ -2510,18 +2536,18 @@ controller.unblockThirdParty = (req, res) => {
 
 // Eliminar Terceros
 
-controller.deleteThirdParty = (req,res)=>{
+controller.deleteThirdParty = (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk;
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         try {
             let info = JSON.parse(data);
             // Etapa 5: audita snapshot antes de borrar; el CASCADE limpia el
             // modelo Fiscal. Los movimientos contables se validan en el servicio.
             let consulta = await thirdPartyService.remove(info);
-            res.writeHead(200,{'Content-Type':'application/json'})
+            res.writeHead(200, { 'Content-Type': 'application/json' })
             res.end(JSON.stringify(consulta));
         } catch (err) {
             console.error('Error en deleteThirdParty:', err);
@@ -2534,8 +2560,8 @@ controller.deleteThirdParty = (req,res)=>{
             }));
         }
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
@@ -2543,23 +2569,23 @@ controller.deleteThirdParty = (req,res)=>{
 
 // Ai_asistant Actions
 
-controller.processAiRequest= (req,res)=>{
+controller.processAiRequest = (req, res) => {
     let data = ''
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         let validatePrompt = await isRelevanPrompt(info.text);
-        if(validatePrompt.relevant){
-            let newRes = await send_API_AI(info.text,info.userInfo,info.attached)
+        if (validatePrompt.relevant) {
+            let newRes = await send_API_AI(info.text, info.userInfo, info.attached)
             validatePrompt.AI_response = newRes;
         }
-        res.writeHead(200,{'Content-Type':'text/plain'});
+        res.writeHead(200, { 'Content-Type': 'text/plain' });
         res.end(JSON.stringify(validatePrompt));
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 }
@@ -2624,13 +2650,13 @@ controller.getDocAnalyticDocNumber = async (req, res) => {
 
             const truncUnit =
                 period === "DAY" ? "day" :
-                period === "YEAR" ? "year" :
-                "month"; // default
+                    period === "YEAR" ? "year" :
+                        "month"; // default
 
             const labelFormat =
                 period === "DAY" ? 'YYYY-MM-DD' :
-                period === "YEAR" ? 'YYYY' :
-                'YYYY-MM';
+                    period === "YEAR" ? 'YYYY' :
+                        'YYYY-MM';
 
             console.log(`🕒 Agrupando por: ${period}`);
 
@@ -2720,10 +2746,10 @@ controller.getDocAnalyticDocNumber = async (req, res) => {
 
 controller.getTransactionsData = async (req, res) => {
     let data = '';
-    req.on('data',chunk=>{
+    req.on('data', chunk => {
         data += chunk;
     })
-    req.on('end',async()=>{
+    req.on('end', async () => {
         let info = JSON.parse(data);
         const period = (req.query.period || "MONTH").toUpperCase();
         let format;
@@ -2732,13 +2758,13 @@ controller.getTransactionsData = async (req, res) => {
         else format = "%Y-%m";
         let values = [];
         let whereClauses = [];
-        if(info.doc_type != null){
+        if (info.doc_type != null) {
             whereClauses.push('"Ecosystem".transactions.doc_type = $1');
             values.push(info.doc_type);
         }
         const whereQuery = whereClauses.length > 0
-                ? `WHERE ${whereClauses.join(" AND ")}`
-                : "";
+            ? `WHERE ${whereClauses.join(" AND ")}`
+            : "";
 
         const sentence = `
         SELECT
@@ -2751,146 +2777,146 @@ controller.getTransactionsData = async (req, res) => {
 
         `;
         const consulta = await useDataBase(sentence, values, 1);
-        res.writeHead(200,{'Content-Type':'text/plain'});
+        res.writeHead(200, { 'Content-Type': 'text/plain' });
         res.end(JSON.stringify(consulta));
     })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
+    req.on('error', (err) => {
+        res.writeHead(500, { 'Content-Type': 'text/plain' })
         res.end(JSON.stringify(err));
     })
 };
 
 controller.getDocAnalyticDocNumberTable = async (req, res) => {
-        let data = '';
-        req.on('data', chunk => {
-            data += chunk;
-        });
-        req.on('end', async () => {
-                let info = JSON.parse(data)
-                if (!info.type) {
-                    console.warn("⚠️ 'type' no recibido en el cuerpo de la solicitud");
-                    res.writeHead(400, { 'Content-Type': 'application/json' });
-                    return res.end(JSON.stringify({ error: "'type' es requerido" }));
-                }
-                const period = (req.query.period || "MONTH").toUpperCase();
-                let format;
-                if (period === "DAY") format = "%Y-%m-%d";
-                else if (period === "YEAR") format = "%Y";
-                else format = "%Y-%m";
+    let data = '';
+    req.on('data', chunk => {
+        data += chunk;
+    });
+    req.on('end', async () => {
+        let info = JSON.parse(data)
+        if (!info.type) {
+            console.warn("⚠️ 'type' no recibido en el cuerpo de la solicitud");
+            res.writeHead(400, { 'Content-Type': 'application/json' });
+            return res.end(JSON.stringify({ error: "'type' es requerido" }));
+        }
+        const period = (req.query.period || "MONTH").toUpperCase();
+        let format;
+        if (period === "DAY") format = "%Y-%m-%d";
+        else if (period === "YEAR") format = "%Y";
+        else format = "%Y-%m";
 
-                const tableName = info.doc_type === 'TRS'
-                    ? '"Ecosystem".transaction_detail'
-                    : `"Ecosystem".documents.${info.doc_type}`;
+        const tableName = info.doc_type === 'TRS'
+            ? '"Ecosystem".transaction_detail'
+            : `"Ecosystem".documents.${info.doc_type}`;
 
-                const sentence = `
+        const sentence = `
                     SELECT 
                         DATE_FORMAT(created_at, '${format}') AS period,
                         COUNT(*) AS total_docs
                     FROM ${tableName}
-                    ${info.doc_type != 'TRS'? `
+                    ${info.doc_type != 'TRS' ? `
                     WHERE
                         doc_type = $1;
-                        `:''}
+                        `: ''}
                     GROUP BY DATE_FORMAT(created_at, '${format}')
                     ORDER BY period;
                 `;
 
-                const consulta = await useDataBase(sentence, [info.doc_type], 1);
-                res.writeHead(200, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify(consulta));
-        });
+        const consulta = await useDataBase(sentence, [info.doc_type], 1);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(consulta));
+    });
 
-        req.on('error', (err) => {
-            console.error("⚠️ Error en la recepción de datos:", err);
-            res.writeHead(500, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ error: "Error en la recepción de datos", detail: err.message }));
-        });
+    req.on('error', (err) => {
+        console.error("⚠️ Error en la recepción de datos:", err);
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: "Error en la recepción de datos", detail: err.message }));
+    });
 };
 
 
 // Update Properties
 
-    // ThirdParties General Info
-    controller.updateThirdPartyGeneralInfo = (req,res)=>{
-        let data = '';
-        req.on('data', chunk => {
-            data += chunk;
-        });
-        req.on('end',async()=>{
-            try {
-                let info = JSON.parse(data);
-                // Etapa 5: legacy UPDATE + sync de roles Fiscal si cambió el type.
-                let consulta = await thirdPartyService.updateGeneralInfo(info);
-                res.writeHead(200, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify(consulta));
-            } catch (err) {
-                console.error('Error en updateThirdPartyGeneralInfo:', err);
-                res.writeHead(500, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify([false, err.message || err]));
-            }
-        })
-        req.on('error', (err) => {
-            console.error("⚠️ Error en la recepción de datos:", err);
+// ThirdParties General Info
+controller.updateThirdPartyGeneralInfo = (req, res) => {
+    let data = '';
+    req.on('data', chunk => {
+        data += chunk;
+    });
+    req.on('end', async () => {
+        try {
+            let info = JSON.parse(data);
+            // Etapa 5: legacy UPDATE + sync de roles Fiscal si cambió el type.
+            let consulta = await thirdPartyService.updateGeneralInfo(info);
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify(consulta));
+        } catch (err) {
+            console.error('Error en updateThirdPartyGeneralInfo:', err);
             res.writeHead(500, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ error: "Error en la recepción de datos", detail: err.message }));
-        });
-    }
+            res.end(JSON.stringify([false, err.message || err]));
+        }
+    })
+    req.on('error', (err) => {
+        console.error("⚠️ Error en la recepción de datos:", err);
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: "Error en la recepción de datos", detail: err.message }));
+    });
+}
 
 
-    // ThirdPartties comercialInfo
-    controller.updateThirdPartyComercialInfo = (req,res)=>{
-        let data = '';
-        req.on('data', chunk => {
-            data += chunk;
-        });
-        req.on('end',async()=>{
-            try {
-                let info = JSON.parse(data);
-                // Etapa 5: legacy UPDATE + status de la relación Fiscal + auditoría.
-                let consulta = await thirdPartyService.updateComercialInfo(info);
-                res.writeHead(200, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify(consulta));
-            } catch (err) {
-                console.error('Error en updateThirdPartyComercialInfo:', err);
-                res.writeHead(500, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify([false, err.message || err]));
-            }
-        })
-        req.on('error', (err) => {
-            console.error("⚠️ Error en la recepción de datos:", err);
+// ThirdPartties comercialInfo
+controller.updateThirdPartyComercialInfo = (req, res) => {
+    let data = '';
+    req.on('data', chunk => {
+        data += chunk;
+    });
+    req.on('end', async () => {
+        try {
+            let info = JSON.parse(data);
+            // Etapa 5: legacy UPDATE + status de la relación Fiscal + auditoría.
+            let consulta = await thirdPartyService.updateComercialInfo(info);
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify(consulta));
+        } catch (err) {
+            console.error('Error en updateThirdPartyComercialInfo:', err);
             res.writeHead(500, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ error: "Error en la recepción de datos", detail: err.message }));
-        });
-    }
+            res.end(JSON.stringify([false, err.message || err]));
+        }
+    })
+    req.on('error', (err) => {
+        console.error("⚠️ Error en la recepción de datos:", err);
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: "Error en la recepción de datos", detail: err.message }));
+    });
+}
 
-    // Thirdparties taxparty
-    controller.updateThirdPartyTaxInfo = (req, res) => {
-        let data = '';
-        req.on('data', chunk => {
-            data += chunk;
-        });
-        req.on('end', async () => {
-            try {
-                let info = JSON.parse(data);
-                // Etapa 5: legacy UPDATE + INSERT de nueva clasificación Fiscal
-                // por cada tipo cuyo valor cambió (historia, nunca UPDATE).
-                let consulta = await thirdPartyService.updateTaxInfo(info);
+// Thirdparties taxparty
+controller.updateThirdPartyTaxInfo = (req, res) => {
+    let data = '';
+    req.on('data', chunk => {
+        data += chunk;
+    });
+    req.on('end', async () => {
+        try {
+            let info = JSON.parse(data);
+            // Etapa 5: legacy UPDATE + INSERT de nueva clasificación Fiscal
+            // por cada tipo cuyo valor cambió (historia, nunca UPDATE).
+            let consulta = await thirdPartyService.updateTaxInfo(info);
 
-                res.writeHead(200, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify(consulta));
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify(consulta));
 
-            } catch (err) {
-                console.error("🚨 Error al actualizar información fiscal:", err);
-                res.writeHead(400, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify({ error: "Error al procesar los datos", detail: err.message }));
-            }
-        });
+        } catch (err) {
+            console.error("🚨 Error al actualizar información fiscal:", err);
+            res.writeHead(400, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: "Error al procesar los datos", detail: err.message }));
+        }
+    });
 
-        req.on('error', (err) => {
-            console.error("⚠️ Error en la recepción de datos:", err);
-            res.writeHead(500, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ error: "Error en la recepción de datos", detail: err.message }));
-        });
-    };
+    req.on('error', (err) => {
+        console.error("⚠️ Error en la recepción de datos:", err);
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: "Error en la recepción de datos", detail: err.message }));
+    });
+};
 
 export default controller;

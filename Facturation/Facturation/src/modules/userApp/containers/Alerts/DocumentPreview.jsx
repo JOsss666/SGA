@@ -11,6 +11,8 @@ import { ActionsPannel } from "../../components/actionsPannel";
 import { FormNewClientOrder } from "../forms/FormNewClientOrder";
 import { FormNewFacturationOrder } from "../../components/FormNewFacturationOrder";
 import { FormNewPurchaseOrder } from "../forms/FormNewPurchaseOrder";
+import { FormNewInvoice } from "../forms/FormNewInvoice";
+import { FormNewCashRecipt } from "../forms/FormNewCashRecipt";
 
 const DOCUMENT_ACTIONS = {
     activate: {
@@ -196,6 +198,31 @@ export function DocumentPreview({ data }) {
         );
     };
 
+    const openCashReceiptEditor = () => {
+        if (!documentId || documentType !== "Cash Recipt") return;
+
+        popInAlert(
+            <FormNewCashRecipt
+                InfoParams={{ doc_id: documentId }}
+                editMode
+                reloadFun={() => setPreviewVersion((version) => version + 1)}
+            />
+        );
+    };
+
+    const openSellInvoiceEditor = () => {
+        if (!documentId || documentType !== "Sell Invoice") return;
+
+        popInAlert(
+            <FormNewInvoice
+                InfoParams={{ doc_id: documentId }}
+                editMode
+                reloadFun={() => {
+                    setPreviewVersion((version) => version + 1);
+                }}
+            />
+        );
+    };
 
     const actionsLocked = busy || statusLoading || !documentId;
 
@@ -303,7 +330,11 @@ export function DocumentPreview({ data }) {
                                                         ? openClientOrderEditor
                                                         : documentType === "Facturation Order"
                                                             ? openFacturationOrderEditor
-                                                            : openPurchaseOrderEditor,
+                                                            : documentType === "Purchase Order"
+                                                                ? openPurchaseOrderEditor
+                                                                : documentType === "Cash Recipt"
+                                                                    ? openCashReceiptEditor
+                                                                    : openSellInvoiceEditor,
                                                 disabled:
                                                     busy ||
                                                     !documentId ||
@@ -311,37 +342,39 @@ export function DocumentPreview({ data }) {
                                                         "Client Order",
                                                         "Facturation Order",
                                                         "Purchase Order",
+                                                        "Sell Invoice",
+                                                        "Cash Recipt",
                                                     ].includes(String(documentType ?? "").trim()) ||
                                                     (documentType === "Purchase Order" && docStatus !== "draft"),
-                                           
+
                                             },
-                                ],
-                                    },
-                            {
-                                title: "Proceso",
-                                actions: [
-                                    {
-                                        icon: <i className="bi bi-x-circle" />,
-                                        name: "Cancelar proceso",
-                                        disabled: true,
+                                        ],
                                     },
                                     {
-                                        icon: <i className="bi bi-arrow-up" />,
-                                        name: "Avanzar proceso",
-                                        disabled: true,
+                                        title: "Proceso",
+                                        actions: [
+                                            {
+                                                icon: <i className="bi bi-x-circle" />,
+                                                name: "Cancelar proceso",
+                                                disabled: true,
+                                            },
+                                            {
+                                                icon: <i className="bi bi-arrow-up" />,
+                                                name: "Avanzar proceso",
+                                                disabled: true,
+                                            },
+                                            {
+                                                icon: <i className="bi bi-arrow-down" />,
+                                                name: "Retroceder proceso",
+                                                disabled: true,
+                                            },
+                                            {
+                                                icon: <i className="bi bi-pen" />,
+                                                name: "Editar proceso",
+                                                disabled: true,
+                                            },
+                                        ],
                                     },
-                                    {
-                                        icon: <i className="bi bi-arrow-down" />,
-                                        name: "Retroceder proceso",
-                                        disabled: true,
-                                    },
-                                    {
-                                        icon: <i className="bi bi-pen" />,
-                                        name: "Editar proceso",
-                                        disabled: true,
-                                    },
-                                ],
-                            },
                                 ]}
                             />
                         )}

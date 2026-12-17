@@ -425,7 +425,7 @@ export function FormNewClientOrder({
             if (!response?.id) {
                 throw new Error(
                     response?.message ??
-                        "El servidor no confirmó la creación de la orden."
+                    "El servidor no confirmó la creación de la orden."
                 );
             }
 
@@ -503,7 +503,7 @@ export function FormNewClientOrder({
             if (response?.status !== "OK") {
                 throw new Error(
                     response?.message ??
-                        "El servidor no confirmó la actualización."
+                    "El servidor no confirmó la actualización."
                 );
             }
 
@@ -520,6 +520,9 @@ export function FormNewClientOrder({
             popOutAlert();
             reloadFun?.();
         } catch (error) {
+            if ([409, 422].includes(Number(error?.httpStatus))) {
+                popOutAlert();
+            }
             addNotification({
                 type: "error",
                 title: "No se pudo actualizar la orden",
@@ -685,13 +688,13 @@ export function FormNewClientOrder({
                                                                 ${" "}
                                                                 {formatCurrency(
                                                                     element.units *
-                                                                        parseFloat(
-                                                                            element.unit_value
-                                                                        ) *
-                                                                        (parseFloat(
-                                                                            element.tax_rate
-                                                                        ) /
-                                                                            100)
+                                                                    parseFloat(
+                                                                        element.unit_value
+                                                                    ) *
+                                                                    (parseFloat(
+                                                                        element.tax_rate
+                                                                    ) /
+                                                                        100)
                                                                 )}
                                                             </strong>
                                                         </div>

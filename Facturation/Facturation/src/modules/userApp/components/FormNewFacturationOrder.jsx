@@ -126,9 +126,8 @@ export function FormNewFacturationOrder({
                     )
                 )
                 .map((element) => ({
-                    text: `${element.names} ${
-                        element.indentification_type ?? ""
-                    } ${element.indentification_number ?? ""}`.trim(),
+                    text: `${element.names} ${element.indentification_type ?? ""
+                        } ${element.indentification_number ?? ""}`.trim(),
                     value: element,
                 }))
         );
@@ -238,8 +237,8 @@ export function FormNewFacturationOrder({
                 storedUnitValue > 0
                     ? storedUnitValue
                     : total > 0 && units > 0
-                      ? total / units
-                      : storedUnitValue || 0;
+                        ? total / units
+                        : storedUnitValue || 0;
 
             return {
                 ...item,
@@ -417,7 +416,7 @@ export function FormNewFacturationOrder({
             );
             notifyError(
                 error?.message ||
-                    "Ocurrió un error consultando los datos del formulario."
+                "Ocurrió un error consultando los datos del formulario."
             );
         } finally {
             setLoading(false);
@@ -598,8 +597,7 @@ export function FormNewFacturationOrder({
 
             if (failedCount > 0) {
                 notifyError(
-                    `No se pudieron cargar los ítems de ${failedCount} orden${
-                        failedCount === 1 ? "" : "es"
+                    `No se pudieron cargar los ítems de ${failedCount} orden${failedCount === 1 ? "" : "es"
                     }.`
                 );
             }
@@ -607,7 +605,7 @@ export function FormNewFacturationOrder({
             console.error("Error al cargar los ítems de las órdenes:", error);
             notifyError(
                 error?.message ||
-                    "No se pudieron cargar los ítems de las órdenes."
+                "No se pudieron cargar los ítems de las órdenes."
             );
         } finally {
             setLoadingItems(false);
@@ -717,9 +715,9 @@ export function FormNewFacturationOrder({
                         (
                             byPreset
                                 ? buildPresetPreviewLines(
-                                      presetViews[`${block.docInfo?.id}`],
-                                      block.items
-                                  )
+                                    presetViews[`${block.docInfo?.id}`],
+                                    block.items
+                                )
                                 : block.items
                         ).map((item) => ({
                             ...item,
@@ -804,7 +802,7 @@ export function FormNewFacturationOrder({
             if (res?.status !== "OK") {
                 throw new Error(
                     res?.message ||
-                        "No se pudo crear la orden de facturación."
+                    "No se pudo crear la orden de facturación."
                 );
             }
 
@@ -833,79 +831,60 @@ export function FormNewFacturationOrder({
         }
     };
 
-    const handleUpdate = async () => {
-        if (!editDocId || itemBlocks.length === 0) {
-            notifyError("La orden debe conservar al menos un ítem.");
-            return;
-        }
-
-        const items = itemBlocks.flatMap((block) =>
-            block.items.map((item) => ({
-                id: item.id,
-                source_doc_id: block.docInfo.id,
-                source_movement_id: item.source_movement_id,
-                units: item.units,
-                unit_value: item.unit_value,
-                description:
-                    item.facturation_description ??
-                    item.description ??
-                    "",
-            }))
-        );
-
-        if (items.length === 0) {
-            notifyError("La orden debe conservar al menos un ítem.");
-            return;
-        }
-
-        setCreating(true);
+    const updateClientOrder = async () => {
         setDisabled(true);
+        setLoading(true);
 
         try {
-            const res = await postInfo("/documents/edit", {
+            const response = await postInfo("/documents/edit", {
                 company_id: appInfo.company_id,
                 user_id: userInfo.user_id,
                 doc_id: editDocId,
                 changes: {
-                    description: info.description,
-                    source_doc_ids: itemBlocks.map((block) =>
-                        String(block.docInfo.id)
-                    ),
-                    items,
+                    description,
+                    attached: normalizeAttached(attached),
+                    items: productsServices.map((item) => ({
+                        id: item.movementId ?? null,
+                        service_id: item.product_id ?? item.id,
+                        units: Number(item.units),
+                        unit_value: Number(item.unit_value),
+                        description: item.description ?? "",
+                    })),
                 },
             });
 
-            if (res?.status !== "OK") {
+            if (response?.status !== "OK") {
                 throw new Error(
-                    res?.message || "No se pudo actualizar la orden."
+                    response?.message ??
+                    "El servidor no confirmó la actualización."
                 );
             }
 
-            addNotification?.({
+            addNotification({
                 type: "aproved",
-                title: "Orden de facturación actualizada",
-                description: "Se guardaron los cambios.",
+                title: "Orden actualizada",
+                description: `La orden de cliente #${editDocId} se actualizó correctamente.`,
             });
 
-            reloadFun?.();
-            popOutAlert();
-        } catch (error) {
-            console.error(
-                "Error al actualizar la orden de facturación:",
-                error
-            );
+            window.dispatchEvent(new Event("sga:documents-updated"));
 
-            addNotification?.({
+            popOutAlert();
+            reloadFun?.();
+        } catch (error) {
+            if ([409, 422].includes(Number(error?.httpStatus))) {
+                popOutAlert();
+            }
+
+            addNotification({
                 type: "error",
                 title: "No se pudo actualizar la orden",
-                description: error?.message || "Intenta nuevamente.",
+                description: error?.message ?? "Intenta nuevamente.",
             });
         } finally {
-            setCreating(false);
             setDisabled(false);
+            setLoading(false);
         }
     };
-
     useEffect(() => {
         handleUserConfig();
         // La configuración y la orden se cargan una vez al montar el formulario.
@@ -1057,8 +1036,8 @@ export function FormNewFacturationOrder({
                     )}
 
                     {itemBlocks.length > 0 &&
-                    contentMode === PRESET_MODE &&
-                    !editMode ? (
+                        contentMode === PRESET_MODE &&
+                        !editMode ? (
                         <PresetItemsList
                             title="Presets incluidos en la prefactura"
                             blocks={itemBlocks}

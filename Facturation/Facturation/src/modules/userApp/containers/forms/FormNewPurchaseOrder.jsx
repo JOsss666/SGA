@@ -592,7 +592,7 @@ export function FormNewPurchaseOrder({
         }
     };
 
-    const handleUpdate = async () => {
+    const updatePurchaseOrder  = async () => {
         if (!editDocId) {
             notifyError("No se pudo editar", "No se recibió el ID de la orden.");
             return;
@@ -643,6 +643,11 @@ export function FormNewPurchaseOrder({
             popOutAlert();
         } catch (error) {
             console.error("Error al actualizar la orden de compra:", error);
+
+            if ([409, 422].includes(Number(error?.httpStatus))) {
+                popOutAlert();
+            }
+
             notifyError(
                 "No se pudo actualizar la orden de compra",
                 error?.message || "Intenta nuevamente."
@@ -813,7 +818,7 @@ export function FormNewPurchaseOrder({
                     <div className="actionsForm">
                         <FormButton className="purchaseOrderPreviewButton" text={'Previsualizar'} disabled={disabled || creating || loadingProducts} onClick={handlePreview} type="button" children={<i className="bi bi-eye" />} />
                         <FormButton text={'Cancelar'} negative={true} disabled={creating} onClick={() => popOutAlert()} type="button" />
-                        <FormButton text={editMode ? "Guardar cambios" : "Crear orden"} disabled={disabled || creating || !canCreate} loading={creating} onClick={editMode ? handleUpdate : handleCreate} type="button" children={<i className="bi bi-arrow-right-square-fill" />} />
+                        <FormButton text={editMode ? "Guardar cambios" : "Crear orden"} disabled={disabled || creating || !canCreate} loading={creating} onClick={editMode ? updatePurchaseOrder : handleCreate} type="button" children={<i className="bi bi-arrow-right-square-fill" />} />
                     </div>
                 </form>
             )}

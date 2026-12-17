@@ -1,4 +1,6 @@
 import { documentPolicy } from "./documentPolicy.js";
+import sellInvoiceService from "./sellInvoiceService.js";
+import cashReceiptService from "./cashReceiptService.js";
 
 function fail(message, statusCode = 400) {
     throw Object.assign(new Error(message), { statusCode });
@@ -79,6 +81,7 @@ export function createDocumentActionsService({
                     status::text AS status,
                     description,
                     attached,
+                    created_at,
                     "thirdParty_id",
                     store_id,
                     instance_id,
@@ -1192,6 +1195,26 @@ export function createDocumentActionsService({
             document,
             payload: changes,
         });
+
+        if (document.document_type === "Sell Invoice") {
+            return sellInvoiceService.editWithClient(client, {
+                companyId,
+                docId,
+                document,
+                userId: input?.userId,
+                changes,
+            });
+        }
+
+        if (document.document_type === "Cash Recipt") {
+            return cashReceiptService.editWithClient(client, {
+                companyId,
+                docId,
+                document,
+                userId: input?.userId,
+                changes,
+            });
+        }
 
         if (document.document_type === "Facturation Order") {
             return editFacturationOrder(

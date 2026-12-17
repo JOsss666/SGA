@@ -139,97 +139,172 @@ const findLinkedElectronicInvoice = async (client, companyId, docId) => {
 };
 
 const loadAndValidateInvoiceItems = async (client, companyId, invoice, docId) => {
-    let result = await client.query(`
-        SELECT sm.id, sm.service_id, sm.units, sm.unit_value, sm.total, sm.description,
-               ps.name AS service_name, ps.code AS service_code,
-               tax.rate AS tax_rate
-        FROM "Inventory".services_movement sm
-        LEFT JOIN "Inventory"."products&services" ps ON ps.id = sm.service_id
-        LEFT JOIN "Ecosystem".taxes tax ON tax.id = ps.tax_id
-        WHERE sm.company_id = $1 AND sm.doc_id = $2
-        ORDER BY sm.id ASC;
-    `, [companyId, docId]);
+    const specialConfig = parseRoleConfig(invoice.specialConfig) ?? {};
+    const savedItems = specialConfig.invoice_items;
+    let result;
 
-    // Facturas del flujo anterior pueden tener las líneas guardadas en la orden asociada.
-    if (result.rows.length === 0) {
-        result = await client.query(`
-            SELECT sm.id, sm.service_id, sm.units, sm.unit_value, sm.total, sm.description,
-                   ps.name AS service_name, ps.code AS service_code,
-                   tax.rate AS tax_rate
-            FROM "Ecosystem".documents source_document
-            JOIN "Inventory".services_movement sm
-              ON sm.company_id = source_document.company_id
-             AND sm.doc_id = source_document.id
-            LEFT JOIN "Inventory"."products&services" ps ON ps.id = sm.service_id
-            LEFT JOIN "Ecosystem".taxes tax ON tax.id = ps.tax_id
-            WHERE source_document.company_id = $1
-              AND source_document."thirdParty_id" = $2
-              AND source_document.document_type = 'Client Order'
-              AND source_document.status = 'active'
-              AND (
-                  $3::bigint IS NULL
-                  OR EXISTS (
-                      SELECT 1
-                      FROM "Ecosystem".docs_instances source_instance
-                      WHERE source_instance.doc_id = source_document.id
-                        AND source_instance.instance_id = $3
-                  )
-              )
-            ORDER BY sm.id ASC;
-        `, [companyId, invoice.thirdParty_id, invoice.instance_id ?? null]);
+    if (Array.isArray(savedItems)) {
+        if (savedItems.length === 0) {
+            const error = new Error(
+                "La factura no tiene ítems guardados para emitir."
+            );
+            error.statusCode = 409;
+            throw error;
+        }
+
+        result = await client.query(
+            `
+                SELECT
+                    COALESCE(item.source_movement_id, source.position)::text AS id,
+                    item.service_id,
+                    item.units,
+                    item.unit_value,
+                    item.units * item.unit_value AS total,
+                    item.description,
+                    product.name AS service_name,
+                    product.code AS service_code,
+                    COALESCE(tax.rate, 0) AS tax_rate
+                FROM jsonb_array_elements($2::jsonb)
+                    WITH ORDINALITY AS source(value, position)
+                CROSS JOIN LATERAL jsonb_to_record(source.value) AS item(
+                    source_doc_id bigint,
+                    source_movement_id bigint,
+                    service_id bigint,
+                    units numeric,
+                    unit_value numeric,
+                    description text
+                )
+                JOIN "Inventory"."products&services" product
+                  ON product.id = item.service_id
+                 AND product.company_id = $1
+                LEFT JOIN "Ecosystem".taxes tax
+                  ON tax.id = product.tax_id
+                ORDER BY source.position;
+            `,
+            [companyId, JSON.stringify(savedItems)]
+        );
+
+        if (result.rows.length !== savedItems.length) {
+            const error = new Error(
+                "Uno o más productos guardados en la factura ya no existen en la compañía."
+            );
+            error.statusCode = 409;
+            throw error;
+        }
+    } else {
+        result = await client.query(
+            `
+                SELECT
+                    sm.id,
+                    sm.service_id,
+                    sm.units,
+                    sm.unit_value,
+                    sm.total,
+                    sm.description,
+                    product.name AS service_name,
+                    product.code AS service_code,
+                    COALESCE(tax.rate, 0) AS tax_rate
+                FROM "Inventory".services_movement sm
+                LEFT JOIN "Inventory"."products&services" product
+                  ON product.id = sm.service_id
+                LEFT JOIN "Ecosystem".taxes tax
+                  ON tax.id = product.tax_id
+                WHERE sm.company_id = $1
+                  AND sm.doc_id = $2
+                ORDER BY sm.id ASC;
+            `,
+            [companyId, docId]
+        );
+
+        // Compatibilidad con facturas antiguas que no guardaron sus ítems.
+        if (result.rows.length === 0) {
+            result = await client.query(
+                `
+                    SELECT
+                        sm.id,
+                        sm.service_id,
+                        sm.units,
+                        sm.unit_value,
+                        sm.total,
+                        sm.description,
+                        product.name AS service_name,
+                        product.code AS service_code,
+                        COALESCE(tax.rate, 0) AS tax_rate
+                    FROM "Ecosystem".documents source_document
+                    JOIN "Inventory".services_movement sm
+                      ON sm.company_id = source_document.company_id
+                     AND sm.doc_id = source_document.id
+                    LEFT JOIN "Inventory"."products&services" product
+                      ON product.id = sm.service_id
+                    LEFT JOIN "Ecosystem".taxes tax
+                      ON tax.id = product.tax_id
+                    WHERE source_document.company_id = $1
+                      AND source_document."thirdParty_id" = $2
+                      AND source_document.document_type = 'Client Order'
+                      AND source_document.status = 'active'
+                      AND (
+                          $3::bigint IS NULL
+                          OR EXISTS (
+                              SELECT 1
+                              FROM "Ecosystem".docs_instances source_instance
+                              WHERE source_instance.doc_id = source_document.id
+                                AND source_instance.instance_id = $3
+                          )
+                      )
+                    ORDER BY sm.id ASC;
+                `,
+                [
+                    companyId,
+                    invoice.thirdParty_id,
+                    invoice.instance_id ?? null,
+                ]
+            );
+        }
     }
 
     if (result.rows.length === 0) {
-        const error = new Error('No se encontraron líneas guardadas en la factura ni en sus órdenes de servicio asociadas. Las líneas manuales del flujo anterior no se conservaron en la base de datos.');
+        const error = new Error(
+            "No se encontraron ítems guardados en la factura ni en sus órdenes asociadas."
+        );
         error.statusCode = 409;
         throw error;
     }
 
-    const reconstructedTotal = result.rows.reduce((sum, item) => (
-        sum + Number(item.total ?? (Number(item.units) * Number(item.unit_value)))
-    ), 0);
+    const reconstructedTotal = result.rows.reduce(
+        (sum, item) =>
+            sum +
+            Number(item.total ?? Number(item.units) * Number(item.unit_value)),
+        0
+    );
+
     if (Math.abs(reconstructedTotal - Number(invoice.total)) > 1) {
-        const error = new Error('Las líneas encontradas no coinciden con el total de la factura; se detuvo la emisión para evitar enviar un valor distinto.');
+        const error = new Error(
+            "Los ítems encontrados no coinciden con el total de la factura."
+        );
         error.statusCode = 409;
         throw error;
     }
 
-    const invalidItem = result.rows.find(item => (
-        !item.service_id || !Number.isFinite(Number(item.units)) || Number(item.units) <= 0
-        || !Number.isFinite(Number(item.unit_value)) || !`${item.service_name ?? item.description ?? ''}`.trim()
-    ));
+    const invalidItem = result.rows.find(
+        (item) =>
+            !item.service_id ||
+            !Number.isFinite(Number(item.units)) ||
+            Number(item.units) <= 0 ||
+            !Number.isFinite(Number(item.unit_value)) ||
+            Number(item.unit_value) < 0 ||
+            !`${item.service_name ?? item.description ?? ""}`.trim()
+    );
+
     if (invalidItem) {
-        const error = new Error(`El ítem ${invalidItem.id} no tiene todos los datos requeridos para facturación electrónica.`);
+        const error = new Error(
+            `El ítem ${invalidItem.id} no tiene todos los datos requeridos para emitir la factura.`
+        );
         error.statusCode = 409;
         throw error;
     }
 
     return result.rows;
 };
-
-const buildFactusItems = (items) => items.map(item => {
-    const itemName = [item.service_name, item.description]
-        .map(value => `${value ?? ''}`.trim())
-        .filter(Boolean)
-        .join(' + ');
-
-    return {
-        code_reference: item.service_code ?? `${item.service_id}`,
-        // Factus limita el nombre del ítem a 250 caracteres. Truncamos solo el
-        // payload fiscal; la descripción original persistida en SGA se conserva.
-        name: Array.from(itemName).slice(0, 250).join('').trim(),
-        quantity: Number(item.units),
-        discount: 0,
-        discount_rate: 0,
-        price: Number(item.unit_value),
-        tax_rate: Number(item.tax_rate ?? 0).toFixed(2),
-        unit_measure_id: 70,
-        standard_code_id: 1,
-        is_excluded: 0,
-        tribute_id: 1,
-        withholding_taxes: []
-    };
-});
 
 const ensureSuccessfulFactusResponse = (response) => {
     const invoiceResponse = response.data ?? {};
@@ -472,9 +547,395 @@ sellInvoiceService.reemitElectronicInvoice = async ({
     }
 };
 
+sellInvoiceService.editWithClient = async (
+    client,
+    { companyId, docId, document, userId, changes = {} }
+) => {
+    const fail = (message, statusCode = 409) => {
+        const error = new Error(message);
+        error.statusCode = statusCode;
+        throw error;
+    };
+
+    const currentConfig = parseRoleConfig(document.special_config) ?? {};
+    const requestedConfig = parseRoleConfig(changes.specialConfig) ?? {};
+    const nextConfig = {
+        ...currentConfig,
+        ...requestedConfig,
+    };
+
+    const items = nextConfig.invoice_items;
+    const transactionDetails = changes.transactionDetails;
+    const total = Number(changes.total);
+
+    if (!Array.isArray(items) || items.length === 0) {
+        fail("La factura debe conservar al menos un ítem.", 422);
+    }
+
+    if (!Array.isArray(transactionDetails) || transactionDetails.length === 0) {
+        fail("La factura debe tener detalles contables para recalcularla.", 422);
+    }
+
+    if (!Number.isFinite(total) || total <= 0) {
+        fail("El total de la factura debe ser mayor que cero.", 422);
+    }
+
+    const itemTotal = items.reduce((sum, item) => {
+        const units = Number(item.units);
+        const unitValue = Number(item.unit_value);
+
+        if (
+            !item.service_id ||
+            !Number.isFinite(units) ||
+            units <= 0 ||
+            !Number.isFinite(unitValue) ||
+            unitValue < 0
+        ) {
+            fail("Uno de los ítems de la factura tiene datos inválidos.", 422);
+        }
+
+        return sum + units * unitValue;
+    }, 0);
+
+    if (Math.abs(itemTotal - total) > 1) {
+        fail("El total no coincide con los ítems de la factura.", 422);
+    }
+
+    const debit = transactionDetails
+        .filter((detail) => detail.nature === "DB")
+        .reduce((sum, detail) => sum + Number(detail.total || 0), 0);
+
+    const credit = transactionDetails
+        .filter((detail) => detail.nature === "CR")
+        .reduce((sum, detail) => sum + Number(detail.total || 0), 0);
+
+    if (
+        transactionDetails.some(
+            (detail) =>
+                !["DB", "CR"].includes(detail.nature) ||
+                !Number.isFinite(Number(detail.total))
+        ) ||
+        Math.abs(debit - credit) > 0.01
+    ) {
+        fail("Los detalles contables de la factura no están balanceados.", 422);
+    }
+
+    const oldAllocations = Array.isArray(currentConfig.portfolio_allocations)
+        ? currentConfig.portfolio_allocations.filter(
+              (allocation) => Number(allocation.paid_value) > 0
+          )
+        : [];
+
+    const oldPortfolioPayments = await client.query(
+        `
+            SELECT document_id, paid_value
+            FROM "Treasury".portfolio_payments
+            WHERE company_id = $1
+              AND "creationDocument_id" = $2
+            FOR UPDATE;
+        `,
+        [companyId, docId]
+    );
+
+    if (oldPortfolioPayments.rows.length !== oldAllocations.length) {
+        fail(
+            "No se puede recalcular la cartera porque la factura no tiene guardado el detalle de sus pagos anteriores."
+        );
+    }
+
+    if (oldAllocations.length > 0) {
+        const receivableIds = oldAllocations.map((allocation) =>
+            String(allocation.receivable_id)
+        );
+
+        const receivables = await client.query(
+            `
+                SELECT id, document_id, paid_amount
+                FROM "Treasury".accounts_receivable
+                WHERE company_id = $1
+                  AND id = ANY($2::bigint[])
+                FOR UPDATE;
+            `,
+            [companyId, receivableIds]
+        );
+
+        if (receivables.rows.length !== oldAllocations.length) {
+            fail("No se encontraron todas las cuentas por cobrar anteriores.");
+        }
+
+        const receivablesById = new Map(
+            receivables.rows.map((row) => [String(row.id), row])
+        );
+
+        for (const allocation of oldAllocations) {
+            const receivable = receivablesById.get(
+                String(allocation.receivable_id)
+            );
+            const paidValue = Number(allocation.paid_value);
+
+            if (
+                !receivable ||
+                !Number.isFinite(paidValue) ||
+                paidValue <= 0 ||
+                Number(receivable.paid_amount) < paidValue
+            ) {
+                fail("No se puede restaurar el saldo de una cuenta por cobrar.");
+            }
+
+            if (
+                allocation.document_id != null &&
+                String(allocation.document_id) !== String(receivable.document_id)
+            ) {
+                fail("La cuenta por cobrar guardada no coincide con el documento.");
+            }
+
+            await client.query(
+                `
+                    UPDATE "Treasury".accounts_receivable
+                    SET paid_amount = paid_amount - $3
+                    WHERE company_id = $1
+                      AND id = $2;
+                `,
+                [companyId, receivable.id, paidValue]
+            );
+
+            await client.query(
+                `
+                    UPDATE "Ecosystem".documents
+                    SET paid_amount = GREATEST(COALESCE(paid_amount, 0) - $3, 0)
+                    WHERE company_id = $1
+                      AND id = $2;
+                `,
+                [companyId, receivable.document_id, paidValue]
+            );
+        }
+    }
+
+    await client.query(
+        `
+            DELETE FROM "Treasury".portfolio_payments
+            WHERE company_id = $1
+              AND "creationDocument_id" = $2;
+        `,
+        [companyId, docId]
+    );
+
+    const usedAdvance = await client.query(
+        `
+            SELECT application.id
+            FROM "Treasury".customer_advances advance
+            JOIN "Treasury".advance_applications application
+              ON application.company_id = advance.company_id
+             AND application.advance_id = advance.id
+            WHERE advance.company_id = $1
+              AND advance.document_id = $2
+            LIMIT 1;
+        `,
+        [companyId, docId]
+    );
+
+    if (usedAdvance.rows.length > 0) {
+        fail("La factura creó un anticipo que ya fue aplicado a otro documento.");
+    }
+
+    const currentReceivables = await client.query(
+        `
+            SELECT id
+            FROM "Treasury".accounts_receivable
+            WHERE company_id = $1
+              AND document_id = $2
+              AND paid_amount > 0
+            LIMIT 1;
+        `,
+        [companyId, docId]
+    );
+
+    if (currentReceivables.rows.length > 0) {
+        fail("La factura tiene saldos de cartera que no se pueden restaurar.");
+    }
+
+    const transactions = await client.query(
+        `
+            SELECT id, user_id, concept_id, doc_date, "costCenter_id", bussines_id
+            FROM "Ecosystem".transactions
+            WHERE company_id = $1
+              AND doc_id = $2
+              AND status::text <> 'cancelled'
+            ORDER BY id DESC
+            FOR UPDATE;
+        `,
+        [companyId, docId]
+    );
+
+    const transactionIds = transactions.rows.map((row) => String(row.id));
+
+    if (transactionIds.length > 0) {
+        const details = await client.query(
+            `
+                SELECT id
+                FROM "Ecosystem".transaction_detail
+                WHERE company_id = $1
+                  AND transaction_id = ANY($2::bigint[])
+                FOR UPDATE;
+            `,
+            [companyId, transactionIds]
+        );
+
+        const detailIds = details.rows.map((row) => String(row.id));
+
+        if (detailIds.length > 0) {
+            await client.query(
+                `
+                    DELETE FROM "Facturation".shift_settlement_details
+                    WHERE "transactionDetail_id" = ANY($1::bigint[]);
+                `,
+                [detailIds]
+            );
+
+            await client.query(
+                `
+                    UPDATE "Ecosystem".transaction_detail
+                    SET status = 'cancelled'::transactions_status
+                    WHERE company_id = $1
+                      AND id = ANY($2::bigint[]);
+                `,
+                [companyId, detailIds]
+            );
+        }
+
+        await client.query(
+            `
+                UPDATE "Ecosystem".transactions
+                SET status = 'cancelled'::transactions_status,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE company_id = $1
+                  AND id = ANY($2::bigint[]);
+            `,
+            [companyId, transactionIds]
+        );
+    }
+
+    const usedAdvanceApplications = await client.query(
+        `
+            SELECT id
+            FROM "Treasury".advance_applications
+            WHERE company_id = $1
+              AND document_id = $2
+            LIMIT 1;
+        `,
+        [companyId, docId]
+    );
+
+    if (usedAdvanceApplications.rows.length > 0) {
+        fail("La factura tiene anticipos aplicados y no se puede recalcular.");
+    }
+
+    await client.query(
+        `
+            DELETE FROM "Treasury".customer_advances
+            WHERE company_id = $1
+              AND document_id = $2;
+        `,
+        [companyId, docId]
+    );
+
+    await client.query(
+        `
+            DELETE FROM "Treasury".accounts_receivable
+            WHERE company_id = $1
+              AND document_id = $2;
+        `,
+        [companyId, docId]
+    );
+
+    const description =
+        changes.description !== undefined
+            ? changes.description
+            : document.description;
+
+    const attached =
+        changes.attached !== undefined ? changes.attached : document.attached;
+
+    const specialConfig = JSON.stringify(nextConfig);
+
+    await client.query(
+        `
+            UPDATE "Ecosystem".documents
+            SET "subTotal" = $3,
+                total = $3,
+                paid_amount = 0,
+                description = $4,
+                attached = $5::jsonb,
+                "specialConfig" = $6::jsonb,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE company_id = $1
+              AND id = $2;
+        `,
+        [
+            companyId,
+            docId,
+            total,
+            description ?? "",
+            JSON.stringify(attached ?? []),
+            specialConfig,
+        ]
+    );
+
+    const previousTransaction = transactions.rows[0] ?? {};
+
+    const documentInfo = {
+        company_id: companyId,
+        user_id: userId ?? previousTransaction.user_id,
+        doc_id: docId,
+        doc_type: "Sell Invoice",
+        status: document.status,
+        store_id: document.store_id,
+        thirdParty_id: document.thirdParty_id,
+        description: description ?? "",
+        attached,
+        subTotal: total,
+        total,
+        concept_id: changes.concept_id ?? previousTransaction.concept_id,
+        costCenter_id:
+            changes.costCenter_id ?? previousTransaction.costCenter_id,
+        bussines_id: changes.bussines_id ?? previousTransaction.bussines_id,
+        doc_date: changes.doc_date ?? previousTransaction.doc_date,
+        transactionDetails,
+        payedBills: Array.isArray(changes.payedBills)
+            ? changes.payedBills
+            : [],
+        instance_id: document.instance_id,
+    };
+
+    const portfolioResult = await utilsController.applyPortfolioPayments(
+        documentInfo,
+        documentInfo.payedBills,
+        docId,
+        { client }
+    );
+
+    const accountResult = await utilsController.accountDocument(
+        documentInfo,
+        { client }
+    );
+
+    return {
+        status: "OK",
+        action: "edit",
+        doc_id: String(docId),
+        message: "La factura de venta se actualizó y recalculó correctamente.",
+        items_updated: items.length,
+        total,
+        portfolio: portfolioResult,
+        accounting: accountResult,
+        ledgerChanged: true,
+        portfolioChanged: true,
+    };
+};
+
 sellInvoiceService.register = async (info) => {
     const steps = [];
-    console.log('Información recibida para la factura de venta: ',info)
+    console.log('Información recibida para la factura de venta: ', info)
     const { document, portfolioResult, accountResult, processResult } = await utilsController.withTransaction(async (client) => {
         const document = await utilsController.registerDocument(info, {
             includeProcessFields: false,
@@ -513,14 +974,14 @@ sellInvoiceService.register = async (info) => {
             description: "El documento no trae detalles contables."
         }
         */
-        
+
         // Accountability enabled
         const accountResult = await utilsController.accountDocument(
             documentInfo,
             { client }
         );
 
-        
+
 
         console.log('Fase 3 Contabilidad: ', portfolioResult)
 
@@ -587,38 +1048,38 @@ sellInvoiceService.register = async (info) => {
 
 
 const deleteSellInvoiceWithClient = async (client, documentId, companyId) => {
-        const documentResult = await client.query(`
+    const documentResult = await client.query(`
             SELECT id, company_id, document_type, status, "ownSerial"
             FROM "Ecosystem".documents
             WHERE id = $1 AND company_id = $2
             FOR UPDATE;
         `, [documentId, companyId]);
 
-        if (documentResult.rowCount === 0) {
-            const error = new Error("La factura de venta no existe o no pertenece a la compañía.");
-            error.statusCode = 404;
-            error.code = "SELL_INVOICE_NOT_FOUND";
-            throw error;
-        }
+    if (documentResult.rowCount === 0) {
+        const error = new Error("La factura de venta no existe o no pertenece a la compañía.");
+        error.statusCode = 404;
+        error.code = "SELL_INVOICE_NOT_FOUND";
+        throw error;
+    }
 
-        const document = documentResult.rows[0];
+    const document = documentResult.rows[0];
 
-        if (document.document_type !== "Sell Invoice") {
-            const error = new Error("El documento indicado no es una factura de venta.");
-            error.statusCode = 409;
-            error.code = "DOCUMENT_IS_NOT_SELL_INVOICE";
-            throw error;
-        }
+    if (document.document_type !== "Sell Invoice") {
+        const error = new Error("El documento indicado no es una factura de venta.");
+        error.statusCode = 409;
+        error.code = "DOCUMENT_IS_NOT_SELL_INVOICE";
+        throw error;
+    }
 
-        const advanceApplications = await client.query(`SELECT id FROM "Treasury".advance_applications
+    const advanceApplications = await client.query(`SELECT id FROM "Treasury".advance_applications
             WHERE company_id = $1 AND document_id = $2 LIMIT 1`, [companyId, documentId]);
-        if (advanceApplications.rows.length) {
-            const error = new Error('La factura tiene aplicaciones de anticipos. Debe revertirlas mediante un documento compensatorio antes de anularla.');
-            error.statusCode = 409;
-            throw error;
-        }
+    if (advanceApplications.rows.length) {
+        const error = new Error('La factura tiene aplicaciones de anticipos. Debe revertirlas mediante un documento compensatorio antes de anularla.');
+        error.statusCode = 409;
+        throw error;
+    }
 
-        const electronicDocumentResult = await client.query(`
+    const electronicDocumentResult = await client.query(`
             SELECT id, invoice_id, reference, number, code
             FROM "ElectronicFacturation".documents
             WHERE doc_id = $1 AND company_id = $2
@@ -626,19 +1087,19 @@ const deleteSellInvoiceWithClient = async (client, documentId, companyId) => {
             FOR UPDATE;
         `, [documentId, companyId]);
 
-        if (electronicDocumentResult.rowCount > 0) {
-            const error = new Error(
-                "No se puede eliminar una factura de venta que ya tiene una factura electrónica registrada. Debe anularse mediante el procedimiento fiscal correspondiente."
-            );
-            error.statusCode = 409;
-            error.code = "SELL_INVOICE_ALREADY_ELECTRONIC";
-            error.electronicDocument = electronicDocumentResult.rows[0];
-            throw error;
-        }
+    if (electronicDocumentResult.rowCount > 0) {
+        const error = new Error(
+            "No se puede eliminar una factura de venta que ya tiene una factura electrónica registrada. Debe anularse mediante el procedimiento fiscal correspondiente."
+        );
+        error.statusCode = 409;
+        error.code = "SELL_INVOICE_ALREADY_ELECTRONIC";
+        error.electronicDocument = electronicDocumentResult.rows[0];
+        throw error;
+    }
 
-        // Una factura que ya recibió pagos posteriores no se puede eliminar: hacerlo
-        // dejaría pagos y saldos de cartera sin su documento de origen.
-        const receivedPaymentsResult = await client.query(`
+    // Una factura que ya recibió pagos posteriores no se puede eliminar: hacerlo
+    // dejaría pagos y saldos de cartera sin su documento de origen.
+    const receivedPaymentsResult = await client.query(`
             SELECT COUNT(*)::integer AS total
             FROM "Treasury".portfolio_payments
             WHERE company_id = $1
@@ -646,19 +1107,19 @@ const deleteSellInvoiceWithClient = async (client, documentId, companyId) => {
               AND "creationDocument_id" <> $2;
         `, [companyId, documentId]);
 
-        if (receivedPaymentsResult.rows[0].total > 0) {
-            const error = new Error(
-                "No se puede eliminar la factura porque tiene pagos de cartera registrados por documentos posteriores."
-            );
-            error.statusCode = 409;
-            error.code = "SELL_INVOICE_HAS_LATER_PAYMENTS";
-            error.paymentCount = receivedPaymentsResult.rows[0].total;
-            throw error;
-        }
+    if (receivedPaymentsResult.rows[0].total > 0) {
+        const error = new Error(
+            "No se puede eliminar la factura porque tiene pagos de cartera registrados por documentos posteriores."
+        );
+        error.statusCode = 409;
+        error.code = "SELL_INVOICE_HAS_LATER_PAYMENTS";
+        error.paymentCount = receivedPaymentsResult.rows[0].total;
+        throw error;
+    }
 
-        // Bloquea las cuentas afectadas por pagos realizados desde esta factura antes
-        // de calcular la reversión, evitando que otro pago cambie el saldo en paralelo.
-        await client.query(`
+    // Bloquea las cuentas afectadas por pagos realizados desde esta factura antes
+    // de calcular la reversión, evitando que otro pago cambie el saldo en paralelo.
+    await client.query(`
             SELECT ar.id
             FROM "Treasury".accounts_receivable ar
             JOIN "Treasury".portfolio_payments pp
@@ -669,7 +1130,7 @@ const deleteSellInvoiceWithClient = async (client, documentId, companyId) => {
             FOR UPDATE OF ar;
         `, [companyId, documentId]);
 
-        const receivablesToReverseResult = await client.query(`
+    const receivablesToReverseResult = await client.query(`
             SELECT ar.id, ar.paid_amount, SUM(pp.paid_value) AS paid_value_to_reverse
             FROM "Treasury".accounts_receivable ar
             JOIN "Treasury".portfolio_payments pp
@@ -680,21 +1141,21 @@ const deleteSellInvoiceWithClient = async (client, documentId, companyId) => {
             GROUP BY ar.id, ar.paid_amount;
         `, [companyId, documentId]);
 
-        const inconsistentReceivable = receivablesToReverseResult.rows.find(row => (
-            Number(row.paid_amount) < Number(row.paid_value_to_reverse)
-        ));
+    const inconsistentReceivable = receivablesToReverseResult.rows.find(row => (
+        Number(row.paid_amount) < Number(row.paid_value_to_reverse)
+    ));
 
-        if (inconsistentReceivable) {
-            const error = new Error(
-                "No se puede eliminar la factura porque la reversión produciría un saldo de cartera inconsistente."
-            );
-            error.statusCode = 409;
-            error.code = "INCONSISTENT_RECEIVABLE_BALANCE";
-            error.receivableId = inconsistentReceivable.id;
-            throw error;
-        }
+    if (inconsistentReceivable) {
+        const error = new Error(
+            "No se puede eliminar la factura porque la reversión produciría un saldo de cartera inconsistente."
+        );
+        error.statusCode = 409;
+        error.code = "INCONSISTENT_RECEIVABLE_BALANCE";
+        error.receivableId = inconsistentReceivable.id;
+        throw error;
+    }
 
-        const reversedReceivablesResult = await client.query(`
+    const reversedReceivablesResult = await client.query(`
             WITH payments_to_reverse AS (
                 SELECT document_id, SUM(paid_value) AS paid_value
                 FROM "Treasury".portfolio_payments
@@ -710,107 +1171,107 @@ const deleteSellInvoiceWithClient = async (client, documentId, companyId) => {
             RETURNING ar.id;
         `, [companyId, documentId]);
 
-        const portfolioPaymentsResult = await client.query(`
+    const portfolioPaymentsResult = await client.query(`
             DELETE FROM "Treasury".portfolio_payments
             WHERE company_id = $1
               AND "creationDocument_id" = $2;
         `, [companyId, documentId]);
 
-        const transactionIdsResult = await client.query(`
+    const transactionIdsResult = await client.query(`
             SELECT id
             FROM "Ecosystem".transactions
             WHERE company_id = $1 AND doc_id = $2
             FOR UPDATE;
         `, [companyId, documentId]);
-        const transactionIds = transactionIdsResult.rows.map(row => row.id);
+    const transactionIds = transactionIdsResult.rows.map(row => row.id);
 
-        let shiftSettlementsDeleted = 0;
-        let transactionDetailsDeleted = 0;
+    let shiftSettlementsDeleted = 0;
+    let transactionDetailsDeleted = 0;
 
-        if (transactionIds.length > 0) {
-            const shiftSettlementsResult = await client.query(`
+    if (transactionIds.length > 0) {
+        const shiftSettlementsResult = await client.query(`
                 DELETE FROM "Facturation".shift_settlement_details ssd
                 USING "Ecosystem".transaction_detail td
                 WHERE ssd."transactionDetail_id" = td.id
                   AND td.transaction_id = ANY($1::bigint[]);
             `, [transactionIds]);
-            shiftSettlementsDeleted = shiftSettlementsResult.rowCount;
+        shiftSettlementsDeleted = shiftSettlementsResult.rowCount;
 
-            const transactionDetailsResult = await client.query(`
+        const transactionDetailsResult = await client.query(`
                 DELETE FROM "Ecosystem".transaction_detail
                 WHERE transaction_id = ANY($1::bigint[]);
             `, [transactionIds]);
-            transactionDetailsDeleted = transactionDetailsResult.rowCount;
-        }
+        transactionDetailsDeleted = transactionDetailsResult.rowCount;
+    }
 
-        const transactionsResult = await client.query(`
+    const transactionsResult = await client.query(`
             DELETE FROM "Ecosystem".transactions
             WHERE company_id = $1 AND doc_id = $2;
         `, [companyId, documentId]);
 
-        const servicesResult = await client.query(`
+    const servicesResult = await client.query(`
             DELETE FROM "Inventory".services_movement
             WHERE company_id = $1 AND doc_id = $2;
         `, [companyId, documentId]);
 
-        const documentInstancesResult = await client.query(`
+    const documentInstancesResult = await client.query(`
             DELETE FROM "Ecosystem".docs_instances
             WHERE doc_id = $1;
         `, [documentId]);
 
-        const receivablesResult = await client.query(`
+    const receivablesResult = await client.query(`
             DELETE FROM "Treasury".accounts_receivable
             WHERE company_id = $1 AND document_id = $2;
         `, [companyId, documentId]);
 
-        const payablesResult = await client.query(`
+    const payablesResult = await client.query(`
             DELETE FROM "Treasury".accounts_payable
             WHERE company_id = $1 AND document_id = $2;
         `, [companyId, documentId]);
 
-        const documentGroupsResult = await client.query(`
+    const documentGroupsResult = await client.query(`
             DELETE FROM "Ecosystem".documents_group
             WHERE doc_id = $1 OR main_doc_id = $1;
         `, [documentId]);
 
-        const processDetailsResult = await client.query(`
+    const processDetailsResult = await client.query(`
             DELETE FROM "Ecosystem".process_details
             WHERE document_id = $1;
         `, [documentId]);
 
-        const integrationRequestsResult = await client.query(`
+    const integrationRequestsResult = await client.query(`
             DELETE FROM "Integration".client_order_requests
             WHERE company_id = $1 AND document_id = $2;
         `, [companyId, documentId]);
 
-        const deletedDocumentResult = await client.query(`
+    const deletedDocumentResult = await client.query(`
             DELETE FROM "Ecosystem".documents
             WHERE id = $1 AND company_id = $2
             RETURNING id, "ownSerial";
         `, [documentId, companyId]);
 
-        if (deletedDocumentResult.rowCount !== 1) {
-            throw new Error("No se pudo eliminar la factura de venta.");
-        }
+    if (deletedDocumentResult.rowCount !== 1) {
+        throw new Error("No se pudo eliminar la factura de venta.");
+    }
 
-        return {
-            document: deletedDocumentResult.rows[0],
-            status:'OK',
-            deleted: {
-                portfolioPayments: portfolioPaymentsResult.rowCount,
-                reversedReceivables: reversedReceivablesResult.rowCount,
-                shiftSettlementDetails: shiftSettlementsDeleted,
-                transactionDetails: transactionDetailsDeleted,
-                transactions: transactionsResult.rowCount,
-                serviceMovements: servicesResult.rowCount,
-                documentInstances: documentInstancesResult.rowCount,
-                accountsReceivable: receivablesResult.rowCount,
-                accountsPayable: payablesResult.rowCount,
-                documentGroups: documentGroupsResult.rowCount,
-                processDetails: processDetailsResult.rowCount,
-                integrationRequests: integrationRequestsResult.rowCount
-            }
-        };
+    return {
+        document: deletedDocumentResult.rows[0],
+        status: 'OK',
+        deleted: {
+            portfolioPayments: portfolioPaymentsResult.rowCount,
+            reversedReceivables: reversedReceivablesResult.rowCount,
+            shiftSettlementDetails: shiftSettlementsDeleted,
+            transactionDetails: transactionDetailsDeleted,
+            transactions: transactionsResult.rowCount,
+            serviceMovements: servicesResult.rowCount,
+            documentInstances: documentInstancesResult.rowCount,
+            accountsReceivable: receivablesResult.rowCount,
+            accountsPayable: payablesResult.rowCount,
+            documentGroups: documentGroupsResult.rowCount,
+            processDetails: processDetailsResult.rowCount,
+            integrationRequests: integrationRequestsResult.rowCount
+        }
+    };
 };
 
 sellInvoiceService.delete = async (info = {}) => {
@@ -883,6 +1344,6 @@ sellInvoiceService.delete = async (info = {}) => {
     };
 };
 
-sellInvoiceService.suspend = async(info)=>{};
+sellInvoiceService.suspend = async (info) => { };
 
 export default sellInvoiceService;
