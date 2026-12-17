@@ -42,7 +42,7 @@ function SelectionToggle({ checked, mixed = false, disabled, label, onToggle }) 
 }
 
 // Selección de filas de UniversalTable. La columna solo existe si la tabla
-// recibe `actions`. Si ya trae su propia columna de selección (`select`), no
+// recibe `actions` o `selectable`. Si ya trae su propia columna de selección (`select`), no
 // agrega nada y respeta `selectedRows`.
 export function useTableSelection({
     columns,
@@ -50,6 +50,7 @@ export function useTableSelection({
     getRowKey,
     selectedRows,
     onSelectionChange,
+    selectable = false,
     rowProps,
     headerRenderers = {},
     actions = [],
@@ -57,7 +58,7 @@ export function useTableSelection({
     loading
 }) {
     const [internalKeys, setInternalKeys] = useState(noKeys);
-    const enabled = actions.length > 0
+    const enabled = (selectable || actions.length > 0)
         && !headerRenderers.select
         && !columns.some((column) => column.key === 'select');
     const controlled = selectedRows !== undefined;
@@ -143,7 +144,7 @@ export function useTableSelection({
 export function TableSelectionBar({ selection, actions = [], disabled }) {
     const count = selection.selectedResults.length;
 
-    if (!selection.enabled || count === 0) return null;
+    if (!selection.enabled || count === 0 || actions.length === 0) return null;
 
     return (
         <div className="universalTableSelectionBar">

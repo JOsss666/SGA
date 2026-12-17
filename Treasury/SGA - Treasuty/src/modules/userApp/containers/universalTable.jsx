@@ -61,6 +61,7 @@ export function UniversalTable({
     height,
     selectedRows: controlledSelectedRows,
     onSelectionChange,
+    selectable = false, // columna de selección aunque no haya acciones masivas
     actions = [],
     headerRenderers = {},
     onFilteredResultsChange,
@@ -82,6 +83,7 @@ export function UniversalTable({
         getRowKey,
         selectedRows: controlledSelectedRows,
         onSelectionChange,
+        selectable,
         rowProps,
         headerRenderers,
         actions,
