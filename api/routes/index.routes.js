@@ -407,6 +407,8 @@ router.post('/treasury/getThirdPartyPortfolio',treasuryController.getThirdPartyP
 
 router.post('/treasury/getThirdPartyPayables',treasuryController.getThirdPartyPayables);
 
+router.post('/treasury/newExitReceipt',treasuryController.newExitReceipt);
+
 router.post("/treasury/banks/listInstitutions",...banksRouteMiddlewares,banksController.listInstitutions);
 
 router.post("/treasury/banks/createInstitution",...banksRouteMiddlewares,banksController.createInstitution);

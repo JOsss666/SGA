@@ -4,6 +4,7 @@ import { DescriptionSpan } from "../components/DescriptionSpan";
 import { FormNewThirdParties } from "./forms/FormNewThirdParties";
 import { FormNewUser } from "./forms/FormNewUser";
 import { FormNewCashRecipt } from "./forms/FormNewCashRecipt";
+import { FormNewTreasuryMovement } from "./forms/FormNewTreasuryMovement";
 import { FormSelectNewProcess } from "./forms/FormSelectNewProcess";
 import { FormNewClientOrder } from "./forms/FormNewClientOrder";
 import { CashReciptDesign } from "./Alerts/CashReciptDesign";
@@ -142,6 +143,18 @@ export function New(){
                 disabled:disabledPOS,
                 warning:<WarningOpenCashBox name={'Recibo de caja'}/>
             }] : []),
+        {
+            id:'new-treasury-income',
+            text:'Ingreso',
+            icon:<i className="fa-solid fa-money-bill-trend-up" />,
+            action:() => popInAlert(<FormNewTreasuryMovement key="income" mode="income" />)
+        },
+        {
+            id:'new-treasury-expense',
+            text:'Egreso',
+            icon:<i className="fa-solid fa-money-bill-transfer" />,
+            action:() => popInAlert(<FormNewTreasuryMovement key="expense" mode="expense" />)
+        },
         {
             id:'new-purchase',
             text:'Factura de Compra',

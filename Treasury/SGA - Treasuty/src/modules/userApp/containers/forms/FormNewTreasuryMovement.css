@@ -1,0 +1,245 @@
+/* Se apoya en FormNewCashRecipt.css; el selector doble gana a sus medidas. */
+.FormNewCashRecipt.FormNewTreasuryMovement {
+    display: flex;
+    flex-direction: column;
+    gap: 2.5vh;
+    width: 80vw;
+    max-height: 84vh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 1vh 2vw 2vh;
+    color: var(--mainText);
+}
+
+.FormNewTreasuryMovement .FormNewTreasuryMovementHeader {
+    display: flex;
+    flex-direction: column;
+    gap: 1vh;
+}
+
+.FormNewCashRecipt.FormNewTreasuryMovement form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 2vh 2vw;
+    margin: 0;
+    padding: 0;
+}
+
+/* La tabla vacía mide 20vh: el aviso debe caber sin desplazarse. */
+.FormNewCashRecipt.FormNewTreasuryMovement .universalTable .universalTableEmpty {
+    min-height: 0;
+    padding: 1vh;
+}
+
+/* La tabla no debe encogerse dentro de la columna del formulario. */
+.FormNewCashRecipt.FormNewTreasuryMovement .universalTable {
+    flex-shrink: 0;
+}
+
+/* Con teclado el botón de referencia también debe aparecer. */
+.FormNewCashRecipt.FormNewTreasuryMovement form .PaymentMethodCard:focus-within > .addVoucherToPayment {
+    display: block;
+}
+
+.FormNewTreasuryMovement .FormNewTreasuryMovementFilters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    flex: 1 1 100%;
+    gap: 1vh 1.5vw;
+    min-width: 0;
+}
+
+.FormNewTreasuryMovement .FormNewTreasuryMovementField {
+    display: flex;
+    flex-direction: column;
+    flex: 0 1 auto;
+    width: fit-content;
+    max-width: 100%;
+    min-width: 0;
+}
+
+/* El campo crece con lo que muestra, sin salirse del formulario. */
+.FormNewTreasuryMovement .FormNewTreasuryMovementField .FacturationSearchinList .SlistC input {
+    field-sizing: content;
+    min-width: 16rem;
+    max-width: 100%;
+}
+
+.FormNewTreasuryMovement .FormNewTreasuryMovementSection,
+.FormNewTreasuryMovement .FormNewTreasuryMovementFull,
+.FormNewTreasuryMovement .FormNewTreasuryMovementFooter {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 100%;
+    gap: 1.5vh;
+    min-width: 0;
+}
+
+.FormNewTreasuryMovement .FacturationFormInput {
+    min-width: 0;
+}
+
+.FormNewTreasuryMovement .FormNewTreasuryMovementParty {
+    display: flex;
+    flex-direction: column;
+    flex: 0 1 auto;
+    width: fit-content;
+    max-width: 100%;
+    gap: 1vh;
+    padding: 1vh 0;
+}
+
+.FormNewTreasuryMovement .FormNewTreasuryMovementParty span,
+.FormNewTreasuryMovement small,
+.FormNewTreasuryMovement .FormNewTreasuryMovementSectionHead span,
+.FormNewTreasuryMovement .FormNewTreasuryMovementHint {
+    color: var(--descriptionText);
+    font-size: 0.875rem;
+}
+
+.FormNewTreasuryMovement .FormNewTreasuryMovementSectionHead {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.5rem;
+}
+
+.FormNewTreasuryMovement .FormNewTreasuryMovementSectionHead h5 {
+    font-size: 1.125rem;
+    font-weight: 500;
+}
+
+.FormNewTreasuryMovement .FormNewTreasuryMovementAmount {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.FormNewTreasuryMovement .FormNewTreasuryMovementAmount input {
+    width: 100%;
+    min-height: 40px;
+    padding: 0.4rem 0.75rem;
+    border: 1px solid var(--descriptionText);
+    border-radius: 0.5rem;
+    background-color: var(--inputsBg);
+    color: var(--mainText);
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.FormNewTreasuryMovement .FormNewTreasuryMovementAmount input:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+.FormNewTreasuryMovement .FormNewTreasuryMovementAmount input[aria-invalid="true"] {
+    border-color: var(--noticeLike);
+}
+
+.FormNewTreasuryMovement .FormNewTreasuryMovementAmount small {
+    color: var(--noticeLike);
+}
+
+.FormNewTreasuryMovement input:focus-visible,
+.FormNewTreasuryMovement .delPaymentBtn:focus-visible,
+.FormNewTreasuryMovement .FormNewTreasuryMovementError button:focus-visible {
+    outline: 2px solid var(--chatAccent);
+    outline-offset: 2px;
+}
+
+.FormNewTreasuryMovement dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem 2rem;
+    padding: 1rem;
+    border-radius: 0.75rem;
+    background-color: var(--cardHover);
+}
+
+.FormNewTreasuryMovement dt {
+    color: var(--descriptionText);
+    font-size: 0.875rem;
+}
+
+.FormNewTreasuryMovement dd {
+    font-size: 1.25rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.FormNewTreasuryMovement dl .unbalanced dd {
+    color: var(--noticeLike);
+}
+
+.FormNewTreasuryMovement .FormNewTreasuryMovementNotice {
+    flex: 1 1 100%;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--inputsBorder);
+    border-radius: 0.5rem;
+    background-color: var(--cardHover);
+    font-size: 0.875rem;
+}
+
+.FormNewTreasuryMovement .FormNewTreasuryMovementError {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+    color: var(--noticeLike);
+    font-size: 0.875rem;
+}
+
+.FormNewTreasuryMovement .FormNewTreasuryMovementError button {
+    min-height: 44px;
+    padding: 0 1rem;
+    border: 1px solid var(--inputsBorder);
+    border-radius: 0.5rem;
+    background-color: var(--inputsBg);
+    color: var(--mainText);
+    cursor: pointer;
+}
+
+.FormNewTreasuryMovement .FormNewTreasuryMovementActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 1vw;
+}
+
+.FormNewTreasuryMovement .FormNewTreasuryMovementActions .FormButton {
+    width: auto;
+    min-width: 12rem;
+    min-height: 44px;
+}
+
+.FormNewTreasuryMovement .FormNewTreasuryMovementActions .FormButton:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+@media (max-width: 760px) {
+    .FormNewCashRecipt.FormNewTreasuryMovement {
+        width: calc(100vw - 4rem);
+    }
+
+    .FormNewTreasuryMovement .FormNewTreasuryMovementField,
+    .FormNewTreasuryMovement .FormNewTreasuryMovementField .FacturationSearchinList .SlistC input {
+        width: 100%;
+    }
+
+    .FormNewTreasuryMovement .FormNewTreasuryMovementActions {
+        flex-direction: column-reverse;
+    }
+
+    .FormNewTreasuryMovement .FormNewTreasuryMovementActions .FormButton {
+        width: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .FormNewTreasuryMovement .FormButton {
+        transition-duration: .01ms;
+    }
+}
