@@ -1,5 +1,6 @@
 import generalAssistantAgent from './definitions/generalAssistant.agent.js';
 import documentReaderAgent from './definitions/documentReader.agent.js';
+import documentClassifierAgent from './definitions/documentClassifier.agent.js';
 import SystemAIError from '../core/errors/SystemAIError.js';
 
 const validateAgentDefinition = (agent) => {
@@ -57,7 +58,7 @@ class AgentRegistry {
     }
 }
 
-const agentRegistry = new AgentRegistry([generalAssistantAgent, documentReaderAgent]);
+const agentRegistry = new AgentRegistry([generalAssistantAgent, documentReaderAgent, documentClassifierAgent]);
 
 export { AgentRegistry };
 export default agentRegistry;

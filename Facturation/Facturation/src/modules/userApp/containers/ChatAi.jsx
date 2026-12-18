@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ButtonMenu } from '../components/ButtonMenu'
 import './ChatAi.css'
 import {getAttached, postInfo} from '../../../utils/functions'
-import { AI_AGENTS, listAgents, listModels, streamAgentPrompt, readDocument, listConversations, createConversation, getConversationMessages } from '../../../services/aiPromptService';
+import { AI_AGENTS, listAgents, listModels, streamAgentPrompt, readDocument, classifyDocuments, answerDocumentQuestions, listConversations, createConversation, getConversationMessages } from '../../../services/aiPromptService';
 import { useAiAssistant, useAppInfo, useNotifications } from '../../../context/context';
 import { ChatMessage } from '../components/ChatMessage';
 import { ChatComposer } from '../components/ChatAiComponents/ChatComposer';
@@ -43,6 +43,13 @@ const removeActiveCommand = (value, command) => value.replace(new RegExp(`(?:^|\
     match.startsWith(' ') ? ' ' : ''
 ));
 
+const DOCUMENT_TYPE_LABELS = {
+    SellInvoice: 'Factura de venta',
+    CashReceipt: 'Recibo de caja',
+    PurchaseInvoice: 'Factura de compra',
+    Quote: 'Cotización',
+    PaymentReceipt: 'Comprobante de egreso'
+};
 const ATTACHMENTS_ONLY_PROMPT = 'Analiza los adjuntos.';
 
 const SUGGESTIONS = [
@@ -339,12 +346,24 @@ export function ChatAi({visible}){
         } finally { setLoadingConversation(false); }
     };
 
+    // Los adjuntos viajan en el historial: sin esto, una respuesta de seguimiento
+    // ("es de compra") llega al agente sin el contenido del documento y lo busca
+    // por su cuenta en el sistema.
     const buildHistory = (conversation)=> conversation
         .filter(message => typeof message.text === 'string' && message.text.trim() && !message.error)
-        .map(message => ({
-            role: message.user_id === 0 ? 'assistant' : 'user',
-            content: stripAgentDebugMarker(message.text).trim()
-        }))
+        .map(message => {
+            const text = stripAgentDebugMarker(message.text).trim();
+            const isUser = message.user_id !== 0;
+            const attachments = isUser && Array.isArray(message.attachments)
+                ? message.attachments.filter(attachment => attachment.content != null)
+                : [];
+            return {
+                role: isUser ? 'user' : 'assistant',
+                content: attachments.length
+                    ? `${text}${buildAiAttachmentContext({ attachments, prompt: text, maxInputCharacters: MAX_PROMPT_CHARACTERS })}`
+                    : text
+            };
+        })
         .filter(message => message.content)
         .slice(-MAX_HISTORY_MESSAGES);
 
@@ -443,12 +462,141 @@ export function ChatAi({visible}){
             completeAiTask(result);
             refreshConversations().catch(() => {});
         } catch (error) {
-            patchResponse({ streaming: false, error: true });
+            // El motivo queda escrito en el propio mensaje: la notificación se pierde fácil.
+            setChat(previous => previous.map(message =>
+                message.message_id === responseMessageId
+                    ? {
+                        ...message,
+                        streaming: false,
+                        error: true,
+                        text: message.text || `No pude completar la respuesta: ${error.message || 'error inesperado.'}`
+                    }
+                    : message
+            ));
             failAiTask(error);
             addNotification?.({
                 title: 'Error del asistente',
                 type: 'error',
                 description: error.message || 'Error al consultar el agente de IA.'
+            });
+        } finally {
+            abortRef.current = undefined;
+            setWaitingFirstToken(false);
+            setLoading(false);
+            setDisable(false);
+        }
+    }
+
+    // Convierte la respuesta del clasificador en el texto del chat: JSON para lo
+    // validado, explicación para lo demás y preguntas para lo que depende del usuario.
+    const presentDocuments = (documents, errors = []) => {
+        const withJson = documents.filter(item => item.data && (item.status === 'ready to aply' || item.validated));
+        const pending = documents.filter(item => item.questions?.length);
+        const attention = documents.filter(item => item.status !== 'ready to aply' || (item.notes || []).length);
+        const parts = [];
+        if (withJson.length) {
+            parts.push('```json\n' + JSON.stringify(withJson.map(({ validated, notes, questions, resume, ...document }) => document), null, 2) + '\n```');
+        }
+        if (attention.length) {
+            parts.push([
+                withJson.length ? 'Antes de registrar, revisa:' : 'No pude dejar listo para registrar:',
+                ...attention.map(item => {
+                    const label = DOCUMENT_TYPE_LABELS[item.documentType] || 'Documento no identificado';
+                    const reason = item.questions?.length
+                        ? 'necesito que me confirmes unos datos para continuar.'
+                        : item.status === 'unsupported'
+                            ? 'este tipo de documento aún no se puede registrar desde el chat.'
+                            : item.status === 'ready to aply'
+                                ? 'listo, con observaciones.'
+                                : item.validated ? 'requiere tu confirmación.' : 'necesita revisión antes de registrarse.';
+                    const notes = (item.notes || []).map(note => `  - ${note}`);
+                    return [`- ${item.source_file || 'Documento'} (${label}): ${reason}`, ...notes].join('\n');
+                })
+            ].join('\n'));
+        }
+        if (errors.length) {
+            parts.push([
+                errors.length === 1 ? 'No pude procesar este archivo:' : 'No pude procesar estos archivos:',
+                ...errors.map(item => `- ${item.source_file}: ${item.message}`)
+            ].join('\n'));
+        }
+        return {
+            text: parts.join('\n\n') || 'No se encontró ningún documento para clasificar.',
+            pending
+        };
+    }
+
+    // El usuario eligió tienda/centro de costo/etc.: se continúa el documento en el
+    // servidor (sin volver a leer el archivo) y la respuesta llega como mensaje nuevo.
+    const handleAnswerDocument = async (item, answers) => {
+        try {
+            const document = await answerDocumentQuestions({ item, answers, companyId: appInfo.company_id });
+            const presented = presentDocuments(document ? [document] : []);
+            addMessage({
+                message_id: `ai-${Date.now()}-${Math.random()}`,
+                text: presented.text,
+                documentQuestions: presented.pending,
+                user_id: 0,
+                user_name: 'Asistente AI',
+                markdown: true
+            });
+            scrollToBottom();
+        } catch (error) {
+            addNotification?.({
+                title: 'No se pudo continuar con el documento',
+                type: 'error',
+                description: error.message || 'Inténtalo nuevamente.'
+            });
+            throw error;
+        }
+    }
+
+    // Lee todos los archivos y responde SOLO con el código del arreglo de documentos.
+    const runClassification = async(promptAttachments)=>{
+        const files = promptAttachments.map(attachment => attachment.file).filter(Boolean);
+        const controller = new AbortController();
+        abortRef.current = controller;
+        setDisable(true);
+        setWaitingFirstToken(true);
+        const responseMessageId = `ai-${Date.now()}-${Math.random()}`;
+        addMessage({
+            message_id: responseMessageId,
+            text: '',
+            user_id: 0,
+            user_name: 'Asistente AI',
+            markdown: true,
+            streaming: true
+        });
+        const patchResponse = patch => setChat(previous => previous.map(message =>
+            message.message_id === responseMessageId ? { ...message, ...patch } : message
+        ));
+        try {
+            const { documents, errors } = await classifyDocuments({
+                files,
+                companyId: appInfo.company_id,
+                signal: controller.signal
+            });
+            // Solo los documentos listos salen como JSON; todo lo que no funcionó
+            // (tipo sin soporte, falta de datos, errores) se explica como texto.
+            const presented = presentDocuments(documents, errors);
+            patchResponse({
+                text: presented.text,
+                documentQuestions: presented.pending,
+                streaming: false
+            });
+        } catch (error) {
+            if (controller.signal.aborted || error?.name === 'AbortError') {
+                patchResponse({ streaming: false, aborted: true });
+                return;
+            }
+            patchResponse({
+                text: `No pude clasificar los documentos: ${error.message || 'error inesperado.'}`,
+                streaming: false
+            });
+            addNotification?.({
+                title: 'Error al clasificar documentos',
+                type: 'error',
+                description: error.message || 'No fue posible clasificar los documentos.'
             });
         } finally {
             abortRef.current = undefined;
@@ -472,6 +620,21 @@ export function ChatAi({visible}){
             }
             return;
         }
+        const isClassifier = selectedAgentId === AI_AGENTS.DOCUMENT_CLASSIFIER;
+        // Archivos añadidos con el clasificador y enviados a otro agente: se leen primero.
+        const deferredAttachments = readyAttachments.filter(element => element.deferred && element.file);
+        if (!isClassifier && deferredAttachments.length) {
+            deferredAttachments.forEach(readAttachmentFile);
+            return;
+        }
+        if (isClassifier && !readyAttachments.some(element => element.file)) {
+            addNotification?.({
+                title: 'Adjunta un documento',
+                type: 'warning',
+                description: 'El clasificador necesita al menos un archivo (PDF, imagen, CSV o Markdown).'
+            });
+            return;
+        }
         const prompt = searchVal.trim() || ATTACHMENTS_ONLY_PROMPT;
         const priorChat = chat;
         const promptAttachments = readyAttachments;
@@ -491,6 +654,10 @@ export function ChatAi({visible}){
         setAttached([]);
         setSearchVal('');
         scrollToBottom();
+        if (isClassifier) {
+            await runClassification(promptAttachments);
+            return;
+        }
         await runPrompt(prompt, priorChat, promptAttachments);
     }
 
@@ -516,6 +683,12 @@ export function ChatAi({visible}){
     // Envía el archivo al lector de documentos; el resultado (o el error) queda
     // en la propia tarjeta para poder reintentar sin volver a elegir el archivo.
     const readAttachmentFile = async attachment => {
+        // El clasificador lee los archivos al enviar (todos juntos); no hay extracción previa.
+        if (selectedAgentId === AI_AGENTS.DOCUMENT_CLASSIFIER) {
+            patchAttachment(attachment.id, { status:'ready', content:null, deferred:true });
+            setAttachmentAnnouncement(`${attachment.label} listo.`);
+            return;
+        }
         uploadControllersRef.current.get(attachment.id)?.abort();
         const controller = new AbortController();
         uploadControllersRef.current.set(attachment.id, controller);
@@ -980,6 +1153,7 @@ export function ChatAi({visible}){
                                 info={element}
                                 key={element.message_id || index}
                                 onRetry={(element.error || element.aborted)? retryLastPrompt:undefined}
+                                onAnswerDocument={handleAnswerDocument}
                             />
                         ))}
                         {(toolActivities.length > 0 || waitingFirstToken) && (

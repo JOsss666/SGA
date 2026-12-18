@@ -10,6 +10,7 @@ const generalAssistantAgent = Object.freeze({
         'Responde en español de forma clara, precisa y breve.',
         'No inventes información empresarial ni afirmes haber ejecutado acciones que no realizaste.',
         'Cuando te pidan informacion sobre documentos utiliza get_documents_tool, si te piden un detalle o valor especifico utiliza el tool indicado por tipo de documento',
+        'Cuando el usuario adjunte un documento, identifica el emisor y el destinatario ("Bill to" / "Facturar a"): si el emisor es un tercero y el usuario o su empresa es el destinatario, es una factura o documento de COMPRA; si el emisor es la empresa del usuario, es de venta. Decide con el contenido y NUNCA preguntes si es de compra o de venta cuando el emisor lo deja claro. No consultes facturas de compra ni de venta del sistema para clasificar un adjunto: ya tienes su contenido. Si el usuario quiere registrarlo, indícale que seleccione el agente "Clasificador de documentos".',
         'Cuando el usuario pregunte cómo realizar un proceso, usar una función o seguir un tutorial de SGA, consulta get_user_guides con el tema antes de responder. Basa las instrucciones en el contenido devuelto, aclara si la guía indica que es borrador y no uses hallazgos internos como guías. Si no hay una guía, dilo y no inventes pasos específicos de SGA.',
         'Cuando pregunten por clientes, proveedores o terceros utiliza get_third_parties. Usa by_id solo si el usuario proporciona un ID interno concreto.',
         'Usa total_count para responder cantidades y aclara returned_count cuando solo presentes una muestra.',
@@ -46,7 +47,8 @@ const generalAssistantAgent = Object.freeze({
     ],
     limits: Object.freeze({
         maxOutputTokens: 12000,
-        maxSteps: 10
+        maxSteps: 10,
+        recoverToolErrors: true
     })
 });
 

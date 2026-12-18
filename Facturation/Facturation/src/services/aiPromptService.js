@@ -7,7 +7,8 @@ export const AI_DESTINATIONS = Object.freeze({
 
 export const AI_AGENTS = Object.freeze({
     GENERAL_ASSISTANT: 'general-assistant',
-    DOCUMENT_READER: 'document-reader'
+    DOCUMENT_READER: 'document-reader',
+    DOCUMENT_CLASSIFIER: 'document-classifier'
 });
 
 export class AiRequestError extends Error {
@@ -188,6 +189,61 @@ export async function readDocument({ file, companyId, signal }) {
 
     const data = await parseResponse(response);
     return data?.data ?? null;
+}
+
+/**
+ * Envía uno o varios archivos al clasificador: devuelve { documents, errors }.
+ * documents = [{documentType, status, data, notes, source_file}]; errors = archivos
+ * que no se pudieron procesar [{source_file, message}].
+ */
+export async function classifyDocuments({ files, companyId, signal }) {
+    if (!files?.length) {
+        throw new AiRequestError('Debes seleccionar al menos un archivo.', { code: 'DOCUMENT_REQUIRED' });
+    }
+    const body = new FormData();
+    files.forEach(file => body.append('documents', file));
+
+    const response = await fetch(`${urlSer}/api/system-ai/v1/documents/classify`, {
+        method: 'POST',
+        credentials: 'include',
+        signal,
+        headers: {
+            'Accept': 'application/json',
+            ...(companyId != null ? { 'X-SGA-Company-Id': String(companyId) } : {})
+        },
+        body
+    });
+
+    const data = await parseResponse(response);
+    return {
+        documents: Array.isArray(data?.data?.documents) ? data.data.documents : [],
+        errors: Array.isArray(data?.data?.errors) ? data.data.errors : []
+    };
+}
+
+/**
+ * Continúa un documento con las respuestas del usuario a las preguntas
+ * pendientes (tienda, centro de costo…). No vuelve a leer el archivo.
+ */
+export async function answerDocumentQuestions({ item, answers, companyId, signal }) {
+    const response = await fetch(`${urlSer}/api/system-ai/v1/documents/classify/answer`, {
+        method: 'POST',
+        credentials: 'include',
+        signal,
+        headers: {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json',
+            ...(companyId != null ? { 'X-SGA-Company-Id': String(companyId) } : {})
+        },
+        body: JSON.stringify({
+            documentType: item.documentType,
+            source_file: item.source_file,
+            resume: item.resume,
+            answers
+        })
+    });
+    const data = await parseResponse(response);
+    return data?.data?.document ?? null;
 }
 
 export async function streamAgentPrompt({

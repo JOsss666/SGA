@@ -5,9 +5,10 @@ import { TextMessage } from './ChatBubbleTypes/TextMessage';
 import { VoiceMessage } from './ChatBubbleTypes/VoiceMessage';
 import { LinkPreviewMessage } from './ChatBubbleTypes/LinkPreviewMessage';
 import { AttachmentCard } from './ChatAiComponents/AttachmentCard';
+import { DocumentQuestions } from './ChatAiComponents/DocumentQuestions';
 import './ChatMessage.css'
 
-export function ChatMessage({info,onRetry}){
+export function ChatMessage({info,onRetry,onAnswerDocument}){
 
     const {userInfo} = useAppInfo();
     const {addNotification} = useNotifications();
@@ -48,6 +49,9 @@ export function ChatMessage({info,onRetry}){
                     />
                 )}
             </div>
+            {Array.isArray(info.documentQuestions) && onAnswerDocument && info.documentQuestions.map((item, index) => (
+                <DocumentQuestions key={`${item.source_file}-${index}`} item={item} onSubmit={onAnswerDocument}/>
+            ))}
             {(info.aborted || info.error) && (
                 <div className="messageState">
                     <span>
