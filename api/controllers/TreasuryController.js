@@ -1,5 +1,6 @@
 import { getCustomerAdvances, getCompanyAdvances } from "../services/customerAdvanceService.js";
 import utilsController from "./utilsController.js";
+import cashExitService from "../services/cashExitService.js";
 import { useDataBase } from "../app.js";
 import documentController from "./DocumentController.js";
 
@@ -24,6 +25,19 @@ treasuryController.getCompanyAdvances = async (req, res) => {
         res.status(error.statusCode ?? 500).json({ status: 'Error', message: error.message });
     }
 };
+
+treasuryController.newExitReceipt = async (req, res) => {
+    try {
+        const info = await utilsController.readJsonBody(req);
+        const result = await cashExitService.register(info);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(result));
+    } catch (error) {
+        console.error("Error al crear recibo de egreso:", error);
+        res.writeHead(error.statusCode ?? 500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ status: "Error", message: error.message }));
+    }
+}
 
 treasuryController.getThirdPartyPortfolio = (req,res)=>{
     let data = '';

@@ -13,8 +13,6 @@ export function SearchinList({
     canClear,
     defaultValue = {},
     value,
-    multiple = false,
-    keepOpenOnMultiple = false,
     disabledPlaceholder
 }){
     
@@ -58,22 +56,8 @@ export function SearchinList({
     const handleSelect = (element) => {
         const optionValue = element.value !== undefined ? element.value : element.text;
 
-        if (multiple) {
-            const selectedValues = Array.isArray(value) ? value.map(String) : [];
-            const nextValues = selectedValues.includes(String(optionValue))
-                ? selectedValues.filter(selected => selected !== String(optionValue))
-                : [...selectedValues, String(optionValue)];
-            if (action) action(nextValues);
-            setSearchValue('');
-            // Los filtros con selección múltiple pueden seguir agregándose sin
-            // obligar a abrir el listado después de cada elección.
-            setVisibleList(keepOpenOnMultiple);
-            setFocusedIndex(-1);
-            return;
-        }
-
         if(!noActVal){
-            setInputValue(element.selectedText ?? element.text);
+            setInputValue(element.text);
             setSearchValue('');
             setSelectedOption(optionValue);
         }
@@ -89,7 +73,7 @@ export function SearchinList({
         setSearchValue('');
         setInputValue('');
         setSelectedOption('');
-        if(action && !noActVal) action(multiple ? [] : '');
+        if(action && !noActVal) action('');
     };
 
     const handleKeyDown = (e) => {
@@ -113,15 +97,6 @@ export function SearchinList({
 
     useEffect(()=>{
         if(noActVal) return;
-
-        if (multiple) {
-            const selectedValues = Array.isArray(value) ? value.map(String) : [];
-            const selectedLabels = list
-                .filter(element => selectedValues.includes(String(element.value !== undefined ? element.value : element.text)))
-                .map(element => element.text);
-            setInputValue(selectedLabels.join(', '));
-            return;
-        }
 
         const isControlled = value !== undefined;
         const selectedValue = isControlled
@@ -158,13 +133,14 @@ export function SearchinList({
 
         // Fallback de texto cuando la opción no está en la lista (lista aún sin cargar
         // o filtrada por accesos): se usa el texto explícito de defaultValue o, si el
-        // value es el propio registro, su nombre/etiqueta.
+        // value es el propio registro, su nombre/etiqueta. Así, en edición, el campo no
+        // se ve vacío cuando la opción no aparece en la lista.
         const fallbackText = (selectedValue && typeof selectedValue === 'object')
             ? (selectedValue.text ?? selectedValue.name ?? selectedValue.label ?? '')
             : '';
 
         setInputValue(selectedElement?.text ?? defaultValue.text ?? fallbackText);
-    }, [value, selectedOption, defaultValue.value, defaultValue.text, list, noActVal, multiple]);
+    }, [value, selectedOption, defaultValue.value, defaultValue.text, list, noActVal]);
 
     return(
         <div className="FacturationSearchinList" onClick={()=>{

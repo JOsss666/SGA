@@ -35,7 +35,7 @@ export function StoreDetail(){
     // Functions
 
     const navigateToCellar = (path)=>{
-        navigate(`/SGA_management/${params.company_key}/${params.user_key}/myBussines/Units/${params.store_id}/${path}`)
+        navigate(`/SGA_treasury/${params.company_key}/${params.user_key}/myBussines/Units/${params.store_id}/${path}`)
     }
 
     const getStoreInfo = async()=>{

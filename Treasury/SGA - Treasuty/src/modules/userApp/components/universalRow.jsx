@@ -14,9 +14,13 @@ function UniversalRowComponent({
     info = {},
     columns = [],
     renderers = {},
-    index = 0
+    index = 0,
+    onRowClick,
+    getRowClassName
 }) {
     const visibleColumns = columns.filter((column) => column.visible !== false);
+    const clickable = typeof onRowClick === 'function';
+    const extraClassName = typeof getRowClassName === 'function' ? (getRowClassName(info) ?? '') : '';
 
     const cellDictionary = {
         col1: ({ value }) => <span>{formatCellValue(value)}</span>,
@@ -32,11 +36,12 @@ function UniversalRowComponent({
 
     return (
         <div
-            className={`universalRow${selected ? ' selected' : ''}${disabled ? ' disabled' : ''}`}
+            className={`universalRow${selected ? ' selected' : ''}${disabled ? ' disabled' : ''}${clickable ? ' clickable' : ''}${extraClassName ? ` ${extraClassName}` : ''}`}
             role="row"
             aria-rowindex={index + 2}
             aria-selected={selected}
             aria-disabled={disabled}
+            onClick={clickable && !disabled ? () => onRowClick(info) : undefined}
         >
             {visibleColumns.map((column) => {
                 const Renderer = cellDictionary[column.key] ?? cellDictionary.default;

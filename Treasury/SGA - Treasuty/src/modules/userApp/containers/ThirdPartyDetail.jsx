@@ -11,6 +11,9 @@ import { postInfo } from '../../../utils/functions'
 import { useParams } from 'react-router-dom'
 import { useAppInfo } from '../../../context/context'
 import { LoadingSpace } from './LoadingSpace'
+import { RetentionsInfo } from './ThirdPartiesDetailsSections/RetentionsInfo'
+import { AttachedDocuments } from './ThirdPartiesDetailsSections/AttachedDocuments'
+import { PortalUsers } from './ThirdPartiesDetailsSections/PortalUsers'
 import { TaxInfo } from './ThirdPartiesDetailsSections/TaxInfo'
 import { PathLocation } from '../components/PathLocation'
 
@@ -31,7 +34,10 @@ export function ThirdPartyDetail(){
         "Información Comercial",
         "Infrmación Tributaria",
         "Estadisticas",
-        "Actividad"
+        "Actividad",
+        "Retenciones",
+        "Documentos adjuntos",
+        "Usuarios del portal"
     ]
 
     const dictionaryWords = {
@@ -112,7 +118,16 @@ export function ThirdPartyDetail(){
                                 <ComercialInfo info={thirdPartyInfo} reloadFun={getThirdPartyInfo}/>
                             )}
                             {!loading && actualSection == 2 && (
-                                <TaxInfo info={thirdPartyInfo}/>
+                                <TaxInfo info={thirdPartyInfo} reloadFun={getThirdPartyInfo}/>
+                            )}
+                            {!loading && thirdPartyInfo?.id != null && actualSection == 5 && (
+                                <RetentionsInfo info={thirdPartyInfo} reloadFun={getThirdPartyInfo}/>
+                            )}
+                            {!loading && thirdPartyInfo?.id != null && actualSection == 6 && (
+                                <AttachedDocuments info={thirdPartyInfo} reloadFun={getThirdPartyInfo}/>
+                            )}
+                            {!loading && thirdPartyInfo?.id != null && actualSection == 7 && (
+                                <PortalUsers info={thirdPartyInfo}/>
                             )}
                             {loading && (
                                 <LoadingSpace title={'Cargando información del tercero'} description={'Esto no debe tardar mucho...'}/>

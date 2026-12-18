@@ -3,6 +3,7 @@ import { useAppInfo } from '../../../../../context/context';
 import { moneyFormat, postInfo } from '../../../../../utils/functions';
 import { LoadingAppDataPage } from '../../LoadingAppDataPage';
 import './InvoiceVisualRepresentation.css';
+import { buildPresetPreviewLines } from '../../../components/presetPreviewLines';
 
 const formatInvoiceDate = (value) => {
     if (!value) return '--';
@@ -42,13 +43,41 @@ export function InvoiceVisualRepresentation({id}) {
                 const documentResponse = await postInfo('/getDocuments', {
                     company_id: appInfo.company_id,
                     id,
-                    allowedTypes: ['Sell Invoice']
+                    allowedTypes: ['Sell Invoice','Institutional Sell Invoice']
                 });
                 const invoice = documentResponse?.[0] ? documentResponse[1]?.[0] : undefined;
 
                 if (!invoice) throw new Error('No fue posible encontrar la factura de venta.');
                 if (!active) return;
                 setDocInfo(invoice);
+
+                let specialConfig = invoice.specialConfig ?? {};
+                if (typeof specialConfig === 'string') {
+                    try {
+                        specialConfig = JSON.parse(specialConfig);
+                    } catch {
+                        specialConfig = {};
+                    }
+                }
+                const sourceDocumentIds = Array.isArray(specialConfig.source_document_ids)
+                    ? [...new Set(specialConfig.source_document_ids.map(String))]
+                    : [];
+                const hasInvoiceInstance = invoice.instance_id != null && invoice.instance_id !== '';
+                const ordersPromise = sourceDocumentIds.length > 0
+                    ? postInfo('/getDocuments', {
+                        company_id: appInfo.company_id,
+                        allowedIds: sourceDocumentIds,
+                        allowedTypes: ['Client Order', 'Facturation Order']
+                    })
+                    : hasInvoiceInstance
+                        ? postInfo('/getDocuments', {
+                            company_id: appInfo.company_id,
+                            instance_id: invoice.instance_id,
+                            thirdParty_id: invoice.thirdParty_id,
+                            status: 'active',
+                            allowedTypes: ['Client Order', 'Facturation Order']
+                        })
+                        : Promise.resolve([true, []]);
 
                 const [thirdPartyResponse, paymentResponse, electronicResponse, ordersResponse] = await Promise.all([
                     postInfo('/getThirdParties', {
@@ -63,16 +92,19 @@ export function InvoiceVisualRepresentation({id}) {
                         company_id: appInfo.company_id,
                         doc_id: invoice.id
                     }),
-                    postInfo('/getDocuments', {
-                        company_id: appInfo.company_id,
-                        instance_id: invoice.instance_id,
-                        thirdParty_id: invoice.thirdParty_id,
-                        status: 'active',
-                        allowedTypes: ['Client Order']
-                    })
+                    ordersPromise
                 ]);
 
-                const clientOrders = ordersResponse?.[0] ? ordersResponse[1] : [];
+                let clientOrders = ordersResponse?.[0] ? ordersResponse[1] : [];
+                if (sourceDocumentIds.length === 0 && invoice.created_at) {
+                    const invoiceCreatedAt = new Date(invoice.created_at).getTime();
+                    if (Number.isFinite(invoiceCreatedAt)) {
+                        clientOrders = clientOrders.filter(order => {
+                            const orderCreatedAt = new Date(order.created_at).getTime();
+                            return Number.isFinite(orderCreatedAt) && orderCreatedAt <= invoiceCreatedAt;
+                        });
+                    }
+                }
                 const serviceResponses = await Promise.all(
                     clientOrders.map((order) => postInfo('/getServiceMovements', {
                         company_id: appInfo.company_id,
@@ -84,7 +116,30 @@ export function InvoiceVisualRepresentation({id}) {
                 setThirdPartyInfo(thirdPartyResponse?.[0] ? thirdPartyResponse[1]?.[0] ?? {} : {});
                 setPayments(paymentResponse?.[0] ? paymentResponse[1] ?? [] : []);
                 setElectronicInfo(electronicResponse?.[0] ? electronicResponse[1]?.[0] ?? {} : {});
-                setItems(serviceResponses.flatMap((response) => response?.[0] ? response[1] ?? [] : []));
+                let orderItems = serviceResponses.map((response) => response?.[0] ? response[1] ?? [] : []);
+                if (clientOrders.length === 0 && Array.isArray(specialConfig.invoice_items)) {
+                    orderItems = [specialConfig.invoice_items];
+                }
+
+                // La factura creada por presets se muestra igual. Si la consulta falla quedan los ítems.
+                if (specialConfig.content_view === 'presets') {
+                    orderItems = await Promise.all(clientOrders.map(async (order, index) => {
+                        try {
+                            const presetResponse = await postInfo('/inventory/getDocumentPresets', {
+                                company_id: appInfo.company_id,
+                                doc_id: order.id
+                            });
+                            return presetResponse?.status === 'OK'
+                                ? buildPresetPreviewLines(presetResponse.data, orderItems[index])
+                                : orderItems[index];
+                        } catch (presetError) {
+                            console.error('No fue posible consultar los presets de la orden:', presetError);
+                            return orderItems[index];
+                        }
+                    }));
+                    if (!active) return;
+                }
+                setItems(orderItems.flat());
             } catch (loadError) {
                 if (active) setError(loadError.message || 'No fue posible cargar la factura.');
             } finally {

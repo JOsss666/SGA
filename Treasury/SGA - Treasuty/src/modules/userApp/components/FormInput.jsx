@@ -1,9 +1,10 @@
-import { useRef } from 'react'
+import { useId, useRef } from 'react'
 import './FormInput.css'
 import { moneyFormat } from '../../../utils/functions';
 
-export function FormInput({action,title,defaultValue,placeholder,children,type,disabled,textArea,value,moneyF,min,max,required,step,onSubmit,hideLabel=false,readOnly=false,onFocus,onClick,ariaLabel}){
+export function FormInput({action,title,defaultValue,placeholder,children,type,disabled,textArea,value,moneyF,min,max,required,step,onSubmit,autoComplete,minLength}){
 
+    const inputId = useId();
     const inRef = useRef();
     const moneyFspan = useRef();
 
@@ -20,7 +21,7 @@ export function FormInput({action,title,defaultValue,placeholder,children,type,d
 
     return(
         <div className="FacturationFormInput">
-            {!hideLabel && <label htmlFor="">{title}</label>}
+            <label htmlFor={inputId}>{title}</label>
             <div className="inputContainer">
                 {moneyF && (
                     <span onClick={()=>{
@@ -29,6 +30,9 @@ export function FormInput({action,title,defaultValue,placeholder,children,type,d
                 )}
                 {!textArea && (
                     <input
+                        id={inputId}
+                        autoComplete={autoComplete}
+                        minLength={minLength}
                         required={required != undefined? required:true}
                         step={step}
                         min={min}
@@ -37,11 +41,7 @@ export function FormInput({action,title,defaultValue,placeholder,children,type,d
                         value={value !== undefined ? value : undefined}
                         defaultValue={value === undefined ? defaultValue : undefined}
                         onChange={(event)=>action?.(event.target.value)}
-                        onFocus={onFocus}
-                        onClick={onClick}
                         disabled={disabled}
-                        readOnly={readOnly}
-                        aria-label={ariaLabel}
                         onKeyDown={handleKeyDown}
                         type={type}
                         placeholder={placeholder}
@@ -49,6 +49,7 @@ export function FormInput({action,title,defaultValue,placeholder,children,type,d
                 )}
                 {textArea && (
                     <textarea
+                        id={inputId}
                         value={value !== undefined ? value : undefined}
                         defaultValue={value === undefined ? defaultValue : undefined}
                         onChange={(event)=>action?.(event.target.value)}

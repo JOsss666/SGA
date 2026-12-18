@@ -9,6 +9,7 @@ import { PathLocation } from "../../components/PathLocation";
 import { SearchBar } from "../../components/SearchBar";
 import { SelectOptions } from "../../components/SelectOptions";
 import { TableReport } from "../TableReport";
+import { TableReportTransactions } from "../tableReportTransactions";
 import "./ReportDocuments.css";
 import { LoadingSpace } from "../LoadingSpace";
 import { ButtonDownload } from "../../components/ButtonDownload";
@@ -29,6 +30,7 @@ export function ReportDocuments({ type }) {
         'Purchase Document': "Documentos de Compra",
         'Inventory Consume': "Consumos de inventario",
         'Sell Invoice': "Facturas de venta",
+        'Institutional Sell Invoice': "Facturas de venta institucionales",
         TR: "Transacciónes",
         TR_details: "Detalles de la Transacción",
     };
@@ -74,6 +76,7 @@ export function ReportDocuments({ type }) {
         'Client Order': columnsOc,
         'Purchase Document': columnsDc,
         'Sell Invoice': columnsSellInvoice,
+        'Institutional Sell Invoice': columnsSellInvoice,
         'Inventory Consume': columnsDc,
         TR: columsTr,
         TR_details: columsTr_details,
@@ -213,7 +216,11 @@ export function ReportDocuments({ type }) {
 
             <div className="SpaceReport" id="SpaceReport">
 
-                {!loading && (
+                {type === 'TR' && (
+                    <TableReportTransactions info={tableData} loading={loading} />
+                )}
+
+                {type !== 'TR' && !loading && (
                     <TableReport
                         columns={settingsReport.columns}
                         info={tableData}
@@ -223,7 +230,7 @@ export function ReportDocuments({ type }) {
                     />
                 )}
 
-                {loading && (
+                {type !== 'TR' && loading && (
                     <LoadingSpace
                         title={"Cargando información"}
                         description={"Esto no debe tardar mucho..."}

@@ -403,7 +403,9 @@ utilsController.getDocumentPaidAmount = (info) => {
     };
 
     utilsController.shouldRegisterCashMovement = (info, detail) => {
-        const cashBoxTypes = ["Cash Recipt", "Sell Invoice"];
+        const cashBoxTypes = ["Cash Recipt", "Sell Invoice", "Exit Recipt"];
+        // Los documentos de tesorería pueden no pasar por una caja POS.
+        if (info.cash_box_optional === true && !detail.shift_id) return false;
         return cashBoxTypes.includes(info.doc_type)
             && detail.type === "payment"
             && detail.for_wallet !== true
@@ -682,6 +684,48 @@ utilsController.applyPortfolioPayments = async (info, payedBills, creationDocume
         payments,
         description: "Pagos de cartera aplicados correctamente."
     };
+};
+
+// Abonos a proveedores: mismo registro en portfolio_payments, contra accounts_payable.
+utilsController.applyPayablePayments = async (info, payedBills, creationDocumentId, { client }) => {
+    for (const bill of [...payedBills].sort((a, b) => Number(a.id) - Number(b.id))) {
+        const paymentUnits = moneyUnits(bill.paid_value);
+        const paymentValue = moneyText(paymentUnits);
+        const account = (await client.query(`
+            SELECT id, total, paid_amount, document_id
+            FROM "Treasury".accounts_payable
+            WHERE id = $1 AND company_id = $2 AND "thirdParty_id" = $3
+            FOR UPDATE;
+        `, [bill.id, info.company_id, info.thirdParty_id])).rows[0];
+
+        if (!account) throw new Error(`No existe la cuenta por pagar #${bill.id}.`);
+        if (bill.document_id != null && String(bill.document_id) !== String(account.document_id)) {
+            throw new Error("El documento no corresponde a la cuenta por pagar.");
+        }
+
+        const pendingUnits = moneyUnits(account.total) - moneyUnits(account.paid_amount);
+        if (paymentUnits > pendingUnits) {
+            throw new Error(`El pago ${paymentValue} supera el saldo pendiente ${moneyText(pendingUnits)} de la cuenta #${bill.id}.`);
+        }
+
+        await client.query(`
+            INSERT INTO "Treasury".portfolio_payments(
+                company_id, store_id, "thirdParty_id", document_id, instance_id, paid_value, "creationDocument_id")
+            VALUES ($1, $2, $3, $4, $5, $6, $7);
+        `, [info.company_id, info.store_id, info.thirdParty_id, account.document_id,
+            bill.instance_id, paymentValue, creationDocumentId]);
+
+        await client.query(`
+            UPDATE "Treasury".accounts_payable
+            SET paid_amount = paid_amount + $2, updated_at = CURRENT_TIMESTAMP
+            WHERE id = $1 AND company_id = $3 AND "thirdParty_id" = $4;
+        `, [bill.id, paymentValue, info.company_id, info.thirdParty_id]);
+
+        await client.query(`UPDATE "Ecosystem".documents
+            SET paid_amount = paid_amount + $1
+            WHERE id = $2 AND company_id = $3 AND "thirdParty_id" = $4`,
+        [paymentValue, account.document_id, info.company_id, info.thirdParty_id]);
+    }
 };
 
 export default utilsController;

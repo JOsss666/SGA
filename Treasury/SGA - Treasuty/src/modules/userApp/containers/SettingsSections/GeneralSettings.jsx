@@ -13,7 +13,7 @@ export function GeneralSettings(){
         {text:'Información personal',path:'info',value:userInfo.user_name,type:'functionality',icon:<i className="fa-solid fa-circle-info"/>},
         {text:'Actualización de software',path:'SoftwareUpdate',value:
             `${appConfig.system.software["version-name"]}    V_${appConfig.system.software["version"]}`,
-            type:'system',icon:<i class="fa-solid fa-code"/>},
+            type:'system',icon:<i className="fa-solid fa-code"/>},
         {text:'Almacenamiento en la nube',path:'cloudStorage',value:'',type:'functionality',icon:<i className="fa-solid fa-cloud"/>}
     ]
 

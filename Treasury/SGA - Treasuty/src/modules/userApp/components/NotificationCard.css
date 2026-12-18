@@ -127,6 +127,8 @@
     font-size: clamp(2.2px,2.2vh,30px);
     padding-top: 1vh;
     color: var(--descriptionText);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 
 

@@ -82,7 +82,7 @@ const FormNewAnalytics = ({ reloadFun }) => (
 
 export function Analytics2() {
     // Requirements
-    const { popInAlert } = useAlert();
+    const { popInAlert, popOutAlert } = useAlert();
     const [viewMode, setViewMode] = useState("grid");
     const navigate = useNavigate();
     const params = useParams();
@@ -93,7 +93,7 @@ export function Analytics2() {
     const [typeFilter,setTypeFilter] = useState('ninguno');
 
     const handleNew = () => {
-        popInAlert(<FormNewAnalytics reloadFun={loadCounts} />);
+        popInAlert(<FormNewAnalytics reloadFun={popOutAlert} />);
     };
 
  const filteredReports = useMemo(() => {

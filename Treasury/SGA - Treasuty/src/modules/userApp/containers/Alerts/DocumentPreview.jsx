@@ -7,6 +7,7 @@ import { ShareDocuments } from "./ShareDocument";
 import { ChatSpace } from "../ChatSpace";
 import { OpCard } from "../../components/OpCard";
 import { DocumentCard } from "../../components/DocumentCard";
+import { DocumentRender } from "./documents render/DocumentRender";
 import { SellInvoiceRender } from "./documents render/SellInvoiceRender";
 import { formatDate } from "../../../../utils/functions";
 import { PreviewLinkedDocument } from "./documents render/PreviewLinkedDocuments";
@@ -98,7 +99,9 @@ export function DocumentPreview({data}){
                 )}
             </header>
             <div className="spaceDoc">
-                <SellInvoiceRender id={info.doc_id}/>
+                {['Sell Invoice','Institutional Sell Invoice','Facturation Order','Purchase Order','Client Order','Cash Recipt','JSON Parametrization','Accounting Adjustment','Purchase Invoice'].includes(info.doc_type)
+                    ? <DocumentRender id={info.doc_id} docType={info.doc_type}/>
+                    : <SellInvoiceRender id={info.doc_id}/>}
             </div>
         </div>
     )

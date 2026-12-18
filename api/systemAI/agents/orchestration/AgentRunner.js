@@ -46,7 +46,7 @@ class AgentRunner {
         return [...(history || []), { role: 'user', content: input }];
     }
 
-    async executeToolCalls({ result, messages, toolsByFunctionName, context, onToolCall, onToolResult }) {
+    async executeToolCalls({ result, messages, toolsByFunctionName, context, onToolCall, onToolResult, recoverToolErrors = false }) {
         messages.push(result.assistantMessage);
         for (const toolCall of result.toolCalls) {
             const tool = toolsByFunctionName.get(toolCall?.function?.name);
@@ -68,7 +68,16 @@ class AgentRunner {
             }
 
             await onToolCall?.({ name: toolCall.function.name, arguments: args });
-            const toolResult = await this.toolExecutor.execute({ tool, arguments: args, context });
+            let toolResult;
+            try {
+                toolResult = await this.toolExecutor.execute({ tool, arguments: args, context });
+            } catch (error) {
+                // Opt-in por agente: el modelo recibe el error y puede corregir la
+                // llamada en vez de abortar toda la ejecución. Los permisos se
+                // siguen respetando (la tool no se ejecutó).
+                if (!recoverToolErrors) throw error;
+                toolResult = { error: error?.message || 'La tool falló.', code: error?.code };
+            }
             await onToolResult?.({ name: toolCall.function.name, result: toolResult });
 
             messages.push({
@@ -129,7 +138,8 @@ class AgentRunner {
                 toolsByFunctionName,
                 context,
                 onToolCall,
-                onToolResult
+                onToolResult,
+                recoverToolErrors: agent.limits?.recoverToolErrors === true
             });
         }
 
@@ -205,7 +215,8 @@ class AgentRunner {
                 toolsByFunctionName,
                 context,
                 onToolCall,
-                onToolResult
+                onToolResult,
+                recoverToolErrors: agent.limits?.recoverToolErrors === true
             });
         }
 

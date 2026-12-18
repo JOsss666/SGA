@@ -11,6 +11,11 @@ import createSellInvoiceTool from './definitions/createSellInvoice.tool.js';
 import createCashReceiptTool from './definitions/createCashReceipt.tool.js';
 import getDocumentOptionsTool from './definitions/getDocumentOptions.tool.js';
 import getUserGuidesTool from './definitions/getUserGuides.tool.js';
+import getDocumentTemplateTool from './definitions/getDocumentTemplate.tool.js';
+import getCompanyDocumentDefaultsTool from './definitions/getCompanyDocumentDefaults.tool.js';
+import findThirdPartyTool from './definitions/findThirdParty.tool.js';
+import searchProductsTool from './definitions/searchProducts.tool.js';
+import searchReceivablesTool from './definitions/searchReceivables.tool.js';
 
 // Executors
 import executeSellInvoices from './executors/getFacturationSellInvoices.executor.js';
@@ -23,6 +28,11 @@ import executeCreateSellInvoice from './executors/createSellInvoice.executor.js'
 import executeCreateCashReceipt from './executors/createCashReceipt.executor.js';
 import executeGetDocumentOptions from './executors/getDocumentOptions.executor.js';
 import executeGetUserGuides from './executors/getUserGuides.executor.js';
+import executeGetDocumentTemplate from './executors/getDocumentTemplate.executor.js';
+import executeGetCompanyDocumentDefaults from './executors/getCompanyDocumentDefaults.executor.js';
+import executeFindThirdParty from './executors/findThirdParty.executor.js';
+import executeSearchProducts from './executors/searchProducts.executor.js';
+import executeSearchReceivables from './executors/searchReceivables.executor.js';
 
 const JSON_SCHEMA_TYPES = new Set(['object', 'array', 'string', 'integer', 'number', 'boolean', 'null']);
 
@@ -115,7 +125,12 @@ const toolRegistry = new ToolRegistry([
     {tool:getDocumentOptionsTool,execute:executeGetDocumentOptions},
     {tool:createSellInvoiceTool,execute:executeCreateSellInvoice},
     {tool:createCashReceiptTool,execute:executeCreateCashReceipt},
-    {tool:getUserGuidesTool,execute:executeGetUserGuides}
+    {tool:getUserGuidesTool,execute:executeGetUserGuides},
+    {tool:getDocumentTemplateTool,execute:executeGetDocumentTemplate},
+    {tool:getCompanyDocumentDefaultsTool,execute:executeGetCompanyDocumentDefaults},
+    {tool:findThirdPartyTool,execute:executeFindThirdParty},
+    {tool:searchProductsTool,execute:executeSearchProducts},
+    {tool:searchReceivablesTool,execute:executeSearchReceivables}
 ]);
 
 export { ToolRegistry };

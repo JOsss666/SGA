@@ -5,6 +5,7 @@ import http from 'http';
 import { setupRealtime } from './realTimeConnection.js';
 import electronicFacturationController from './controllers/electronicFacturationController.js';
 import { allowedOrigins } from './config/corsConfig.js';
+import { mediaProxy } from './middleware/mediaProxy.js';
 
 const app = express();
 const asignedPort  = process.env.PORT || 3000;
@@ -14,32 +15,16 @@ const server = http.createServer(app);
 // Esto permite que req.ip sea confiable para auditoría y rate limiting.
 app.set('trust proxy', 1);
 
+// Respaldo de medios para operadores que no llegan al CDN (MEDIA_PROXY_MODE).
+app.use('/media', mediaProxy());
+
 app.use(express.urlencoded({ extended: true }))
 
-const publicThirdPartyRoutes = new Set([
-    '/updateThirdPartyGeneralInfo',
-    '/updateThirdPartyComercialInfo',
-    '/updateThirdPartyTaxInfo',
-    '/updateThirdParty',
-    '/inventory/getThirdPartyProductAssociations',
-    '/inventory/updateThirdPartyProductAssociation',
-    '/inventory/updateThirdPartyProductTaxRelations',
-    '/inventory/createThirdPartyProductTaxRelation',
-    '/inventory/updateThirdPartyProductTaxRelation',
-    '/inventory/disableThirdPartyProductTaxRelation',
-    '/inventory/deleteThirdPartyProductTaxRelation',
-    '/inventory/getThirdPartyProductTaxRelations'
-]);
-
-app.use((req, res, next) => {
-    const isPublicThirdPartyRoute = publicThirdPartyRoutes.has(req.path);
-
-    cors({
-        origin: isPublicThirdPartyRoute ? '*' : allowedOrigins,
-        methods: ["GET", "POST"],
-        credentials: !isPublicThirdPartyRoute
-    })(req, res, next);
-});
+app.use(cors({
+    origin: allowedOrigins,
+    methods: ["GET", "POST"],
+    credentials: true
+}));
 app.use(routes);
 
 setupRealtime(server)

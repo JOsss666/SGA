@@ -68,3 +68,7 @@
     fill: var(--sectionTitle);
     transition: .3s;
 }
+.ButtonMenu.buttonMenuDisabled{
+    opacity: .45;
+    cursor: not-allowed;
+}

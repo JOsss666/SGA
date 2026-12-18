@@ -4,6 +4,7 @@ import Papa from 'papaparse';
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
+import domtoimage from "dom-to-image-more";
 import QRCode from 'qrcode';
 import JsBarcode from 'jsbarcode';
 import ExcelJS from 'exceljs';
@@ -21,6 +22,21 @@ export function translateTransactionType(type) {
     return transactionTypeDictionary[type] ?? type ?? '--';
 }
 
+const noAuthPostRoutes = new Set([
+    '/updateThirdPartyGeneralInfo',
+    '/updateThirdPartyComercialInfo',
+    '/updateThirdPartyTaxInfo',
+    '/updateThirdParty',
+    '/inventory/getThirdPartyProductAssociations',
+    '/inventory/updateThirdPartyProductAssociation',
+    '/inventory/updateThirdPartyProductTaxRelations',
+    '/inventory/createThirdPartyProductTaxRelation',
+    '/inventory/updateThirdPartyProductTaxRelation',
+    '/inventory/disableThirdPartyProductTaxRelation',
+    '/inventory/deleteThirdPartyProductTaxRelation',
+    '/inventory/getThirdPartyProductTaxRelations'
+]);
+
 export async function postInfo(route,informacion){
     console.log('Funcion post');
     return new Promise((resolve, reject) => {
@@ -28,19 +44,47 @@ export async function postInfo(route,informacion){
         const companyId = informacion && typeof informacion === 'object'
             ? informacion.company_id
             : undefined;
+        const isNoAuthRoute = noAuthPostRoutes.has(route);
         fetch(urlSer + route ,{
             method: 'POST',
-            credentials: 'include',
+            credentials: isNoAuthRoute ? 'omit' : 'include',
             headers: {
                 'Content-Type': 'application/json',
-                ...(companyId != null ? {'X-SGA-Company-Id': String(companyId)} : {})
+                ...(!isNoAuthRoute && companyId != null ? {'X-SGA-Company-Id': String(companyId)} : {})
             },
             body: JSON.stringify(informacion)
         })
         .then(response =>{
             if(response.ok == false){
-                return response.json().then(err => {
-                    reject(err);
+                return response.text().then(body => {
+                    let payload = body;
+                    try {
+                        payload = body ? JSON.parse(body) : {};
+                    } catch {
+                        payload = body;
+                    }
+
+                    const errorInfo = payload && typeof payload === 'object' && !Array.isArray(payload)
+                        ? payload
+                        : {};
+                    const nestedError = errorInfo.error;
+                    const message = [
+                        errorInfo.message,
+                        typeof nestedError === 'string' ? nestedError : nestedError?.message,
+                        errorInfo.detail,
+                        errorInfo.description,
+                        typeof payload === 'string' ? payload.trim() : ''
+                    ].find(value => typeof value === 'string' && value.trim());
+                    const requestError = new Error(
+                        message || `HTTP ${response.status} ${response.statusText}`.trim()
+                    );
+                    Object.assign(requestError, errorInfo, {
+                        ...(Array.isArray(payload) ? { errors: payload } : {}),
+                        responsePayload: payload,
+                        httpStatus: response.status,
+                        statusText: response.statusText
+                    });
+                    reject(requestError);
                 });
             }
             return response.json()
@@ -48,6 +92,7 @@ export async function postInfo(route,informacion){
         .then(data=>{
             resolve(data)
         })
+        .catch(error => reject(error));
     })
 }
 
@@ -391,7 +436,12 @@ export async function parseCashBoxeToXlsx(data,title) {
     // 5. Descarga
     const buffer = await workbook.xlsx.writeBuffer();
     const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-    saveAs(blob, `${name}_${new Date().getTime()}.xlsx`);
+    const fileName = String(title || 'Informe de cierre de caja')
+        .replace(/[<>:"\/\\|?*\u0000-\u001F]/g, '-')
+        .replace(/\s+/g, ' ')
+        .replace(/[. ]+$/g, '')
+        .trim() || 'Informe de cierre de caja';
+    saveAs(blob, `${fileName}.xlsx`);
 }
 
 // Descarga el informe de liquidaciones de caja por periodo (ej. mensual).
@@ -777,7 +827,7 @@ export async function uploadFileInChunks(file,setAdvancePercent){
         formData.append("totalChunks", totalChunks);
         formData.append("fileName", file.name);
 
-        const res = await fetch("http://localhost:3000/upload-chunk", {
+        const res = await fetch(`${urlSer}/upload-chunk`, {
         method: "POST",
         body: formData,
         });
@@ -787,7 +837,7 @@ export async function uploadFileInChunks(file,setAdvancePercent){
     }
 
     // Avisar al servidor que ya se subieron todos
-    const finalizeRes = await fetch("http://localhost:3000/merge-chunks", {
+    const finalizeRes = await fetch(`${urlSer}/merge-chunks`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ fileId, fileName: file.name }),
@@ -815,7 +865,17 @@ export async function getAttached(type,attached,paramsDB) {
         reportProcessInstanceHistorial:{path:'/process/getInstanceHistorial'},
         reportZjClicks:{path:'/zj852/getHistorialClicksControl'},
         reportZjServices:{path:'/zj852/getServiceMovements'},
-        reportZjClicksAudit:{path:'/zj852/getAuditClicksReport'}
+        reportZjClicksAudit:{path:'/zj852/getAuditClicksReport'},
+        // Mes en curso, igual que el periodo por defecto de SalesReport.
+        reportSales:{path:'/facturation/getMonthlySalesReport', params:()=>{
+            const today = new Date();
+            const end = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+            return {start_date:`${end.slice(0, 7)}-01`, end_date:end};
+        }},
+        // Este endpoint responde {status, summary} en lugar de [ok, data].
+        reportAdvances:{path:'/treasury/getCompanyAdvances', normalize:response => (
+            response?.status === 'OK' ? [true, response.summary] : [false]
+        )}
     };
 
     if (type !== 'report' && type !== 'analytics') return undefined;
@@ -823,10 +883,11 @@ export async function getAttached(type,attached,paramsDB) {
     const source = reportSources[attached];
     if (!source) throw new Error('El informe seleccionado no está disponible para adjuntar.');
 
-    const response = await postInfo(source.path, {
+    const rawResponse = await postInfo(source.path, {
         ...paramsDB,
-        ...source.params
+        ...(typeof source.params === 'function' ? source.params() : source.params)
     });
+    const response = source.normalize ? source.normalize(rawResponse) : rawResponse;
     if (!response?.[0]) {
         throw new Error('No se pudo cargar el informe seleccionado.');
     }
@@ -931,6 +992,10 @@ export const arrayToTree = (flatArray, rootIdValue = null) => {
 export async function newElectronicInvoide(info){
     let res = await postInfo('/electronicFacturation/invoice',info);
     return(res)
+}
+
+export async function newElectronicSellInvoiceReemision(info){
+    return await postInfo('/electronicFacturation/sellinvoiceReemision', info);
 }
 
 export async function newElectronicNote(info){
@@ -2271,8 +2336,78 @@ export async function scanDevices() {
     // Test clone Company:
     export async function cloneCompany(){
         let res = await postInfo('/companies/clone-configuration', {
-            source_company_id: 5,
-            target_company_id: 6,
+            source_company_id: 1,
+            target_company_id: 7,
         });
         console.log('|||||||||||||||||||||||| REspuesta clonación: ',res);
     }
+
+// Diccionario de nombres legibles (ES) por tipo de documento. Centralizado aquí para
+// no duplicarlo en cada vista. Para documentos parametrizados (JSON Parametrization)
+// el nombre real es el de la plantilla, así que se prefiere el `name` del documento.
+export const documentTypeNames = {
+    "Sell Invoice": "Factura de Venta",
+    "Institutional Sell Invoice": "Factura de venta institucional",
+    "Purchase Invoice": "Factura de Compra",
+    "Cash Recipt": "Recibo de Caja",
+    "Exit Recipt": "Recibo de Egreso",
+    "Accounting Recipt": "Comprobante Contable",
+    "Debit Note": "Nota Débito",
+    "Credit Note": "Nota Crédito",
+    "Beginning Balance": "Saldo Inicial",
+    "Price Recipt": "Recibo de Precio",
+    "Sales Order": "Orden de Venta",
+    "Product Shipment": "Envío de Producto",
+    "Sales Returns": "Devolución de Venta",
+    "Inventory Booking": "Registro de Inventario",
+    "Inventory Transfer": "Transferencia de Inventario",
+    "Inventory Entry": "Entrada de Inventario",
+    "Inventory Out": "Salida de Inventario",
+    "Inventory Return": "Devolución de Inventario",
+    "Inventory Donation": "Donación de Inventario",
+    "Inventory Loss": "Pérdida de Inventario",
+    "Inventory Consume": "Consumo de Inventario",
+    "Production Order": "Orden de Producción",
+    "Client Order": "Orden de Cliente",
+    "Purchase Document": "Documento de Compra",
+    "Transaction": "Transacción",
+    "Portfolio Adjustment": "Ajuste de Cartera",
+    "Bank Deposit": "Depósito Bancario",
+    "Purchase Order": "Orden de Compra",
+    "Sales Quotation": "Cotización de Venta",
+    "Inventory Adjustment": "Ajuste de Inventario",
+    "Cost Transfer": "Transferencia de Costos",
+    "Payroll Voucher": "Comprobante de Nómina",
+    "Payroll Provision": "Provisión de Nómina",
+    "Payroll Adjustment": "Ajuste de Nómina",
+    "Amortization": "Amortización",
+    "Depreciation": "Depreciación",
+    "NIIF Adjustment": "Ajuste NIIF",
+    "Equivalent Purchase Document": "Documento Equivalente de Compra",
+    "Machine use": "Uso de Máquina",
+    "ThirdParty Delegation": "Delegación a Tercero",
+    "JSON Parametrization": "Documento Parametrizado"
+};
+
+// Devuelve el nombre legible de un tipo de documento. Para JSON Parametrization
+// prefiere el nombre de la plantilla (name) si está disponible.
+export function documentTypeName(docType, name) {
+    if (docType === 'JSON Parametrization' && name) return name;
+    return documentTypeNames[docType] ?? docType ?? '';
+}
+
+
+export async function registerFacturationCredentials(){
+    let res = await postInfo('/electronicFacturation/providerCredentials',{
+        "company_id": 7,
+        "provider": "factus",
+        "environment": "production",
+        "api_url": "https://api.factus.com.co",
+        "client_id": "a2cd5763-2624-41d6-8dab-d259e3da0c6d",
+        "client_secret": "2NILBYpXsXGnmIqWu9g82dhe6dPpzYeLXQjoXWz2",
+        "username": "cmurillo.nvc@gmail.com",
+        "password": "4kOjF9AP",
+        "status": "active"
+    })
+    return(res)
+}

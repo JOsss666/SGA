@@ -16,6 +16,7 @@ export function AgentsSelector({
     value,
     onChange,
     onSelect,
+    showChevron = false,
     disabled = false,
     popup = false,
     query = ''
@@ -77,11 +78,11 @@ export function AgentsSelector({
                 onClick={() => setVisible(previous => !previous)}
                 onKeyDown={handleTriggerKeyDown}
             >
-                <i className="bi bi-sliders" aria-hidden="true"/>
                 {selectedOption && (
                     <>
-                        <span>{selectedOption.text}</span>
                         <span className="agentsSelectorIcon">{selectedOption.children}</span>
+                        <span className="agentsSelectorTriggerText">{selectedOption.text}</span>
+                        {showChevron && <i className="fa-solid fa-chevron-down agentsSelectorChevron" aria-hidden="true"/>}
                     </>
                 )}
             </button>}
@@ -99,7 +100,10 @@ export function AgentsSelector({
                             onKeyDown={event => handleOptionKeyDown(event, index)}
                         >
                             <span className="agentsSelectorIcon">{option.children}</span>
-                            <span>{option.text}</span>
+                            <span className="agentsSelectorCopy" title={option.description || undefined}>
+                                <strong>{option.text}</strong>
+                                {option.description && <small>{option.description}</small>}
+                            </span>
                             {option.value === selectedOption?.value && (
                                 <i className="fa-solid fa-check" aria-hidden="true"/>
                             )}

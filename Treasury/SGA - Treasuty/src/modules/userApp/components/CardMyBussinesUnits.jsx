@@ -44,7 +44,7 @@ export function CardMyBussinesUnits({onClick,info,image,reloadFun}){
     }
 
     const moveToDetails = ()=>{
-        navigate(`/SGA_management/${params.company_key}/${params.user_key}/myBussines/Units/${info.id}`)
+        navigate(`/SGA_treasury/${params.company_key}/${params.user_key}/myBussines/Units/${info.id}`)
     }
 
     return(

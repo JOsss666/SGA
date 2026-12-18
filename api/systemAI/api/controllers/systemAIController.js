@@ -3,6 +3,8 @@ import ChatAiService from '../../services/ChatAiService.js';
 import agentRegistry from '../../agents/AgentRegistry.js';
 import SystemAIError from '../../core/errors/SystemAIError.js';
 import crypto from 'node:crypto';
+import { finalizeDocumentDraft, resumeDocumentDraft } from '../../services/documentDraftService.js';
+import { DOCUMENT_STATUS } from '../../tools/documentDictionary/documentTemplates.js';
 
 const systemAIController = {};
 const DOCUMENT_MIME_BY_EXTENSION = Object.freeze({
@@ -132,6 +134,68 @@ systemAIController.streamAgent = async (req, res, next) => {
     }
 };
 
+const prepareDocumentInput = (file, agentId) => {
+    const agent = agentRegistry.get(agentId);
+    const extension = file.originalname.split('.').pop()?.toLowerCase();
+    const normalizedMimeType = DOCUMENT_MIME_BY_EXTENSION[extension];
+
+    if (!normalizedMimeType || !agent.supportedMimeTypes.includes(normalizedMimeType)) {
+        throw new SystemAIError('El tipo de documento no está permitido.', {
+            statusCode: 415,
+            code: 'UNSUPPORTED_DOCUMENT_TYPE'
+        });
+    }
+    if (!hasExpectedSignature(extension, file.buffer)) {
+        throw new SystemAIError('El contenido del archivo no coincide con su extensión.', {
+            statusCode: 415,
+            code: 'INVALID_DOCUMENT_CONTENT'
+        });
+    }
+
+    const prompt = [
+        agentId === 'document-classifier'
+            ? 'Identifica el tipo del documento adjunto y diligencia su borrador siguiendo tus instrucciones.'
+            : 'Extrae toda la información del documento adjunto.',
+        `Nombre del archivo: ${file.originalname}.`,
+        `Tipo MIME: ${normalizedMimeType}.`
+    ].join('\n');
+    let input;
+
+    if (normalizedMimeType === 'text/csv' || normalizedMimeType === 'text/markdown') {
+        const documentText = file.buffer.toString('utf8');
+        if (documentText.length > agent.documentProcessing.maxTextCharacters) {
+            throw new SystemAIError('El documento de texto excede el tamaño procesable.', {
+                statusCode: 413,
+                code: 'DOCUMENT_TEXT_TOO_LARGE'
+            });
+        }
+        input = `${prompt}\n\nCONTENIDO DEL DOCUMENTO:\n${documentText}`;
+    } else if (normalizedMimeType === 'application/pdf') {
+        input = [
+            { type: 'text', text: prompt },
+            {
+                type: 'file',
+                file: {
+                    filename: file.originalname,
+                    file_data: `data:application/pdf;base64,${file.buffer.toString('base64')}`
+                }
+            }
+        ];
+    } else {
+        input = [
+            { type: 'text', text: prompt },
+            {
+                type: 'image_url',
+                image_url: {
+                    url: `data:${normalizedMimeType};base64,${file.buffer.toString('base64')}`
+                }
+            }
+        ];
+    }
+
+    return { input, mimeType: normalizedMimeType };
+};
+
 systemAIController.readDocument = async (req, res, next) => {
     try {
         if (!req.file) {
@@ -141,61 +205,7 @@ systemAIController.readDocument = async (req, res, next) => {
             });
         }
 
-        const agent = agentRegistry.get('document-reader');
-        const extension = req.file.originalname.split('.').pop()?.toLowerCase();
-        const normalizedMimeType = DOCUMENT_MIME_BY_EXTENSION[extension];
-
-        if (!normalizedMimeType || !agent.supportedMimeTypes.includes(normalizedMimeType)) {
-            throw new SystemAIError('El tipo de documento no está permitido.', {
-                statusCode: 415,
-                code: 'UNSUPPORTED_DOCUMENT_TYPE'
-            });
-        }
-        if (!hasExpectedSignature(extension, req.file.buffer)) {
-            throw new SystemAIError('El contenido del archivo no coincide con su extensión.', {
-                statusCode: 415,
-                code: 'INVALID_DOCUMENT_CONTENT'
-            });
-        }
-
-        const prompt = [
-            'Extrae toda la información del documento adjunto.',
-            `Nombre del archivo: ${req.file.originalname}.`,
-            `Tipo MIME: ${normalizedMimeType}.`
-        ].join('\n');
-        let input;
-
-        if (normalizedMimeType === 'text/csv' || normalizedMimeType === 'text/markdown') {
-            const documentText = req.file.buffer.toString('utf8');
-            if (documentText.length > agent.documentProcessing.maxTextCharacters) {
-                throw new SystemAIError('El documento de texto excede el tamaño procesable.', {
-                    statusCode: 413,
-                    code: 'DOCUMENT_TEXT_TOO_LARGE'
-                });
-            }
-            input = `${prompt}\n\nCONTENIDO DEL DOCUMENTO:\n${documentText}`;
-        } else if (normalizedMimeType === 'application/pdf') {
-            input = [
-                { type: 'text', text: prompt },
-                {
-                    type: 'file',
-                    file: {
-                        filename: req.file.originalname,
-                        file_data: `data:application/pdf;base64,${req.file.buffer.toString('base64')}`
-                    }
-                }
-            ];
-        } else {
-            input = [
-                { type: 'text', text: prompt },
-                {
-                    type: 'image_url',
-                    image_url: {
-                        url: `data:${normalizedMimeType};base64,${req.file.buffer.toString('base64')}`
-                    }
-                }
-            ];
-        }
+        const { input, mimeType: normalizedMimeType } = prepareDocumentInput(req.file, 'document-reader');
 
         const result = await systemAIService.runAgent({
             agentId: 'document-reader',
@@ -219,6 +229,110 @@ systemAIController.readDocument = async (req, res, next) => {
                 }
             }
         });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const classifyOneFile = async (file, auth) => {
+    const base = { source_file: file.originalname };
+    try {
+        const { input } = prepareDocumentInput(file, 'document-classifier');
+        const context = {
+            companyId: auth.companyId,
+            userId: auth.userId,
+            permissions: auth.permissions,
+            requestId: crypto.randomUUID()
+        };
+        const result = await systemAIService.runAgent({ agentId: 'document-classifier', input, context });
+        const found = Array.isArray(result.output?.documents) ? result.output.documents : [];
+        if (!found.length) {
+            return { documents: [], error: { ...base, message: 'No se identificó ningún documento en el archivo.' } };
+        }
+        // El modelo a veces añade un "Unknown" duplicado junto al documento real.
+        const meaningful = found.filter(draft => draft.documentType !== 'Unknown');
+        const candidates = meaningful.length ? meaningful : found;
+        const documents = await Promise.all(candidates.map(async (draft) => {
+            const final = await finalizeDocumentDraft({
+                documentType: draft.documentType,
+                status: draft.status,
+                data: draft.data,
+                context
+            });
+            return {
+                ...base,
+                documentType: draft.documentType,
+                status: final.status,
+                data: final.data,
+                validated: final.validated === true,
+                notes: [...(draft.notes || []), ...(final.hints || []), ...final.errors],
+                ...(final.questions?.length ? {
+                    questions: final.questions,
+                    // Para continuar con la respuesta del usuario sin repetir la lectura.
+                    resume: { draft: final.data, agent_status: draft.status, agent_notes: draft.notes || [] }
+                } : {})
+            };
+        }));
+        return { documents };
+    } catch (error) {
+        // Los fallos del proceso (no del documento) se informan por chat, no como JSON.
+        const message = error instanceof SystemAIError
+            ? error.message
+            : 'Ocurrió un error inesperado al procesar el archivo.';
+        if (!(error instanceof SystemAIError)) console.error('Error clasificando documento:', error);
+        return { documents: [], error: { ...base, message } };
+    }
+};
+
+// Lee los archivos uno por uno (un run del agente por archivo) y devuelve un
+// arreglo plano [{documentType, status, data}, ...].
+systemAIController.classifyDocuments = async (req, res, next) => {
+    try {
+        const files = req.files || [];
+        if (!files.length) {
+            throw new SystemAIError('Se requiere al menos un documento.', { statusCode: 400, code: 'DOCUMENT_REQUIRED' });
+        }
+        const documents = [];
+        const errors = [];
+        for (const file of files) {
+            const outcome = await classifyOneFile(file, req.auth);
+            documents.push(...outcome.documents);
+            if (outcome.error) errors.push(outcome.error);
+        }
+        return res.status(200).json({ ok: true, data: { documents, errors } });
+    } catch (error) {
+        next(error);
+    }
+};
+
+// Continúa un documento con las respuestas del usuario a las preguntas pendientes.
+systemAIController.answerDocumentQuestions = async (req, res, next) => {
+    try {
+        const { documentType, resume, answers, source_file: sourceFile } = req.body || {};
+        if (typeof documentType !== 'string' || !resume || typeof resume !== 'object'
+            || !answers || typeof answers !== 'object' || Array.isArray(answers)) {
+            throw new SystemAIError('Solicitud de respuesta inválida.', { statusCode: 400, code: 'INVALID_ANSWER_REQUEST' });
+        }
+        const final = await resumeDocumentDraft({
+            documentType,
+            resume,
+            answers,
+            context: { companyId: req.auth.companyId, userId: req.auth.userId }
+        });
+        const agentNotes = Array.isArray(resume.agent_notes) ? resume.agent_notes.filter(note => typeof note === 'string') : [];
+        const document = {
+            source_file: typeof sourceFile === 'string' ? sourceFile : undefined,
+            documentType,
+            status: final.status,
+            data: final.data,
+            validated: final.validated === true,
+            notes: [...agentNotes, ...(final.hints || []), ...final.errors],
+            ...(final.questions?.length ? {
+                questions: final.questions,
+                resume: { draft: final.data, agent_status: resume.agent_status, agent_notes: agentNotes }
+            } : {})
+        };
+        return res.status(200).json({ ok: true, data: { document } });
     } catch (error) {
         next(error);
     }

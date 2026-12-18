@@ -1,4 +1,9 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useParams } from "react-router-dom";
+import { useAlert, useAppInfo } from "../../../context/context";
+import { postInfo } from "../../../utils/functions";
+import { FormNewBankAccount } from "../containers/forms/FormNewBankAccount";
+import { FormMovement } from "../containers/forms/FormMovement";
 import { ButtonDownload } from "../components/ButtonDownload";
 import { MoreOptions } from "../components/MoreOptions";
 import { FormInput } from "../components/FormInput";
@@ -7,8 +12,8 @@ import { SelectOptions } from "../components/SelectOptions";
 import { SearchBar } from "../components/SearchBar";
 import { UniversalTable } from "../containers/universalTable";
 import { NoAccess } from "../containers/NoAccess";
-import "./BankDetails.css";
 import { PathLocation } from "../components/PathLocation";
+import "./BankDetails.css";
 
 const tabs = [
     "Movimientos",
@@ -23,6 +28,7 @@ const movementColumns = [
     { key: "date", label: "Fecha", minWidth: "9rem" },
     { key: "reference", label: "Referencia", minWidth: "9rem" },
     { key: "description", label: "Descripción", minWidth: "14rem" },
+    { key: "source", label: "Origen", minWidth: "10rem" },
     { key: "type", label: "Tipo", minWidth: "9rem" },
     { key: "value", label: "Valor", minWidth: "10rem" },
     { key: "balance", label: "Saldo", minWidth: "10rem" },
@@ -36,40 +42,10 @@ const downloadColumns = movementColumns.map(({ key, label }) => ({
 
 const accountDownloadColumns = [
     { key: "name", header: "Cuenta", width: 24 },
-    { key: "type", header: "Tipo", width: 22 },
+    { key: "type", header: "Monedas", width: 22 },
     { key: "number", header: "Número", width: 18 },
     { key: "description", header: "Descripción", width: 48 },
-    { key: "balance", header: "Saldo", width: 20, type: "number" },
-];
-
-const mockMovements = [
-    {
-        id: 1,
-        date: "2026-10-24",
-        reference: "TR-2041",
-        description: "Pago a proveedor",
-        type: "Débito",
-        value: 1250000,
-        balance: 262320000,
-    },
-    {
-        id: 2,
-        date: "2026-10-23",
-        reference: "TR-2038",
-        description: "Recaudo de clientes",
-        type: "Crédito",
-        value: 3200000,
-        balance: 263570000,
-    },
-    {
-        id: 3,
-        date: "2026-10-22",
-        reference: "TR-2033",
-        description: "Transferencia bancaria",
-        type: "Débito",
-        value: 850000,
-        balance: 260370000,
-    },
+    { key: "balance", header: "Saldos por moneda", width: 28 },
 ];
 
 const accountOptions = [
@@ -83,44 +59,60 @@ const accountOptions = [
     },
 ];
 
-const formatCurrency = (value) =>
-    new Intl.NumberFormat("es-CO", {
-        style: "currency",
-        currency: "COP",
-        maximumFractionDigits: 0,
-    }).format(Number(value) || 0);
+const toRows = (result) => {
+    if (Array.isArray(result)) return result;
+    if (Array.isArray(result?.[1])) return result[1];
+    return [];
+};
 
-const getMockAccounts = (bank) => [
-    {
-        id: `${bank?.id ?? "bank"}-account-1`,
-        name: "Cuenta principal",
-        type: "Cuenta corriente",
-        number: "****7893",
-        fullNumber: "1234567893",
-        description: "Cuenta principal para operaciones y pagos.",
-        balance: 263570000,
-    },
-    {
-        id: `${bank?.id ?? "bank"}-account-2`,
-        name: "Cuenta de ahorros",
-        type: "Cuenta de ahorros",
-        number: "****4218",
-        fullNumber: "9876544218",
-        description: "Cuenta empresarial para recaudos.",
-        balance: 84750000,
-    },
-    {
-        id: `${bank?.id ?? "bank"}-account-3`,
-        name: "Cuenta de nómina",
-        type: "Cuenta corriente",
-        number: "****6052",
-        fullNumber: "4567896052",
-        description: "Cuenta destinada al pago de nómina.",
-        balance: 42800000,
-    },
-];
+const formatCurrency = (value, currency = "COP") => {
+    const amount = typeof value === "string" && /^-?\d+(?:\.\d+)?$/.test(value)
+        ? value
+        : Number(value) || 0;
 
-export function BankDetails({ info, onBack }) {
+    try {
+        return new Intl.NumberFormat("es-CO", {
+            style: "currency",
+            currency,
+            maximumFractionDigits: 6,
+        }).format(amount);
+    } catch {
+        return `${currency} ${amount}`;
+    }
+};
+
+const getBalanceLabel = (balances, available, primaryCurrency) => {
+    if (!available) return "Saldo no disponible";
+    if (balances.length) {
+        return balances.map((balance) => `${balance.currency} ${balance.balance}`).join(" / ");
+    }
+    return primaryCurrency ? formatCurrency(0, primaryCurrency) : "Sin movimientos";
+};
+
+const getDirectionLabel = (direction) => {
+    const normalizedDirection = String(direction ?? "").toLowerCase();
+
+    const labels = {
+        in: "Ingreso",
+        income: "Ingreso",
+        ingreso: "Ingreso",
+        credit: "Crédito",
+        credito: "Crédito",
+        out: "Egreso",
+        expense: "Egreso",
+        egreso: "Egreso",
+        debit: "Débito",
+        debito: "Débito",
+    };
+
+    return labels[normalizedDirection] ?? direction ?? "—";
+};
+
+export function BankDetails({ info }) {
+    const { bank_id: routeBankId } = useParams();
+    const { popInAlert } = useAlert();
+    const { appInfo } = useAppInfo();
+
     const [activeTab, setActiveTab] = useState("Movimientos");
     const [activeAccountIndex, setActiveAccountIndex] = useState(0);
     const [showAccountNumber, setShowAccountNumber] = useState(false);
@@ -131,35 +123,231 @@ export function BankDetails({ info, onBack }) {
     const [startDate, setStartDate] = useState("");
     const [endDate, setEndDate] = useState("");
 
-    const accounts = useMemo(
-        () =>
-            Array.isArray(info?.accounts) && info.accounts.length > 0
-                ? info.accounts
-                : getMockAccounts(info),
-        [info]
+    const [bankData, setBankData] = useState(info ?? null);
+    const [accounts, setAccounts] = useState([]);
+    const [movementRows, setMovementRows] = useState([]);
+    const [loadingData, setLoadingData] = useState(true);
+    const [loadingMovements, setLoadingMovements] = useState(false);
+    const [dataError, setDataError] = useState("");
+    const [movementError, setMovementError] = useState("");
+    const [statementWarnings, setStatementWarnings] = useState([]);
+    const movementRequest = useRef(0);
+
+    const bankId = String(
+        routeBankId ?? info?.bank_id ?? info?.id ?? ""
     );
+
+    const loadBankData = useCallback(async () => {
+        if (!appInfo?.company_id || !bankId) {
+            setLoadingData(false);
+            return;
+        }
+
+        setLoadingData(true);
+        setDataError("");
+
+        try {
+            const [banksResult, accountsResult] = await Promise.all([
+                postInfo("/treasury/banks/listBanks", {
+                    company_id: appInfo.company_id,
+                }),
+                postInfo("/treasury/banks/listAccounts", {
+                    company_id: appInfo.company_id,
+                    bank_id: bankId,
+                }),
+            ]);
+
+            const bankRows = toRows(banksResult);
+            const selectedBank = bankRows.find(
+                (bank) => String(bank.bank_id) === bankId
+            );
+
+            setBankData(selectedBank ?? info ?? null);
+
+            const accountRows = toRows(accountsResult);
+
+            const accountsWithBalances = await Promise.all(
+                accountRows.map(async (account) => {
+                    let balances = [];
+                    let balanceAvailable = false;
+
+                    try {
+                        const balanceResult = await postInfo(
+                            "/treasury/banks/getAccountStatement",
+                            {
+                                company_id: appInfo.company_id,
+                                bank_account_id: account.bank_account_id,
+                                summary_only: true,
+                            }
+                        );
+
+                        balances = balanceResult.balances ?? [];
+                        balanceAvailable = balanceResult.balance_available === true;
+                    } catch {
+                        balances = [];
+                    }
+
+                    const accountNumber = String(
+                        account.account_number ?? ""
+                    );
+                    const currencyPolicy = account.currency_policy ?? {};
+                    const allowedCurrencies = Array.isArray(
+                        currencyPolicy.allowed_currencies
+                    )
+                        ? currencyPolicy.allowed_currencies
+                        : [];
+                    const primaryCurrency =
+                        currencyPolicy.primary_currency ?? "";
+
+                    const balanceLabel = getBalanceLabel(balances, balanceAvailable, primaryCurrency);
+
+                    return {
+                        ...account,
+                        id: String(account.bank_account_id),
+                        bank_account_id: String(account.bank_account_id),
+                        name: accountNumber
+                            ? `Cuenta ••••${accountNumber.slice(-4)}`
+                            : "Cuenta bancaria",
+                        type: allowedCurrencies.join(", ") || "Sin moneda",
+                        number: accountNumber
+                            ? `••••${accountNumber.slice(-4)}`
+                            : "—",
+                        fullNumber: accountNumber,
+                        description: primaryCurrency
+                            ? `Moneda principal: ${primaryCurrency}`
+                            : "Cuenta bancaria",
+                        balances,
+                        balanceAvailable,
+                        balance: balanceLabel,
+                        primaryCurrency,
+                    };
+                })
+            );
+
+            setAccounts(accountsWithBalances);
+            setActiveAccountIndex((index) =>
+                accountsWithBalances.length > index ? index : 0
+            );
+        } catch (error) {
+            setDataError(
+                error?.error?.message ??
+                    error?.message ??
+                    "No fue posible cargar los datos del banco."
+            );
+        } finally {
+            setLoadingData(false);
+        }
+    }, [appInfo?.company_id, bankId, info]);
+
+    useEffect(() => {
+        loadBankData();
+    }, [loadBankData]);
 
     const safeAccountIndex =
         activeAccountIndex < accounts.length ? activeAccountIndex : 0;
     const activeAccount = accounts[safeAccountIndex];
 
+    const loadMovements = useCallback(async () => {
+        const request = ++movementRequest.current;
+        if (!appInfo?.company_id || !activeAccount?.bank_account_id) {
+            setMovementRows([]);
+            setStatementWarnings([]);
+            setLoadingMovements(false);
+            return;
+        }
+
+        setLoadingMovements(true);
+        setMovementRows([]);
+        setMovementError("");
+        setStatementWarnings([]);
+
+        try {
+            const result = await postInfo(
+                "/treasury/banks/getAccountStatement",
+                {
+                    company_id: appInfo.company_id,
+                    bank_account_id: activeAccount.bank_account_id,
+                    ...(startDate ? { start_date: startDate } : {}),
+                    ...(endDate ? { end_date: endDate } : {}),
+                }
+            );
+
+            if (request !== movementRequest.current) return;
+            const rows = (result.movements ?? []).map((movement) => ({
+                id: movement.id,
+                date: movement.business_date ?? "—",
+                reference: movement.reference ?? "—",
+                description: movement.description ?? "Movimiento contable",
+                source: movement.source,
+                type: getDirectionLabel(movement.direction),
+                value: movement.amount == null
+                    ? "—"
+                    : movement.currency
+                      ? formatCurrency(movement.amount, movement.currency)
+                      : `${movement.amount} (sin moneda)`,
+                balance: movement.balance == null
+                    ? "—"
+                    : formatCurrency(movement.balance, movement.currency),
+            }));
+
+            setMovementRows(rows);
+            setStatementWarnings(result.warnings ?? []);
+            setAccounts((current) => current.map((account) =>
+                account.bank_account_id === activeAccount.bank_account_id
+                    ? {
+                          ...account,
+                          balances: result.balances ?? [],
+                          balanceAvailable: result.balance_available === true,
+                          balance: getBalanceLabel(
+                              result.balances ?? [],
+                              result.balance_available === true,
+                              account.primaryCurrency
+                          ),
+                      }
+                    : account
+            ));
+        } catch (error) {
+            if (request !== movementRequest.current) return;
+            setMovementRows([]);
+            setAccounts((current) => current.map((account) =>
+                account.bank_account_id === activeAccount.bank_account_id
+                    ? { ...account, balances: [], balanceAvailable: false, balance: "Saldo no disponible" }
+                    : account
+            ));
+            setMovementError(
+                error?.error?.message ??
+                    error?.message ??
+                    "No fue posible cargar los movimientos."
+            );
+        } finally {
+            if (request === movementRequest.current) setLoadingMovements(false);
+        }
+    }, [
+        appInfo?.company_id,
+        activeAccount?.bank_account_id,
+        startDate,
+        endDate,
+    ]);
+
+    useEffect(() => {
+        loadMovements();
+        return () => { movementRequest.current += 1; };
+    }, [loadMovements]);
+
     const visibleMovements = useMemo(
-        () =>
-            mockMovements.filter(
-                (movement) =>
-                    (!startDate || movement.date >= startDate) &&
-                    (!endDate || movement.date <= endDate)
-            ),
-        [startDate, endDate]
+        () => movementRows,
+        [movementRows]
     );
 
     const visibleAccounts = useMemo(() => {
-        const normalizedSearch = accountSearch.trim().toLocaleLowerCase("es");
+        const normalizedSearch = accountSearch
+            .trim()
+            .toLocaleLowerCase("es");
 
         return accounts
             .filter((account) => {
                 const matchesSearch = [
-                    info?.title,
+                    bankData?.alias,
                     account.name,
                     account.type,
                     account.number,
@@ -172,7 +360,10 @@ export function BankDetails({ info, onBack }) {
 
                 const matchesType =
                     accountType === "Todas las cuentas" ||
-                    account.type === accountType;
+                    (accountType === "Activas" &&
+                        account.status === "active") ||
+                    (accountType === "Inactivas" &&
+                        account.status === "inactive");
 
                 return matchesSearch && matchesType;
             })
@@ -187,9 +378,17 @@ export function BankDetails({ info, onBack }) {
                     ? comparison
                     : comparison * -1;
             });
-    }, [accounts, accountSearch, accountType, accountOrder, info?.title]);
+    }, [
+        accounts,
+        accountSearch,
+        accountType,
+        accountOrder,
+        bankData?.alias,
+    ]);
 
     const changeAccount = (direction) => {
+        if (accounts.length < 2) return;
+
         setActiveAccountIndex((currentIndex) => {
             const nextIndex = currentIndex + direction;
 
@@ -210,62 +409,44 @@ export function BankDetails({ info, onBack }) {
         if (accountIndex >= 0) {
             setActiveAccountIndex(accountIndex);
             setShowAccountNumber(false);
+            setActiveTab("Movimientos");
         }
     };
 
+    const displayedBankName =
+        bankData?.alias ?? info?.title ?? "Banco";
+
     const generalInformation = [
-        { label: "Razón Social", value: "ACIERTO PUBLICIDAD" },
-        { label: "Primer Nombre", value: "ACIERTO" },
-        { label: "Segundo Nombre", value: "PUBLICIDAD" },
-        { label: "Primer Apellido", value: "", placeholder: "Primer Apellido" },
-
-        { label: "Segundo Apellido", value: "", placeholder: "Segundo Apellido" },
+        { label: "Nombre del banco", value: displayedBankName },
+        { label: "ID del banco", value: bankData?.bank_id ?? bankId },
         {
-            label: "Relación comercial",
-            value: "client",
-            options: [
-                { value: "client", text: "client" },
-                { value: "provider", text: "provider" },
-            ],
+            label: "Institución bancaria",
+            value: bankData?.institution_id ?? "—",
         },
         {
-            label: "Tipo de documento",
-            value: "NIT",
-            options: [
-                { value: "NIT", text: "NIT" },
-                { value: "CC", text: "CC" },
-                { value: "CE", text: "CE" },
-            ],
-        },
-        { label: "Número de documento", value: "830513602" },
-
-        { label: "Dígito de verificación", value: "7" },
-        {
-            label: "Correo electrónico",
-            value: "financiero@aciertopublicidad.com",
-        },
-        { label: "Número telefónico", value: "320 4664732" },
-        {
-            label: "País",
-            value: "",
-            placeholder: "País de origen de registro",
-        },
-
-        {
-            label: "Ciudad",
-            value: "",
-            placeholder: "Ciudad o departamento",
+            label: "Estado",
+            value:
+                bankData?.status === "active"
+                    ? "Activo"
+                    : bankData?.status === "inactive"
+                      ? "Inactivo"
+                      : "—",
         },
         {
-            label: "Dirección",
-            value: "",
-            placeholder: "Cl - Cra...",
+            label: "Cuentas bancarias",
+            value: String(accounts.length),
         },
     ];
 
     return (
         <section className="bankDetails">
-            <PathLocation/>
+            <PathLocation />
+
+            {dataError && (
+                <p className="bankDetailsError" role="alert">
+                    {dataError}
+                </p>
+            )}
 
             <header className="bankDetailsAccountHeader">
                 <button
@@ -275,37 +456,68 @@ export function BankDetails({ info, onBack }) {
                     onClick={() => changeAccount(-1)}
                     disabled={accounts.length < 2}
                 >
-                    <i className="fa-solid fa-chevron-left" aria-hidden="true" />
+                    <i
+                        className="fa-solid fa-chevron-left"
+                        aria-hidden="true"
+                    />
                 </button>
 
                 <div className="bankDetailsAccountSummary">
-                    <span>{activeAccount?.name}</span>
-                    <h1>{formatCurrency(activeAccount?.balance)}</h1>
+                    <span>
+                        {loadingData
+                            ? "Cargando cuentas..."
+                            : activeAccount?.name ?? "Sin cuentas bancarias"}
+                    </span>
 
-                    <p>
-                        {showAccountNumber
-                            ? activeAccount?.fullNumber
-                            : activeAccount?.number}
-                        <button
-                            type="button"
-                            className="bankDetailsShowNumber"
-                            aria-label={
-                                showAccountNumber
-                                    ? "Ocultar número de cuenta"
-                                    : "Mostrar número de cuenta"
-                            }
-                            onClick={() =>
-                                setShowAccountNumber((visible) => !visible)
-                            }
-                        >
-                            <i
-                                className={`fa-regular ${
-                                    showAccountNumber ? "fa-eye-slash" : "fa-eye"
-                                }`}
-                                aria-hidden="true"
-                            />
-                        </button>
-                    </p>
+                    <h1>
+                        {activeAccount?.balanceAvailable === false
+                            ? "Saldo no disponible"
+                            : activeAccount?.balances?.length
+                            ? activeAccount.balances
+                                  .map((balance) =>
+                                      formatCurrency(
+                                          balance.balance,
+                                          balance.currency
+                                      )
+                                  )
+                                  .join(" · ")
+                            : activeAccount?.primaryCurrency
+                              ? formatCurrency(
+                                    0,
+                                    activeAccount.primaryCurrency
+                                )
+                              : "Sin saldo registrado"}
+                    </h1>
+
+                    {activeAccount && (
+                        <p>
+                            {showAccountNumber
+                                ? activeAccount.fullNumber
+                                : activeAccount.number}
+
+                            <button
+                                type="button"
+                                className="bankDetailsShowNumber"
+                                aria-label={
+                                    showAccountNumber
+                                        ? "Ocultar número de cuenta"
+                                        : "Mostrar número de cuenta"
+                                }
+                                onClick={() =>
+                                    setShowAccountNumber((visible) => !visible)
+                                }
+                            >
+                                <i
+                                    className={`fa-regular ${
+                                        showAccountNumber
+                                            ? "fa-eye-slash"
+                                            : "fa-eye"
+                                    }`}
+                                    aria-hidden="true"
+                                />
+                            </button>
+                        </p>
+                    )}
 
                     <div className="bankDetailsCarouselIndicators">
                         {accounts.map((account, index) => (
@@ -313,7 +525,9 @@ export function BankDetails({ info, onBack }) {
                                 key={account.id}
                                 type="button"
                                 aria-label={`Ver cuenta ${index + 1}`}
-                                aria-current={index === safeAccountIndex}
+                                aria-current={
+                                    index === safeAccountIndex
+                                }
                                 onClick={() => {
                                     setActiveAccountIndex(index);
                                     setShowAccountNumber(false);
@@ -330,7 +544,10 @@ export function BankDetails({ info, onBack }) {
                     onClick={() => changeAccount(1)}
                     disabled={accounts.length < 2}
                 >
-                    <i className="fa-solid fa-chevron-right" aria-hidden="true" />
+                    <i
+                        className="fa-solid fa-chevron-right"
+                        aria-hidden="true"
+                    />
                 </button>
             </header>
 
@@ -340,7 +557,9 @@ export function BankDetails({ info, onBack }) {
                         key={tab}
                         type="button"
                         className={activeTab === tab ? "active" : ""}
-                        aria-current={activeTab === tab ? "page" : undefined}
+                        aria-current={
+                            activeTab === tab ? "page" : undefined
+                        }
                         onClick={() => setActiveTab(tab)}
                     >
                         {tab}
@@ -381,7 +600,7 @@ export function BankDetails({ info, onBack }) {
                             <ButtonDownload
                                 info={visibleMovements}
                                 columns={downloadColumns}
-                                title={`Movimientos_${info?.title ?? "Banco"}`}
+                                title={`Movimientos_${displayedBankName}`}
                                 text="Descargar movimientos"
                             />
 
@@ -390,6 +609,18 @@ export function BankDetails({ info, onBack }) {
                                     className="bankDetailsNewButton"
                                     type="button"
                                     text="Nuevo"
+                                    onClick={() =>
+                                        popInAlert(
+                                            <FormMovement
+                                                forUpdate={false}
+                                                info={{ bank_id: bankId }}
+                                                reloadFun={async () => {
+                                                    await loadBankData();
+                                                    await loadMovements();
+                                                }}
+                                            />
+                                        )
+                                    }
                                 >
                                     <i
                                         className="fa-solid fa-plus"
@@ -400,9 +631,21 @@ export function BankDetails({ info, onBack }) {
                         </div>
                     </div>
 
+                    {movementError && (
+                        <p className="bankDetailsNotice" role="alert">
+                            {movementError}
+                        </p>
+                    )}
+                    {statementWarnings.map((warning) => (
+                        <p className="bankDetailsNotice" role="status" key={warning}>
+                            {warning}
+                        </p>
+                    ))}
+
                     <UniversalTable
                         columns={movementColumns}
                         results={visibleMovements}
+                        loading={loadingData || loadingMovements}
                         searchValue={movementSearch}
                         getRowKey={(row) => row.id}
                         emptyMessage="No hay movimientos que coincidan con la búsqueda"
@@ -415,29 +658,14 @@ export function BankDetails({ info, onBack }) {
                     {generalInformation.map((field) => (
                         <div className="bankDetailsField" key={field.label}>
                             <span>{field.label}</span>
-
-                            {field.options ? (
-                                <select value={field.value} disabled>
-                                    {field.options.map((option) => (
-                                        <option
-                                            key={option.value}
-                                            value={option.value}
-                                        >
-                                            {option.text}
-                                        </option>
-                                    ))}
-                                </select>
-                            ) : (
-                                <FormInput
-                                    ariaLabel={field.label}
-                                    type="text"
-                                    value={field.value}
-                                    placeholder={field.placeholder ?? ""}
-                                    hideLabel
-                                    readOnly
-                                    required={false}
-                                />
-                            )}
+                            <FormInput
+                                ariaLabel={field.label}
+                                type="text"
+                                value={field.value}
+                                hideLabel
+                                readOnly
+                                required={false}
+                            />
                         </div>
                     ))}
                 </section>
@@ -453,11 +681,11 @@ export function BankDetails({ info, onBack }) {
                         />
 
                         <SelectOptions
-                            title="Tipo"
+                            title="Estado"
                             options={[
                                 "Todas las cuentas",
-                                "Cuenta corriente",
-                                "Cuenta de ahorros",
+                                "Activas",
+                                "Inactivas",
                             ]}
                             defaultValue={{ value: accountType }}
                             action={setAccountType}
@@ -473,18 +701,33 @@ export function BankDetails({ info, onBack }) {
                         <ButtonDownload
                             info={visibleAccounts}
                             columns={accountDownloadColumns}
-                            title={`Cuentas_bancarias_${info?.title ?? "Banco"}`}
+                            title={`Cuentas_bancarias_${displayedBankName}`}
                             text="Descargar cuentas"
+                        />
+
+                        <FormButton
+                            type="button"
+                            text="Crear nueva +"
+                            onClick={() =>
+                                popInAlert(
+                                    <FormNewBankAccount
+                                        info={{ bank_id: bankId }}
+                                        reloadFun={loadBankData}
+                                    />
+                                )
+                            }
                         />
                     </div>
 
                     <div className="bankDetailsAccounts">
-                        {visibleAccounts.length > 0 ? (
+                        {loadingData ? (
+                            <p>Cargando cuentas bancarias...</p>
+                        ) : visibleAccounts.length > 0 ? (
                             visibleAccounts.map((account) => (
                                 <BankAccountCard
                                     key={account.id}
                                     account={account}
-                                    bankName={info?.title}
+                                    bankName={displayedBankName}
                                     onDetails={() =>
                                         handleAccountDetails(account)
                                     }
@@ -521,6 +764,18 @@ export function BankAccountCard({ account, bankName, onDetails }) {
     const [isFavorite, setIsFavorite] = useState(false);
     const [showBalance, setShowBalance] = useState(true);
 
+    const balanceText = account.balanceAvailable === false
+        ? "Saldo no disponible"
+        : account.balances?.length
+        ? account.balances
+              .map((balance) =>
+                  formatCurrency(balance.balance, balance.currency)
+              )
+              .join(" · ")
+        : account.primaryCurrency
+          ? formatCurrency(0, account.primaryCurrency)
+          : "Sin movimientos";
+
     return (
         <article className="bankAccountCard">
             <div className="bankAccountCardHeading">
@@ -534,16 +789,20 @@ export function BankAccountCard({ account, bankName, onDetails }) {
 
             <div className="bankAccountCardBalance">
                 <strong>
-                    {showBalance
-                        ? formatCurrency(account.balance)
-                        : "••••••••"}
+                    {showBalance ? balanceText : "••••••••"}
                 </strong>
 
                 <button
                     type="button"
-                    aria-label={showBalance ? "Ocultar saldo" : "Mostrar saldo"}
-                    title={showBalance ? "Ocultar saldo" : "Mostrar saldo"}
-                    onClick={() => setShowBalance((visible) => !visible)}
+                    aria-label={
+                        showBalance ? "Ocultar saldo" : "Mostrar saldo"
+                    }
+                    title={
+                        showBalance ? "Ocultar saldo" : "Mostrar saldo"
+                    }
+                    onClick={() =>
+                        setShowBalance((visible) => !visible)
+                    }
                 >
                     <i
                         className={`fa-regular ${
@@ -570,10 +829,14 @@ export function BankAccountCard({ account, bankName, onDetails }) {
                             ? "Quitar de favoritos"
                             : "Agregar a favoritos"
                     }
-                    onClick={() => setIsFavorite((favorite) => !favorite)}
+                    onClick={() =>
+                        setIsFavorite((favorite) => !favorite)
+                    }
                 >
                     <i
-                        className={`fa-${isFavorite ? "solid" : "regular"} fa-heart`}
+                        className={`fa-${
+                            isFavorite ? "solid" : "regular"
+                        } fa-heart`}
                         aria-hidden="true"
                     />
                 </button>
@@ -595,4 +858,4 @@ export function BankAccountCard({ account, bankName, onDetails }) {
             </div>
         </article>
     );
-}
+};

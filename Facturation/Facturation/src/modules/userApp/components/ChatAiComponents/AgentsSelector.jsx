@@ -16,6 +16,7 @@ export function AgentsSelector({
     value,
     onChange,
     onSelect,
+    showChevron = false,
     disabled = false,
     popup = false,
     query = ''
@@ -81,6 +82,7 @@ export function AgentsSelector({
                     <>
                         <span className="agentsSelectorIcon">{selectedOption.children}</span>
                         <span className="agentsSelectorTriggerText">{selectedOption.text}</span>
+                        {showChevron && <i className="fa-solid fa-chevron-down agentsSelectorChevron" aria-hidden="true"/>}
                     </>
                 )}
             </button>}

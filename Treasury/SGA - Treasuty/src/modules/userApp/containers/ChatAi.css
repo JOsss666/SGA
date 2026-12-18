@@ -17,93 +17,149 @@
     padding-bottom: 2vh;
 }
 
-.ChatAi .headChat{
-    width: 100%;
-    flex: 0 0 auto;
+.ChatAi .chatsAiMenuToggle{
+    position: absolute;
+    z-index: 41;
+    top: 1rem;
+    left: 1rem;
     display: flex;
-    padding: 1vh;
-    background-color: var(--menuAside);
-    box-shadow: 0 .4vh 2vh var(--translucidMenu);
-}
-
-.ChatAi .headChat .modelAi{
-    display: flex;
-    margin: auto 1vh;
-}
-
-.ChatAi .headChat .modelAi span{
-    margin: auto;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid var(--inputsBorder);
+    border-radius: .8rem;
+    background: var(--menuAside);
     color: var(--descriptionText);
-    font-size: clamp(2.2px,2.2vh,22px);
+    cursor: pointer;
+    transition: background-color .16s ease, color .16s ease, border-color .16s ease;
 }
 
-.ChatAi .headChat .modelAi svg{
-    height: 3vh;
-    width: 3vh;
-    fill: var(--descriptionText);
-    margin: auto 1vh;
+.ChatAi .chatsAiMenuToggle svg{
+    width: 1.2rem;
+    height: 1.2rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.7;
 }
 
-.ChatAi .headChat .BoldTitle{
-    color: #fff;
-    margin: auto 1vh;
-    margin-left: 3vh;
-    font-weight: 500;
-    border-right: solid .1vh #666;
-    padding-right: 3vh;
-    font-size: clamp(3px,3vh,30px);
-    background: linear-gradient(90deg, #38D5BE, #21BCFF, #F4A8FF); /* gradiente */
-    -webkit-background-clip: text; /* para Chrome, Safari */
-    -webkit-text-fill-color: transparent; /* para mostrar gradiente */
-    background-clip: text; /* estándar */
-    color: transparent; /* oculta color sólido */
-}
-
-
-.ChatAi .noChatIMg{
-    flex: 1 1 auto;
-    min-height: 0;
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    position: relative;
-}
-
-.ChatAi .noChatIMg img{
-    width: 100%;
-    margin: auto;
-    display: none;
-    mask-image: linear-gradient(#000 40%,transparent);
-}
-
-.ChatAi .noChatIMg .mainChatWelcome{
-    display: flex;
-    flex-direction: column;
-    width: 75%;
-    height: fit-content;
-    margin: auto;
-    margin-bottom: 6vh;
-}
-
-.ChatAi .noChatIMg .mainChatWelcome span{
-    font-size: clamp(2.5px,2.5vh,25px);
+.ChatAi .chatsAiMenuToggle:hover,
+.ChatAi .chatsAiMenuToggle[aria-expanded="true"]{
+    border-color: var(--chatAccent);
+    background: var(--cardHover);
     color: var(--mainText);
-    margin-bottom: 1vh;
 }
 
-.ChatAi .noChatIMg .mainChatWelcome .MainTitleAi{
+.ChatAi .chatsAiMenuToggle:focus-visible{
+    outline: 2px solid var(--chatAccent);
+    outline-offset: 2px;
+}
+
+.ChatAi.chatAiEmpty{
+    box-sizing: border-box;
+    align-items: center;
+    gap: 0;
+    padding: clamp(4rem, 8vh, 6rem) clamp(1rem, 4vw, 4rem) clamp(1.5rem, 3vh, 3rem);
+    overflow-x: hidden;
+    overflow-y: auto;
+    background-color: var(--bg);
+}
+
+.ChatAi.chatAiEmpty .chatAiWelcomeHeading,
+.ChatAi.chatAiEmpty .chatAiInput,
+.ChatAi.chatAiEmpty .chatEmptyPreferences,
+.ChatAi.chatAiEmpty .chatSuggestions{
+    width: min(100%, 72rem);
+    flex: 0 0 auto;
+}
+
+.ChatAi.chatAiEmpty .chatAiWelcomeHeading{
+    margin: auto auto clamp(1.5rem, 4vh, 3rem);
+    color: var(--mainText);
+    font-family: 'inter', sans-serif;
+    font-size: clamp(2rem, 4.5vw, 3.75rem);
     font-weight: 500;
+    line-height: 1.15;
+    text-align: center;
+    overflow-wrap: anywhere;
 }
 
-
-.ChatAi .headChat .ButtonMenu{
-    margin:auto;
-    margin-right: 1vh;
+.ChatAi.chatAiEmpty .chatAiInput{
+    margin: 0;
+    padding: .65rem;
+    border: 1px solid var(--inputsBorder);
+    border-radius: 1.4rem;
+    outline: none;
+    background: var(--menuAside);
 }
 
-.ChatAi .headChat .ButtonMenu i{
-    color: #838383;
+.ChatAi.chatAiEmpty .chatAiInput:focus-within{
+    border-color: var(--chatAccent);
 }
+
+.ChatAi.chatAiEmpty .chatAiInput .ChatComposer{
+    min-height: 0;
+    padding: .35rem .6rem 0;
+    background: transparent;
+}
+
+.ChatAi.chatAiEmpty .chatAiInput .ChatComposer textarea{
+    min-height: clamp(5.5rem, 12vh, 8rem);
+    font-size: clamp(1rem, 2.1vh, 1.25rem);
+}
+
+.ChatAi.chatAiEmpty .toolsOptions{
+    align-items: center;
+    padding: .25rem .3rem;
+}
+
+.ChatAi.chatAiEmpty .toolsOptions .rightAlOptions{
+    margin: 0 0 0 auto;
+}
+
+.ChatAi.chatAiEmpty .chatEmptyAddButton{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--mainText);
+    font-size: 1.25rem;
+    cursor: pointer;
+}
+
+.ChatAi.chatAiEmpty .chatEmptyAddButton:hover{
+    background: var(--cardHover);
+}
+
+.ChatAi.chatAiEmpty .chatEmptyAddButton:focus-visible{
+    outline: 2px solid var(--chatAccent);
+    outline-offset: 2px;
+}
+
+.ChatAi.chatAiEmpty .chatEmptyPreferences{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    padding: .35rem .5rem 0;
+}
+
+.ChatAi.chatAiEmpty .chatEmptyPreferences .agentsSelectorChevron{
+    color: var(--descriptionText);
+    font-size: .75rem;
+}
+
+.ChatAi.chatAiEmpty .chatEmptyPreferences .chatAiDropdownChevron{
+    display: inline-block;
+    margin-left: .5rem;
+}
+
 
 .ChatAi .chatScrollArea{
     position: relative;
@@ -111,6 +167,55 @@
     min-height: 0;
     display: flex;
     width: 100%;
+}
+
+.ChatAi .chatConversationLoading{
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    padding: 4rem clamp(1rem, 8vw, 6rem) 1rem;
+    overflow: hidden;
+}
+
+.ChatAi .chatConversationLoadingLabel{
+    display: block;
+    color: var(--descriptionText);
+    font-size: .875rem;
+    margin-bottom: 1.5rem;
+}
+
+.ChatAi .chatConversationSkeleton{
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+.ChatAi .chatSkeletonMessage{
+    display: flex;
+    flex-direction: column;
+    gap: .6rem;
+    width: min(70%, 32rem);
+}
+
+.ChatAi .chatSkeletonOwn{ align-self: flex-end; width: min(45%, 20rem); }
+
+.ChatAi .chatSkeletonMessage span{
+    display: block;
+    height: .9rem;
+    border-radius: .5rem;
+    background: var(--cardHover);
+    animation: chatSkeletonPulse 1.3s ease-in-out infinite alternate;
+}
+
+.ChatAi .chatSkeletonMessage span:last-child{ width: 65%; }
+
+@keyframes chatSkeletonPulse{
+    from{ opacity: .45; }
+    to{ opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce){
+    .ChatAi .chatSkeletonMessage span{ animation: none; }
 }
 
 .ChatAi .spaceChatAi{
@@ -215,17 +320,68 @@
 
 .ChatAi .toolsOptions .rightAlOptions{
     display: flex;
+    align-items: center;
     margin: auto;
     margin-right: 0;
-    gap: 1vh;
+    gap: .8vh;
 }
 
-.ChatAi .toolsOptions .rightAlOptions .ButtonMenu{
-    background-color: var(--mainText);
+/* Botones redondos de la barra: micrófono (fantasma) y enviar (acento). */
+.ChatAi .toolsOptions .chatAiIconButton,
+.ChatAi .toolsOptions .chatAiSendButton{
+    width: max(2.75rem, 4.6vh);
+    height: max(2.75rem, 4.6vh);
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    font: inherit;
+    cursor: pointer;
+    transition: background-color .15s ease, opacity .15s ease, transform .1s ease;
 }
 
-.ChatAi .toolsOptions .rightAlOptions .ButtonMenu i{
-    color: var(--bg);
+.ChatAi .toolsOptions .chatAiIconButton{
+    background: transparent;
+    color: var(--mainText);
+    font-size: clamp(1.05rem, 2.2vh, 1.3rem);
+}
+
+.ChatAi .toolsOptions .chatAiIconButton:hover{
+    background: color-mix(in srgb, var(--mainText) 8%, transparent);
+}
+
+.ChatAi .toolsOptions .chatAiSendButton{
+    background: var(--chatAccent);
+    color: #ffffff;
+    font-size: clamp(1rem, 2vh, 1.2rem);
+}
+
+.ChatAi .toolsOptions .chatAiSendButton:hover:not(:disabled){
+    background: color-mix(in srgb, var(--chatAccent) 88%, #ffffff);
+}
+
+.ChatAi .toolsOptions .chatAiSendButton:active:not(:disabled),
+.ChatAi .toolsOptions .chatAiIconButton:active{
+    transform: scale(.94);
+}
+
+.ChatAi .toolsOptions .chatAiSendButton:disabled{
+    cursor: not-allowed;
+    opacity: .4;
+}
+
+.ChatAi .toolsOptions .chatAiIconButton:focus-visible,
+.ChatAi .toolsOptions .chatAiSendButton:focus-visible{
+    outline: 2px solid var(--chatAccent);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce){
+    .ChatAi .toolsOptions .chatAiIconButton,
+    .ChatAi .toolsOptions .chatAiSendButton{ transition: none; }
 }
 
 .ChatAi .chatAiInput .ButtonMenu {
@@ -235,46 +391,53 @@
 }
 
 
-.ChatAi .headChat .tokensAi{
+.ChatAi.chatAiEmpty .chatSuggestions{
     display: flex;
-    align-items: center;
-    gap: .6vh;
-    margin: auto 1vh;
-    margin-left: 0;
-    color: var(--descriptionText);
-    font-size: clamp(1.9px,1.9vh,19px);
+    flex-direction: column;
+    align-items: stretch;
+    gap: .15rem;
+    margin: clamp(1.5rem, 3.5vh, 3rem) auto auto;
+    padding: 0 .5rem;
 }
 
-.ChatAi .mainChatWelcome .chatSuggestions{
+.ChatAi.chatAiEmpty .chatSuggestions button{
     display: flex;
-    flex-wrap: wrap;
-    gap: 1vh;
-    margin-top: 2.5vh;
-}
-
-.ChatAi .mainChatWelcome .chatSuggestions button{
-    display: inline-flex;
     align-items: center;
-    gap: 1vh;
-    padding: 1vh 1.8vh;
-    border-radius: 3vh;
-    border: solid .1vh var(--inputsBorder);
-    background-color: var(--menuAside);
+    gap: 1rem;
+    min-height: 2.75rem;
+    width: 100%;
+    min-width: 0;
+    padding: .45rem .7rem;
+    border: 0;
+    border-radius: .7rem;
+    background: transparent;
     color: var(--descriptionText);
     font: inherit;
-    font-size: clamp(2px,2vh,20px);
+    font-size: clamp(.95rem, 1.9vh, 1.15rem);
     cursor: pointer;
     text-align: left;
 }
 
-.ChatAi .mainChatWelcome .chatSuggestions button:hover{
-    background-color: var(--iconHover);
-    border-color: var(--chatAccent);
+.ChatAi.chatAiEmpty .chatSuggestions button:hover{
+    background: var(--cardHover);
     color: var(--mainText);
 }
 
-.ChatAi .mainChatWelcome .chatSuggestions button i{
-    color: var(--chatAccent);
+.ChatAi.chatAiEmpty .chatSuggestions button:focus-visible{
+    outline: 2px solid var(--chatAccent);
+    outline-offset: 2px;
+}
+
+.ChatAi.chatAiEmpty .chatSuggestions button i{
+    flex: 0 0 1.5rem;
+    text-align: center;
+}
+
+.ChatAi.chatAiEmpty .chatSuggestions button span{
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 
@@ -339,11 +502,11 @@
 }
 
 .ChatAi .ButtonMenu:hover{
-    background-color: #fff;
+    background-color: var(--iconHover);
 }
 
 .ChatAi .ButtonMenu:hover i{
-    color: #1E1E1E;
+    color: var(--mainText);
 }
 
 @keyframes appearChatAi {
@@ -372,16 +535,21 @@
         border-radius: 2vh;
     }
 
-    .ChatAi .headChat .BoldTitle{
-        display: none;
-    }
-
     .ChatAi .chatAiInput{
         width: 100%;
         padding-bottom: 4vh;
     }
 
-    .ChatAi .mainChatWelcome .chatSuggestions button{
+    .ChatAi.chatAiEmpty .chatEmptyPreferences{
+        padding-inline: 0;
+        flex-wrap: wrap;
+    }
+
+    .ChatAi.chatAiEmpty .chatSuggestions{
+        padding-inline: 0;
+    }
+
+    .ChatAi.chatAiEmpty .chatSuggestions button{
         width: 100%;
     }
 
@@ -395,4 +563,60 @@
         height: 100%;
         width: 100%;
     }
+}
+
+/* Capa de arrastrar y soltar archivos sobre el chat */
+.ChatAi .chatDropOverlay{
+    position: absolute;
+    inset: 1vh;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px dashed var(--chatAccent);
+    border-radius: 2vh;
+    background-color: var(--bgOpacity);
+    backdrop-filter: blur(.6vh);
+    pointer-events: none;
+}
+
+.ChatAi .chatDropOverlay > div{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1vh;
+    color: var(--mainText);
+    text-align: center;
+}
+
+.ChatAi .chatDropOverlay i{
+    font-size: clamp(28px,5vh,50px);
+    color: var(--chatAccent);
+}
+
+.ChatAi .chatDropOverlay strong{
+    font-size: clamp(16px,2.6vh,26px);
+    font-weight: 600;
+}
+
+.ChatAi .chatDropOverlay span{
+    font-size: clamp(12px,1.8vh,18px);
+    color: var(--descriptionText);
+}
+
+.ChatAi .srOnly{
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.ChatAi .spaceChatAi .ChatMessage .AttachmentCard .attachmentName{
+    color: var(--mainText) !important;
+    font-weight: 500;
 }

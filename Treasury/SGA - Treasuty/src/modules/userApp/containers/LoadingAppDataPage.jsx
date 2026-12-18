@@ -26,7 +26,7 @@ export function LoadingAppDataPage({title}){
                 <div className="loadingDot"></div>
             </div>
             <h6>{title? title:'Cargando el contenido de su aplicación...'}</h6>
-            <strong>SGA - Tesorería</strong>
+            <strong>SGA - Facturación</strong>
         </div>
     )
 }

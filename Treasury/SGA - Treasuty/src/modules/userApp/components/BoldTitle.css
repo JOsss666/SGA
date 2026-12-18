@@ -1,8 +1,8 @@
 @import '../containers/UserApp.css';
 
 
-.sgaTreasury .BoldTitle{
-    font-weight: 400;
+.BoldTitle{
+    font-weight: 500;
     font-size: clamp(4px,4vh,40px);
     color:var(--mainText) ;
     transition: .3s;

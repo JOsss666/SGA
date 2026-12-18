@@ -1,0 +1,79 @@
+.sgaTreasury .banksCards .bankCardSkeleton {
+    cursor: default;
+}
+
+.sgaTreasury .banksCards .bankCardSkeleton .bankCardSkeletonRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1vh;
+    margin-bottom: 1vh;
+}
+
+.sgaTreasury .banksCards .bankCardSkeleton .bankCardSkeletonBlock {
+    display: block;
+    flex-shrink: 0;
+    border-radius: 6px;
+    background: linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--mainText) 8%, transparent) 25%,
+        color-mix(in srgb, var(--mainText) 18%, transparent) 50%,
+        color-mix(in srgb, var(--mainText) 8%, transparent) 75%
+    );
+    background-size: 200% 100%;
+    animation: bankCardSkeletonShimmer 1.4s linear infinite;
+}
+
+.sgaTreasury .banksCards .bankCardSkeleton .bankCardSkeletonLabel {
+    width: 45%;
+    height: 4.4vh;
+    border-radius: 4vh;
+}
+
+.sgaTreasury .banksCards .bankCardSkeleton .bankCardSkeletonBell {
+    width: 5vh;
+    height: 5vh;
+    border-radius: 50%;
+}
+
+.sgaTreasury .banksCards .bankCardSkeleton .bankCardSkeletonTitle {
+    width: 65%;
+    height: 3vh;
+}
+
+.sgaTreasury .banksCards .bankCardSkeleton .bankCardSkeletonText {
+    width: 85%;
+    height: 2vh;
+}
+
+.sgaTreasury .banksCards .bankCardSkeleton .bankCardSkeletonActions {
+    margin: auto 0 0;
+    justify-content: flex-start;
+}
+
+.sgaTreasury .banksCards .bankCardSkeleton .bankCardSkeletonFavorite {
+    width: 4vh;
+    height: 4vh;
+}
+
+.sgaTreasury .banksCards .bankCardSkeleton .bankCardSkeletonDetails {
+    width: 40%;
+    height: 4.4vh;
+    margin-left: auto;
+}
+
+.sgaTreasury .banksCards .bankCardSkeleton .bankCardSkeletonGear {
+    width: 40px;
+    height: 40px;
+}
+
+@keyframes bankCardSkeletonShimmer {
+    from { background-position: 200% 0; }
+    to { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sgaTreasury .banksCards .bankCardSkeleton .bankCardSkeletonBlock {
+        animation: none;
+    }
+}

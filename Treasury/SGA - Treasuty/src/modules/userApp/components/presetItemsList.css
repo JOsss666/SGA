@@ -1,0 +1,129 @@
+.presetItemsList {
+    display: flex;
+    flex-direction: column;
+    gap: 2vh;
+    width: 100%;
+    color: var(--mainText);
+}
+
+.presetItemsList .presetItemsListTitle {
+    font-size: clamp(16px, 2.5vh, 25px);
+    font-weight: 500;
+}
+
+.presetItemsList .presetItemsListBlock {
+    display: flex;
+    flex-direction: column;
+    gap: 1vh;
+    padding: 1.5vh 2vh;
+    border: 1px solid var(--inputsBorder);
+    border-radius: 1vh;
+}
+
+.presetItemsList header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1vh 2vw;
+    color: var(--descriptionText);
+    font-size: clamp(14px, 2vh, 20px);
+}
+
+.presetItemsList header button {
+    min-width: 44px;
+    min-height: 44px;
+    border: 0;
+    border-radius: 1vh;
+    background: transparent;
+    color: var(--descriptionText);
+    cursor: pointer;
+}
+
+.presetItemsList header button:hover,
+.presetItemsList header button:focus-visible {
+    background: var(--cardHover);
+    color: var(--statusError);
+}
+
+.presetItemsList .presetItemsListPreset {
+    border: 1px solid var(--inputsBorder);
+    border-radius: 1vh;
+}
+
+.presetItemsList summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1vh 2vw;
+    min-height: 44px;
+    padding: 1.5vh 2vh;
+    border-radius: 1vh;
+    cursor: pointer;
+    font-size: clamp(14px, 1.8vh, 18px);
+}
+
+.presetItemsList summary:hover {
+    background: var(--cardHover);
+}
+
+.presetItemsList summary::before {
+    content: '▸';
+    color: var(--descriptionText);
+}
+
+.presetItemsList details[open] summary::before {
+    content: '▾';
+}
+
+.presetItemsList .presetItemsListName {
+    display: flex;
+    flex: 1 1 16rem;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.presetItemsList small,
+.presetItemsList h6,
+.presetItemsList p {
+    margin: 0;
+    color: var(--descriptionText);
+}
+
+.presetItemsList ul {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0 2vh;
+    list-style: none;
+}
+
+.presetItemsList .presetItemsListItem {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1vh 2vw;
+    padding: 1vh 0;
+    border-top: 1px dashed var(--inputsBorder);
+}
+
+.presetItemsList dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1vh 2vw;
+    margin: 0;
+}
+
+.presetItemsList dt {
+    color: var(--descriptionText);
+    font-size: .8rem;
+}
+
+.presetItemsList dd {
+    margin: 0;
+}
+
+.presetItemsList .presetItemsListError {
+    color: var(--statusError);
+}

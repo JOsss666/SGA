@@ -74,7 +74,7 @@ export function percentil(datos , p){
     if (!datos || datos.length === 0) return 0;
 
         //percentil entre 0 y 100
-        if (p < 0 || p > 100) throw new error ("percentil entre 0 y 100")
+        if (p < 0 || p > 100) throw new Error ("percentil entre 0 y 100")
             const orden = [...datos].sort((a,b) => a-b);
             const n = orden.length;
 

@@ -1,11 +1,14 @@
-import { cloneElement, isValidElement, useEffect, useMemo, useRef, useState } from 'react';
+import { cloneElement, isValidElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { UniversalRow } from '../components/universalRow';
 import { UniversalTableLoadingShader } from '../components/universalTableLoadingShader';
+import { TableSelectionBar, useTableSelection } from '../components/universalTableSelection';
 import './universalTable.css';
 
 const normalizeText = (value) => String(value ?? '').trim().toLocaleLowerCase('es-CO');
 const normalizeFilterValue = (value) => String(value ?? '');
+// Una celda puede tener varios valores (arreglo): cada uno filtra y busca por separado.
+const toFilterTokens = (value) => (Array.isArray(value) ? value : [value]);
 const NO_SELECTED_ROWS = Object.freeze([]);
 const isSelectedResult = (result, index, selectedRows, getRowKey) => {
     const rowKey = getRowKey?.(result, index) ?? result?.id ?? index;
@@ -24,7 +27,7 @@ const normalizeColumnValues = (column, results) => {
     const providedValues = Array.isArray(column.values) ? column.values : [];
     const sourceValues = providedValues.length > 0
         ? providedValues
-        : results.map((result) => result?.[column.key]);
+        : results.flatMap((result) => toFilterTokens(result?.[column.key]));
     const uniqueValues = new Map();
 
     sourceValues.forEach((entry) => {
@@ -56,7 +59,12 @@ export function UniversalTable({
     Row = UniversalRow,
     rowHeight = 56,
     height,
-    selectedRows = [],
+    selectedRows: controlledSelectedRows,
+    onSelectionChange,
+    actions = [],
+    headerRenderers = {},
+    onFilteredResultsChange,
+    fitColumnsToContent = false,
     getRowKey,
     keepSelectedRowsVisible = false,
     onResultsChange,
@@ -68,6 +76,20 @@ export function UniversalTable({
         () => columns.filter((column) => column.visible !== false),
         [columns]
     );
+    const selection = useTableSelection({
+        columns: visibleColumns,
+        results: tableResults,
+        getRowKey,
+        selectedRows: controlledSelectedRows,
+        onSelectionChange,
+        rowProps,
+        headerRenderers,
+        actions,
+        disabled,
+        loading
+    });
+    const selectedRows = selection.selectedKeys;
+    const tableColumns = selection.columns;
     const [sortConfig, setSortConfig] = useState(() => getInitialSort(columns));
     const [columnFilters, setColumnFilters] = useState({});
     const [openFilterKey, setOpenFilterKey] = useState(null);
@@ -81,6 +103,29 @@ export function UniversalTable({
         ? selectedRows
         : NO_SELECTED_ROWS;
     const getRowKeyForVisibility = keepSelectedRowsVisible ? getRowKey : undefined;
+
+    const [contentWidths, setContentWidths] = useState({});
+    useLayoutEffect(() => {
+        if (!fitColumnsToContent || !headerRef.current) return undefined;
+        const cells = [...headerRef.current.querySelectorAll('[role="columnheader"]')];
+        const measure = () => {
+            const widths = Object.fromEntries(cells.map((cell, index) => [
+                tableColumns[index]?.key, cell.getBoundingClientRect().width
+            ]));
+            setContentWidths((current) => Object.keys(current).length === cells.length
+                && Object.entries(widths).every(([key, width]) => current[key] === width) ? current : widths);
+        };
+        measure();
+        const observer = new ResizeObserver(measure);
+        cells.forEach((cell) => observer.observe(cell));
+        return () => observer.disconnect();
+    }, [fitColumnsToContent, visibleColumns]);
+    const rowColumns = fitColumnsToContent
+        ? tableColumns.map((column) => {
+            const width = contentWidths[column.key];
+            return width ? { ...column, flex: `0 0 ${width}px`, minWidth: `${width}px`, maxWidth: `${width}px` } : column;
+        })
+        : tableColumns;
 
     useEffect(() => {
         setSortConfig(getInitialSort(columns));
@@ -157,13 +202,13 @@ export function UniversalTable({
             }
 
             const matchesSearch = !normalizedSearch || visibleColumns.some((column) => (
-                normalizeText(result?.[column.key]).includes(normalizedSearch)
+                toFilterTokens(result?.[column.key]).some((token) => normalizeText(token).includes(normalizedSearch))
             ));
 
             if (!matchesSearch) return false;
 
             return Object.entries(columnFilters).every(([columnKey, selectedValues]) => (
-                selectedValues.includes(normalizeFilterValue(result?.[columnKey]))
+                toFilterTokens(result?.[columnKey]).some((token) => selectedValues.includes(normalizeFilterValue(token)))
             ));
         });
 
@@ -235,6 +280,10 @@ export function UniversalTable({
         onResultsChange?.(filteredResults);
     }, [filteredResults, onResultsChange]);
 
+    useEffect(() => {
+        onFilteredResultsChange?.(filteredResults);
+    }, [filteredResults, onFilteredResultsChange]);
+
     const rowVirtualizer = useVirtualizer({
         count: filteredResults.length,
         getScrollElement: () => bodyRef.current,
@@ -242,7 +291,9 @@ export function UniversalTable({
         overscan: 7
     });
 
-    const minimumTableWidth = Math.max(visibleColumns.length * 150, 620);
+    const minimumTableWidth = fitColumnsToContent
+        ? Math.max(Object.values(contentWidths).reduce((sum, width) => sum + width, 0), 620)
+        : Math.max(visibleColumns.length * 150 + (selection.enabled ? 64 : 0), 620);
 
     const optionsForOpenColumn = useMemo(
         () => openFilterKey ? columnValueOptions[openFilterKey] ?? [] : [],
@@ -342,16 +393,13 @@ export function UniversalTable({
     };
 
     const renderRow = (result, index) => {
-        const rowKey = getRowKey?.(result, index) ?? result?.id ?? index;
-
+        const rowKey = selection.keyOf(result, index);
         const sharedProps = {
-            ...rowProps,
+            ...selection.rowProps,
             info: result,
-            columns: visibleColumns,
+            columns: rowColumns,
             disabled,
-            selected: selectedRows.some(
-                (selectedId) => String(selectedId) === String(rowKey)
-            ),
+            selected: selection.selectedSet.has(String(rowKey)),
             index
         };
 
@@ -404,15 +452,16 @@ export function UniversalTable({
 
     return (
         <section
-            className={`universalTable${disabled ? ' disabled' : ''}`}
+            className={`universalTable${disabled ? ' disabled' : ''}${fitColumnsToContent ? ' fitContentColumns' : ''}`}
             ref={tableRef}
             style={height === undefined ? undefined : { height }}
             role="table"
             aria-busy={loading}
             aria-disabled={disabled}
             aria-rowcount={filteredResults.length}
-            aria-colcount={visibleColumns.length}
+            aria-colcount={tableColumns.length}
         >
+            <TableSelectionBar selection={selection} actions={actions} disabled={disabled || loading} />
             <div className="universalTableHeaderViewport" ref={headerRef} role="rowgroup">
                 {hasTotals && (
                     <div
@@ -421,7 +470,7 @@ export function UniversalTable({
                         aria-label="Totales de las filas filtradas"
                         style={{ minWidth: `${minimumTableWidth}px` }}
                     >
-                        {visibleColumns.map((column, index) => (
+                        {tableColumns.map((column) => (
                             <div
                                 className="universalTableTotalCell"
                                 role="cell"
@@ -435,13 +484,13 @@ export function UniversalTable({
                                 {column.total != null && (
                                     <span
                                         title={
-                                            typeof totals[index] === 'string' ||
-                                            typeof totals[index] === 'number'
-                                                ? `Total ${column.label}: ${totals[index]}`
+                                            typeof totals[visibleColumns.indexOf(column)] === 'string' ||
+                                            typeof totals[visibleColumns.indexOf(column)] === 'number'
+                                                ? `Total ${column.label}: ${totals[visibleColumns.indexOf(column)]}`
                                                 : undefined
                                         }
                                     >
-                                        {loading ? '—' : totals[index]}
+                                        {loading ? '—' : totals[visibleColumns.indexOf(column)]}
                                     </span>
                                 )}
                             </div>
@@ -454,7 +503,7 @@ export function UniversalTable({
                     role="row"
                     style={{ minWidth: `${minimumTableWidth}px` }}
                 >
-                    {visibleColumns.map((column) => {
+                    {tableColumns.map((column) => {
                         const isFiltered = Object.hasOwn(columnFilters, column.key);
                         const isSorted = sortConfig?.key === column.key;
 
@@ -471,39 +520,44 @@ export function UniversalTable({
                                 }
                                 key={column.key}
                                 style={{
-                                    flex: column.flex ?? '1 1 10rem',
-                                    minWidth: column.minWidth ?? '8rem',
-                                    maxWidth: column.maxWidth
+                                    flex: fitColumnsToContent ? '0 0 auto' : column.flex ?? '1 1 10rem',
+                                    width: fitColumnsToContent ? 'fit-content' : undefined,
+                                    minWidth: fitColumnsToContent ? 'max-content' : column.minWidth ?? '8rem',
+                                    maxWidth: fitColumnsToContent ? undefined : column.maxWidth
                                 }}
                                 data-status={column.status ?? undefined}
                             >
-                                <button
-                                    className="universalTableSortButton"
-                                    type="button"
-                                    disabled={disabled || loading || column.sortable === false}
-                                    onClick={() => handleSort(column)}
-                                >
-                                    <span>{column.label}</span>
-                                    <i
-                                        className={`${isSorted ? 'sortedColumIcon' : ''} ${
-                                            isSorted
-                                                ? `fa-solid fa-arrow-${sortConfig.order === 'ASC' ? 'down' : 'up'}-short-wide`
-                                                : 'bi bi-caret-down'
-                                        }`}
-                                        aria-hidden="true"
-                                    />
-                                </button>
+                                {selection.headerRenderers[column.key]
+                                    ? selection.headerRenderers[column.key]({ column, filteredResults, selectedRows, disabled, loading })
+                                    : <>
+                                        <button
+                                            className="universalTableSortButton"
+                                            type="button"
+                                            disabled={disabled || loading || column.sortable === false}
+                                            onClick={() => handleSort(column)}
+                                        >
+                                            <span>{column.label}</span>
+                                            <i
+                                                className={`${isSorted ? 'sortedColumIcon' : ''} ${
+                                                    isSorted
+                                                        ? `fa-solid fa-arrow-${sortConfig.order === 'ASC' ? 'down' : 'up'}-short-wide`
+                                                        : 'bi bi-caret-down'
+                                                }`}
+                                                aria-hidden="true"
+                                            />
+                                        </button>
 
-                                <button
-                                    className={`universalTableFilterButton${isFiltered ? ' active' : ''}`}
-                                    type="button"
-                                    disabled={disabled || loading || column.filterable === false}
-                                    aria-label={`Filtrar columna ${column.label}`}
-                                    aria-expanded={openFilterKey === column.key}
-                                    onClick={(event) => openColumnFilter(event, column.key)}
-                                >
-                                    <i className="bi bi-funnel" />
-                                </button>
+                                        <button
+                                            className={`universalTableFilterButton${isFiltered ? ' active' : ''}`}
+                                            type="button"
+                                            disabled={disabled || loading || column.filterable === false}
+                                            aria-label={`Filtrar columna ${column.label}`}
+                                            aria-expanded={openFilterKey === column.key}
+                                            onClick={(event) => openColumnFilter(event, column.key)}
+                                        >
+                                            <i className="bi bi-funnel" />
+                                        </button>
+                                    </>}
                             </div>
                         );
                     })}
@@ -609,7 +663,7 @@ export function UniversalTable({
                     className="universalTableBodyContent"
                     style={{ minWidth: `${minimumTableWidth}px` }}
                 >
-                    {loading && <UniversalTableLoadingShader columns={visibleColumns} />}
+                    {loading && <UniversalTableLoadingShader columns={rowColumns} />}
 
                     {!loading && filteredResults.length > 0 && (
                         <div
@@ -655,6 +709,8 @@ export function UniversalTable({
 
             <footer className="universalTableFooter" aria-live="polite">
                 {filteredResults.length} de {tableResults.length} resultados
+                {selection.enabled && selection.selectedResults.length > 0
+                    && ` · ${selection.selectedResults.length} ${selection.selectedResults.length === 1 ? 'seleccionado' : 'seleccionados'}`}
             </footer>
         </section>
     );

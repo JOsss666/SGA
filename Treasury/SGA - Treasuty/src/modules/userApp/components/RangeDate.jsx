@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { DayPicker } from 'react-day-picker';
 import { es } from 'react-day-picker/locale';
 import { format, parseISO } from 'date-fns';
-import { FormInput } from './FormInput';
 import 'react-day-picker/src/style.css';
 import './RangeDate.css';
 
@@ -108,33 +107,35 @@ export function RangeDate({
     return (
         <div className={`RangeDate align${align === 'right' ? 'Right' : 'Left'}`} ref={rangeDateRef}>
             <div className="RangeDateInputs" role="group" aria-label={label}>
-                <FormInput
-                    type="date"
-                    value={visibleStartDate}
-                    min={minDate}
-                    max={visibleEndDate || maxDate}
-                    disabled={disabled}
-                    required={false}
-                    readOnly
-                    hideLabel
-                    ariaLabel="Fecha inicial"
-                    onFocus={() => openCalendar('from')}
-                    onClick={() => openCalendar('from')}
-                />
+                <label className="RangeDateInput">
+                    <span className="RangeDateVisuallyHidden">Fecha inicial</span>
+                    <input
+                        type="date"
+                        value={visibleStartDate}
+                        min={minDate}
+                        max={visibleEndDate || maxDate}
+                        disabled={disabled}
+                        readOnly
+                        aria-label="Fecha inicial"
+                        onFocus={() => openCalendar('from')}
+                        onClick={() => openCalendar('from')}
+                    />
+                </label>
                 <span className="RangeDateSeparator" aria-hidden="true">–</span>
-                <FormInput
-                    type="date"
-                    value={visibleEndDate}
-                    min={visibleStartDate || minDate}
-                    max={maxDate}
-                    disabled={disabled}
-                    required={false}
-                    readOnly
-                    hideLabel
-                    ariaLabel="Fecha final"
-                    onFocus={() => openCalendar('to')}
-                    onClick={() => openCalendar('to')}
-                />
+                <label className="RangeDateInput">
+                    <span className="RangeDateVisuallyHidden">Fecha final</span>
+                    <input
+                        type="date"
+                        value={visibleEndDate}
+                        min={visibleStartDate || minDate}
+                        max={maxDate}
+                        disabled={disabled}
+                        readOnly
+                        aria-label="Fecha final"
+                        onFocus={() => openCalendar('to')}
+                        onClick={() => openCalendar('to')}
+                    />
+                </label>
             </div>
 
             {open && (
@@ -158,7 +159,7 @@ export function RangeDate({
                     <footer className="RangeDateActions">
                         <button type="button" disabled={!selectedRange} onClick={clearRange}>
                             Limpiar
-                            <i className="bi bi-trash3"/>
+                            <i className="bi bi-trash3" aria-hidden="true" />
                         </button>
                         <button className="primary" type="button" onClick={() => setOpen(false)}>Listo</button>
                     </footer>

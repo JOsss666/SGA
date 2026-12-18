@@ -387,3 +387,24 @@ input[type=number] {
     }
 
 }
+
+.UserApp .headApp .subMenuHeader .AiAssitantBtn {
+    height: 4.5vh;
+    width: 4.5vh;
+    margin: auto 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    transition: transform .3s ease;
+}
+
+.UserApp .headApp .subMenuHeader .AiAssitantBtn:hover {
+    transform: scale(.96);
+}
+
+.UserApp .headApp .subMenuHeader .AiAssitantBtn img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}

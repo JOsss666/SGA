@@ -58,3 +58,21 @@
         transition: none;
     }
 }
+
+/* Fila clickable e indicadores de estado (informe de procesos migrado). */
+.sgaTreasury .universalRow.clickable {
+    cursor: pointer;
+}
+
+:root .sgaTreasury .universalRow.rowStatus_pending {
+    background-color: #FEFCE8;
+}
+:root.dark .sgaTreasury .universalRow.rowStatus_pending {
+    background-color: #894B0A40;
+}
+:root .sgaTreasury .universalRow.rowStatus_cancelled {
+    background-color: #FFE2E2;
+}
+:root.dark .sgaTreasury .universalRow.rowStatus_cancelled {
+    background-color: #82181A90;
+}

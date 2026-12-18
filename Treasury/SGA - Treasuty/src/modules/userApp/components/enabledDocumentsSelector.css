@@ -1,0 +1,61 @@
+.enabledDocumentsSelector {
+    width: 100%;
+}
+
+.enabledDocumentsSelector .enabledDocumentsList {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    list-style: none;
+    margin: 0.75rem 0 0;
+    padding: 0;
+}
+
+.enabledDocumentsSelector .enabledDocumentRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.25rem 0.5rem 0.25rem 0.75rem;
+    border-bottom: 1px dashed var(--inputsBorder);
+    color: var(--mainText);
+}
+
+.enabledDocumentsSelector .enabledDocumentRow span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: clamp(2px, 2vh, 20px);
+}
+
+.enabledDocumentsSelector .enabledDocumentRow button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 44px;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 1vh;
+    background: transparent;
+    color: var(--mainText);
+    cursor: pointer;
+}
+
+.enabledDocumentsSelector .enabledDocumentRow button:hover:not(:disabled) {
+    background: var(--cardHover);
+    color: var(--noticeLike);
+}
+
+.enabledDocumentsSelector .enabledDocumentRow button:focus-visible {
+    outline: 2px solid var(--mainText);
+    outline-offset: 2px;
+}
+
+.enabledDocumentsSelector .enabledDocumentRow button:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+.enabledDocumentsSelector .enabledDocumentRow i {
+    font-size: clamp(2px, 2vh, 20px);
+}
