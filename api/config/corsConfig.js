@@ -11,7 +11,11 @@ const productionOrigins = [
     'https://treasury.sga360.co',
     // External connections
     'https://suppliers.sga360.co',
-    'https://clients.sga360.co'
+    'https://clients.sga360.co',
+    // Despliegues en Render
+    'https://sga-1-wv7x.onrender.com',
+    'https://clients-portal-bulx.onrender.com',
+    'https://suppliers-portal.onrender.com'
 ];
 
 // Solo para desarrollo local: se declaran en el .env de la máquina del
