@@ -314,11 +314,11 @@ export function FormNewClientOrder({params,reloadFun,canRepeatServices}){
         setDisabled(true);
         setLoading(true)
         let res = await postInfo('/facturation/newClientOrder',formInfo);
-        if(typeof(parseInt(res.id)) == 'number'){
+        if(res?.id != undefined){
             addNotification({
                 type:'aproved',
-                title:`Orden de cliente #${res.id}`,
-                description:`La orden de cliente #${res.id}, fue creada correctamente.`
+                title:`Orden de cliente #${res.ownSerial}`,
+                description:`La orden de cliente #${res.ownSerial}, fue creada correctamente.`
             });
         }else{
             addNotification({
@@ -326,6 +326,9 @@ export function FormNewClientOrder({params,reloadFun,canRepeatServices}){
                 title:`Error al crear la orden de cliente`,
                 description:`Hubo un problema al crear la orden de cliente, intentelo de nuevo.`
             });
+            setDisabled(false);
+            setLoading(false);
+            return;
         }
         setDisabled(false);
         setLoading(false);
