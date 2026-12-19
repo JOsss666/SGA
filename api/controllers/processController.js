@@ -1,4 +1,5 @@
 
+import { bindValue, limitClause } from '../services/sqlSafetyService.js';
 import { useDataBase, withTransaction } from "../app.js";
 import { appendBusinessDateRange, companyTimeZoneSql } from "../services/businessTimeZoneService.js";
 import { positiveSerial, isBusinessDate } from '../services/searchQuery.js';
@@ -243,7 +244,7 @@ processController.getOp = (req,res)=>{
                 ON d.created_by = u.user_id
             ${whereQuery}
             ORDER BY d.id DESC
-            ${ info.limint ? `LIMIT ${info.limint}` : "" }; `
+            ${limitClause(info.limint, values)}; `
         let consulta = await useDataBase(sentence,values,1);
         res.writeHead(200,{'Content-Type':'text/plain'})
         res.end(JSON.stringify(consulta));
@@ -662,7 +663,9 @@ processController.searchDocument = (req,res)=>{
     })
     req.on('end',async()=>{
         let info = JSON.parse(data);
-        let sentenceOp = `SELECT
+        const values = [];
+        const p = value => bindValue(value, values);
+        const sentenceOp = () => `SELECT
                 'OP' AS type,
                 sga_process.OPS.op_id AS id,
                 sga_process.OPS.store_id,
@@ -672,12 +675,12 @@ processController.searchDocument = (req,res)=>{
             FROM
                 sga_process.OPS
             WHERE
-                sga_process.OPS.company_id = ${info.company_id}
-                AND sga_process.OPS.op_id LIKE '${info.searchVal}' 
-                ${info.store_id != null? ` AND sga_process.OPS.store_id = ${info.store_id} `:''}
-                ${(info.initialDate!= null && info.finalDate != null)? ` AND DATE(sga_process.OPS.created_at) BETWEEN '${info.initialDate}' AND '${info.finalDate}'   `:''}
+                sga_process.OPS.company_id = ${p(info.company_id)}
+                AND sga_process.OPS.op_id LIKE ${p(info.searchVal)} 
+                ${info.store_id != null? ` AND sga_process.OPS.store_id = ${p(info.store_id)} `:''}
+                ${(info.initialDate!= null && info.finalDate != null)? ` AND DATE(sga_process.OPS.created_at) BETWEEN ${p(info.initialDate)} AND ${p(info.finalDate)}   `:''}
         `;
-        let sentenceOC = `SELECT
+        const sentenceOC = () => `SELECT
                 'OC' AS type,
                 sga_process.OCS.id,
                 sga_process.OCS.store_id,
@@ -687,12 +690,12 @@ processController.searchDocument = (req,res)=>{
             FROM
                 sga_process.OCS
             WHERE
-                sga_process.OCS.company_id = ${info.company_id} 
-                AND sga_process.OCS.id LIKE '${info.searchVal}' OR sga_process.OCS.description LIKE '${info.searchVal}'
-                ${info.store_id != null? ` AND sga_process.OCS.store_id = ${info.store_id} `:''}
-                ${(info.initialDate!= null && info.finalDate != null)? ` AND DATE(sga_process.OCS.created_at) BETWEEN '${info.initialDate}' AND '${info.finalDate}'   `:''}
+                sga_process.OCS.company_id = ${p(info.company_id)} 
+                AND sga_process.OCS.id LIKE ${p(info.searchVal)} OR sga_process.OCS.description LIKE ${p(info.searchVal)}
+                ${info.store_id != null? ` AND sga_process.OCS.store_id = ${p(info.store_id)} `:''}
+                ${(info.initialDate!= null && info.finalDate != null)? ` AND DATE(sga_process.OCS.created_at) BETWEEN ${p(info.initialDate)} AND ${p(info.finalDate)}   `:''}
         `;
-        let sentenceDC = `SELECT
+        const sentenceDC = () => `SELECT
                 'DC' AS type,
                 sga_process.DCS.id,
                 sga_process.DCS.store_id,
@@ -702,12 +705,12 @@ processController.searchDocument = (req,res)=>{
             FROM
                 sga_process.DCS
             WHERE
-                sga_process.DCS.company_id = ${info.company_id}
-                AND sga_process.DCS.id LIKE '${info.searchVal}' OR sga_process.DCS.description LIKE '${info.searchVal}'
-                ${info.store_id != null? ` AND sga_process.DCS.store_id = ${info.store_id} `:''}
-                ${(info.initialDate!= null && info.finalDate != null)? ` AND DATE(sga_process.DCS.created_at) BETWEEN '${info.initialDate}' AND '${info.finalDate}'   `:''}
+                sga_process.DCS.company_id = ${p(info.company_id)}
+                AND sga_process.DCS.id LIKE ${p(info.searchVal)} OR sga_process.DCS.description LIKE ${p(info.searchVal)}
+                ${info.store_id != null? ` AND sga_process.DCS.store_id = ${p(info.store_id)} `:''}
+                ${(info.initialDate!= null && info.finalDate != null)? ` AND DATE(sga_process.DCS.created_at) BETWEEN ${p(info.initialDate)} AND ${p(info.finalDate)}   `:''}
         `;
-        let sentenceFV = `SELECT
+        const sentenceFV = () => `SELECT
                 'FC' AS type,
                 sga_process.FVS.id,
                 sga_process.FVS.store_id,
@@ -717,12 +720,12 @@ processController.searchDocument = (req,res)=>{
             FROM
                 sga_process.FVS
             WHERE
-                sga_process.FVS.company_id = ${info.company_id}
-                AND sga_process.FVS.id LIKE '${info.searchVal}' OR sga_process.FVS.description LIKE '${info.searchVal}'
-                ${info.store_id != null? ` AND sga_process.FVS.store_id = ${info.store_id} `:''}
-                ${(info.initialDate!= null && info.finalDate != null)? ` AND DATE(sga_process.FVS.created_at) BETWEEN '${info.initialDate}' AND '${info.finalDate}'   `:''}
+                sga_process.FVS.company_id = ${p(info.company_id)}
+                AND sga_process.FVS.id LIKE ${p(info.searchVal)} OR sga_process.FVS.description LIKE ${p(info.searchVal)}
+                ${info.store_id != null? ` AND sga_process.FVS.store_id = ${p(info.store_id)} `:''}
+                ${(info.initialDate!= null && info.finalDate != null)? ` AND DATE(sga_process.FVS.created_at) BETWEEN ${p(info.initialDate)} AND ${p(info.finalDate)}   `:''}
         `;
-        let sentenceCI = `SELECT
+        const sentenceCI = () => `SELECT
                 'CI' AS type,
                 sga_process.CIS.id,
                 sga_process.CIS.store_id,
@@ -732,10 +735,10 @@ processController.searchDocument = (req,res)=>{
             FROM
                 sga_process.CIS
             WHERE
-                sga_process.CIS.company_id = ${info.company_id}
-                AND sga_process.CIS.id LIKE '${info.searchVal}' OR sga_process.CIS.description LIKE '${info.searchVal}'
-                ${info.store_id != null? ` AND sga_process.CIS.store_id = ${info.store_id} `:''}
-                ${(info.initialDate!= null && info.finalDate != null)? ` AND DATE(sga_process.CIS.created_at) BETWEEN '${info.initialDate}' AND '${info.finalDate}'   `:''}
+                sga_process.CIS.company_id = ${p(info.company_id)}
+                AND sga_process.CIS.id LIKE ${p(info.searchVal)} OR sga_process.CIS.description LIKE ${p(info.searchVal)}
+                ${info.store_id != null? ` AND sga_process.CIS.store_id = ${p(info.store_id)} `:''}
+                ${(info.initialDate!= null && info.finalDate != null)? ` AND DATE(sga_process.CIS.created_at) BETWEEN ${p(info.initialDate)} AND ${p(info.finalDate)}   `:''}
         `;
         
         // Handle Filters and orders
@@ -749,16 +752,16 @@ processController.searchDocument = (req,res)=>{
 
         let searchSentence;
         if(info.types.length == 1 ){
-            searchSentence = dictionaryTypes[info.types[0]];
+            searchSentence = dictionaryTypes[info.types[0]]?.();
         } else {
             searchSentence = `
                 SELECT * FROM (
-                    ${info.types.map(t => dictionaryTypes[t]).join(" UNION ALL ")}
+                    ${info.types.map(t => dictionaryTypes[t]?.()).join(" UNION ALL ")}
                 ) AS documents
                 ORDER BY created_at DESC
             `;
         }
-        let consulta = await useDataBase(searchSentence,[],1);
+        let consulta = await useDataBase(searchSentence,values,1);
         res.writeHead(200,{'Content-Type':'text/plain'})
         res.end(JSON.stringify(consulta));
     })
@@ -1506,7 +1509,7 @@ processController.getInstanceHistorial = (req,res)=>{
                 "Process".process_historial.user_id = "Ecosystem".users.user_id
             ${whereQuery}
             ORDER BY "Process".process_historial.id DESC
-            ${info.limint != undefined ? `LIMIT ${info.limint}`:''}
+            ${limitClause(info.limint, values)}
         `;
 
         let consulta = await useDataBase(sentence,values,1);

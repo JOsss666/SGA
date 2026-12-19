@@ -1,3 +1,4 @@
+import { allowedIdentifier, bindValue, limitClause } from '../services/sqlSafetyService.js';
 import { encrypt, isRelevanPrompt, useDataBase, actualDate } from "../app.js";
 import fs from "fs";
 import path from "path";
@@ -1557,7 +1558,7 @@ controller.getConcepts = (req,res)=>{
         }
 
         if(info.status != null){
-            whereClauses.push(`"Ecosystem".concepts.status = ${info.status}`);
+            whereClauses.push(`"Ecosystem".concepts.status = ${bindValue(info.status, values)}`);
         }
 
         const whereQuery = whereClauses.length > 0
@@ -2411,7 +2412,7 @@ controller.getThirdParties = (req,res)=>{
             ${joinClause}
             ${whereQuery}
             ORDER BY "Ecosystem".thirdParties.names ASC
-            ${info.limit != undefined? `Limit ${info.limit}`:''}
+            ${limitClause(info.limit, values)}
             ;
         `; 
 
@@ -2660,6 +2661,8 @@ controller.processCustomAiRequest = (req, res) => {
 };
 
 
+const ANALYTIC_COLUMNS = Object.freeze(['id', 'created_at', 'status', 'document_type', 'document_number']);
+
 controller.getDocAnalyticDocNumber = async (req, res) => {
     let data = '';
     req.on('data', chunk => data += chunk);
@@ -2734,14 +2737,14 @@ controller.getDocAnalyticDocNumber = async (req, res) => {
                 values.push(info.status);
             }
 
-            if (info.filterField && info.filterValue) {
+            if (info.filterValue && allowedIdentifier(info.filterField, ANALYTIC_COLUMNS)) {
                 whereClauses.push(`${info.filterField} LIKE $${paramIndex++}`);
                 values.push(`%${info.filterValue}%`);
             }
 
             const whereQuery = `WHERE ${whereClauses.join(" AND ")}`;
 
-            const orderQuery = info.orderBy
+            const orderQuery = allowedIdentifier(info.orderBy, [...ANALYTIC_COLUMNS, 'label', 'total'])
                 ? `ORDER BY ${info.orderBy} ${info.orderDirection === "DESC" ? "DESC" : "ASC"}`
                 : `ORDER BY DATE_TRUNC('${truncUnit}', created_at) ASC`;
 
@@ -2831,6 +2834,12 @@ controller.getDocAnalyticDocNumberTable = async (req, res) => {
                 if (period === "DAY") format = "%Y-%m-%d";
                 else if (period === "YEAR") format = "%Y";
                 else format = "%Y-%m";
+
+                // El tipo forma parte del nombre de la tabla: solo letras y guion bajo.
+                if (!/^[A-Za-z_]{1,40}$/.test(info.doc_type ?? '')) {
+                    res.writeHead(400, { 'Content-Type': 'application/json' });
+                    return res.end(JSON.stringify({ error: 'doc_type no válido' }));
+                }
 
                 const tableName = info.doc_type === 'TRS'
                     ? '"Ecosystem".transaction_detail'
