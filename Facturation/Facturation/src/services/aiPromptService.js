@@ -146,8 +146,12 @@ const conversationRequest = async (path, { companyId, method = 'GET', body, sign
     return (await parseResponse(response))?.data;
 };
 
-export const listConversations = options => conversationRequest('', options);
+export const listConversations = (options = {}) => conversationRequest(
+    options.status ? `?status=${encodeURIComponent(options.status)}` : '', options
+);
 export const createConversation = ({ companyId, title }) => conversationRequest('', { companyId, method: 'POST', body: { title } });
+export const updateConversation = ({ companyId, conversationId, changes }) =>
+    conversationRequest(`/${encodeURIComponent(conversationId)}`, { companyId, method: 'PATCH', body: changes });
 export const getConversationMessages = ({ companyId, conversationId, signal }) =>
     conversationRequest(`/${encodeURIComponent(conversationId)}/messages`, { companyId, signal });
 

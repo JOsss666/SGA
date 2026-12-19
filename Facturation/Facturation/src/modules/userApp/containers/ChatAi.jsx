@@ -3,8 +3,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ButtonMenu } from '../components/ButtonMenu'
 import './ChatAi.css'
 import {getAttached, postInfo} from '../../../utils/functions'
-import { AI_AGENTS, listAgents, listModels, streamAgentPrompt, readDocument, classifyDocuments, answerDocumentQuestions, listConversations, createConversation, getConversationMessages } from '../../../services/aiPromptService';
-import { useAiAssistant, useAppInfo, useNotifications } from '../../../context/context';
+import { AI_AGENTS, listAgents, listModels, streamAgentPrompt, readDocument, classifyDocuments, answerDocumentQuestions, listConversations, createConversation, updateConversation, getConversationMessages } from '../../../services/aiPromptService';
+import { useAiAssistant, useAlert, useAppInfo, useNotifications } from '../../../context/context';
+import { ConfirmExternalUser } from './Alerts/confirmExternalUser';
 import { ChatMessage } from '../components/ChatMessage';
 import { ChatComposer } from '../components/ChatAiComponents/ChatComposer';
 import { AiAddHandler } from '../components/ChatAiComponents/AiAddHandler';
@@ -119,6 +120,7 @@ export function ChatAi({visible}){
         cancelAiTask
     } = useAiAssistant();
     const {addNotification} = useNotifications();
+    const {popInAlert} = useAlert();
     const {userInfo,appInfo,appConfig,userConfig} = useAppInfo();
     const fileInput = useRef();
     const folderInput = useRef();
@@ -151,6 +153,8 @@ export function ChatAi({visible}){
     const [modelOptions,setModelOptions] = useState([AUTO_MODEL_OPTION]);
     const [conversations,setConversations] = useState([]);
     const [conversationId,setConversationId] = useState(null);
+    const [conversationArchived,setConversationArchived] = useState(false);
+    const [conversationRevision,setConversationRevision] = useState(0);
     const [loadingConversations,setLoadingConversations] = useState(false);
     const [loadingConversation,setLoadingConversation] = useState(false);
 
@@ -177,7 +181,8 @@ export function ChatAi({visible}){
             const insideOpenPanel = addOptionsRef.current?.contains(event.target)
                 || event.target.closest?.('.AgentsSelector');
             const insideChatsMenu = chatsMenuRef.current?.contains(event.target)
-                || chatsMenuToggleRef.current?.contains(event.target);
+                || chatsMenuToggleRef.current?.contains(event.target)
+                || event.target.closest?.('.ChatAiOptionMenu');
             if (!insideChatsMenu) setVisibleChatsMenu(false);
             if (!insideOpenPanel && !event.target.closest?.('.ChatComposer')) {
                 setVisibleAddOptions(false);
@@ -313,6 +318,7 @@ export function ChatAi({visible}){
         if (!appInfo.company_id) return;
         let active = true;
         setConversationId(null);
+        setConversationArchived(false);
         setChat([]);
         setLoadingConversations(true);
         listConversations({ companyId: appInfo.company_id }).then(rows => {
@@ -323,7 +329,48 @@ export function ChatAi({visible}){
         return () => { active = false; };
     }, [appInfo.company_id, userInfo.user_id, setChat]);
 
-    const selectConversation = async selectedId => {
+    const loadArchivedConversations = useCallback(signal =>
+        listConversations({ companyId: appInfo.company_id, status: 'archived', signal }), [appInfo.company_id]);
+
+    const manageConversation = async (conversation, changes) => {
+        const updated = await updateConversation({
+            companyId: appInfo.company_id, conversationId: conversation.id, changes
+        });
+        setConversations(current => {
+            const remaining = current.filter(item => String(item.id) !== String(conversation.id));
+            if (!updated.deleted_at && updated.status === 'active') remaining.push(updated);
+            return remaining.sort((a, b) =>
+                (Date.parse(b.pinned_at || '') || 0) - (Date.parse(a.pinned_at || '') || 0)
+                || (Date.parse(b.last_message_at || '') || 0) - (Date.parse(a.last_message_at || '') || 0)
+                || Number(b.id) - Number(a.id));
+        });
+        setConversationRevision(current => current + 1);
+        if (String(conversationId) === String(conversation.id)) {
+            if (changes.deleted || changes.status === 'archived') startNewConversation();
+            else if (changes.status === 'active') setConversationArchived(false);
+        }
+        if (!changes.deleted) {
+            addNotification?.({ type: 'aproved', title: 'Conversación actualizada', description: 'Los cambios quedaron guardados.' });
+        }
+    };
+
+    const confirmDeleteConversation = conversation => {
+        const alertId = `deleteConversation-${conversation.id}`;
+        popInAlert(
+            <ConfirmExternalUser
+                alertId={alertId}
+                title="Eliminar conversación"
+                description={`«${conversation.title || 'Chat sin título'}» dejará de aparecer en tus conversaciones.`}
+                confirmText="Eliminar"
+                successTitle="Conversación eliminada"
+                danger
+                onConfirm={() => manageConversation(conversation, { deleted: true })}
+            />,
+            { id: alertId, closeLabel: 'Cancelar' }
+        );
+    };
+
+    const selectConversation = async (selectedId, archived = false) => {
         if (disabled || loadingConversation) return;
         setLoadingConversation(true);
         setVisibleChatsMenu(false);
@@ -339,6 +386,7 @@ export function ChatAi({visible}){
                 aborted: message.status === 'cancelled'
             })));
             setConversationId(selectedId);
+            setConversationArchived(archived);
             setToolActivities([]);
             setVisibleChatsMenu(false);
         } catch (error) {
@@ -369,7 +417,7 @@ export function ChatAi({visible}){
 
     const runPrompt = async(prompt, priorChat, promptAttachments = [])=>{
         const trimmed = (prompt || '').trim();
-        if (!trimmed || disabled) return;
+        if (!trimmed || disabled || conversationArchived) return;
 
         const controller = new AbortController();
         abortRef.current = controller;
@@ -609,7 +657,7 @@ export function ChatAi({visible}){
     const pendingAttachments = attached.filter(element => element.status === 'loading');
     const readyAttachments = attached.filter(element => element.status === 'ready');
     const hasPendingAttachments = pendingAttachments.length > 0;
-    const canSendPrompt = !disabled && !loadingConversation
+    const canSendPrompt = !disabled && !loadingConversation && !conversationArchived
         && !hasPendingAttachments
         && (searchVal.trim().length > 0 || readyAttachments.length > 0);
 
@@ -1055,6 +1103,7 @@ export function ChatAi({visible}){
     const startNewConversation = () => {
         if (disabled || loadingConversation) return;
         setConversationId(null);
+        setConversationArchived(false);
         setChat([]);
         setToolActivities([]);
         uploadControllersRef.current.forEach(controller => controller.abort());
@@ -1112,6 +1161,7 @@ export function ChatAi({visible}){
             </button>
             {visibleChatsMenu && (
                 <ChatsAiMenu
+                    key={`${appInfo.company_id}-${userInfo.user_id}`}
                     ref={chatsMenuRef}
                     currentAgentId={selectedAgentId}
                     currentTier={tier}
@@ -1121,6 +1171,10 @@ export function ChatAi({visible}){
                     loadingConversations={loadingConversations}
                     busy={disabled || loadingConversation}
                     onSelectConversation={selectConversation}
+                    onUpdateConversation={manageConversation}
+                    onDeleteConversation={confirmDeleteConversation}
+                    onLoadArchived={loadArchivedConversations}
+                    conversationRevision={conversationRevision}
                     agents={agentOptions}
                     tiers={AI_TIER_OPTIONS}
                     models={modelOptions}
@@ -1198,13 +1252,23 @@ export function ChatAi({visible}){
                         onSelect={selectMentionedAgent}
                     />
                 )}
+                {conversationArchived && (
+                    <div className="chatArchivedNotice" role="status">
+                        <span>Esta conversación está archivada.</span>
+                        <button type="button" disabled={disabled} onClick={async () => {
+                            const conversation = { id: conversationId };
+                            try { await manageConversation(conversation, { status: 'active' }); }
+                            catch (error) { addNotification?.({ type: 'error', title: 'No se pudo desarchivar', description: error.message }); }
+                        }}>Desarchivar para continuar</button>
+                    </div>
+                )}
                 <ChatComposer
                     inputRef={composerRef}
                     value={searchVal}
                     onChange={handleComposerChange}
                     onKeyDown={handleComposerKeyDown}
                     onSubmit={sendAiPrompt}
-                    disabled={disabled || loadingConversation}
+                    disabled={disabled || loadingConversation || conversationArchived}
                     maxLength={MAX_PROMPT_CHARACTERS}
                     placeholder={isEmpty ? 'Describe una tarea o haz una pregunta' : 'Pregunta lo que necesites'}
                     attachments={attached}

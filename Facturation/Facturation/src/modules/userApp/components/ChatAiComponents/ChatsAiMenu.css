@@ -109,17 +109,75 @@
 .ChatsAiMenu .ChatsAiMenuSection h2{
     margin: .25rem .5rem .35rem;
     color: var(--descriptionText);
-    font-size: .75rem;
-    font-weight: 600;
-    letter-spacing: .04em;
-    text-transform: uppercase;
+    font-size: clamp(1.8px,2vh,20px);
+    font-weight: 450;
+}
+
+.ChatsAiMenu .ChatsAiMenuConversationHeader,
+.ChatsAiMenu .ChatsAiMenuRename{
+    display: flex;
+    align-items: center;
+    gap: .6vh;
+}
+
+.ChatsAiMenu .ChatsAiMenuConversationHeader{
+    justify-content: space-between;
+}
+
+.ChatsAiMenu .ChatsAiMenuArchiveToggle,
+.ChatsAiMenu .ChatsAiMenuRename button{
+    display: flex;
+    width: 3.6vh;
+    height: 3.6vh;
+    border: .1vh solid transparent;
+    border-radius: .8vh;
+    background: transparent;
+    cursor: pointer;
+}
+.ChatsAiMenu .ChatsAiMenuArchiveToggle i{
+    margin: auto;
+    color: var(--descriptionText);
+    font-size: clamp(1.8px,1.8vh,18px);
+}
+
+.ChatsAiMenu .ChatsAiMenuArchiveToggle:hover,
+.ChatsAiMenu .ChatsAiMenuRename button:hover{
+    background: var(--cardHover);
+    color: var(--mainText);
+}
+
+.ChatsAiMenu .ChatsAiMenuRename{
+    padding: .6vh;
+}
+
+.ChatsAiMenu .ChatsAiMenuRename input{
+    flex: 1;
+    min-width: 0;
+    padding: .8vh;
+    border: .1vh solid var(--inputsBorder);
+    border-radius: .8vh;
+    background: var(--inputsBg);
+    color: var(--mainText);
+    font: inherit;
+}
+
+.ChatsAiMenu .ChatsAiMenuArchiveToggle:focus-visible,
+.ChatsAiMenu .ChatsAiMenuRename :focus-visible{
+    outline: .2vh solid var(--chatAccent);
+    outline-offset: .2vh;
+}
+
+.ChatsAiMenu .ChatsAiMenuError{
+    margin: .6vh;
+    color: var(--tagRedText);
+    font-size: 1.7vh;
 }
 
 .ChatsAiMenu .ChatsAiMenuEmpty{
-    margin: .25rem .5rem;
+    margin: 1vh;
     color: var(--descriptionText);
-    font-size: .8rem;
-    line-height: 1.45;
+    font-size: clamp(1.8px,1.8vh,18px);
+    font-weight: 400;
 }
 
 .ChatsAiMenu .ChatsAiMenuFooter{
