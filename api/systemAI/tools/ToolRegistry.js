@@ -39,6 +39,9 @@ import executeSearchReceivables from './executors/searchReceivables.executor.js'
 import executeSearchSga from './executors/searchSga.executor.js';
 import executeGetSearchResult from './executors/getSearchResult.executor.js';
 import proposeSellInvoiceTool from './definitions/proposeSellInvoice.tool.js';
+import listSgaQueriesTool from './definitions/listSgaQueries.tool.js';
+import runSgaQueryTool from './definitions/runSgaQuery.tool.js';
+import { executeListSgaQueries, executeRunSgaQuery } from './executors/sgaQuery.executor.js';
 import { executeProposeCashReceipt, executeProposeSellInvoice } from './executors/proposeAction.executor.js';
 
 const JSON_SCHEMA_TYPES = new Set(['object', 'array', 'string', 'integer', 'number', 'boolean', 'null']);
@@ -140,6 +143,8 @@ const toolRegistry = new ToolRegistry([
     {tool:searchReceivablesTool,execute:executeSearchReceivables},
     {tool:searchSgaTool,execute:executeSearchSga},
     {tool:getSearchResultTool,execute:executeGetSearchResult},
+    {tool:listSgaQueriesTool,execute:executeListSgaQueries},
+    {tool:runSgaQueryTool,execute:executeRunSgaQuery},
     {tool:proposeCashReceiptTool,execute:executeProposeCashReceipt},
     {tool:proposeSellInvoiceTool,execute:executeProposeSellInvoice}
 ]);

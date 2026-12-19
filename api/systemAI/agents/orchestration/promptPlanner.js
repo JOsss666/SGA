@@ -27,6 +27,7 @@ export const TASK_TOOLS = Object.freeze({
     'get-accountability': 'balance contable, cuentas y saldos (incluida cartera y cuentas por pagar)',
     'get-process-processInstances': 'procesos y órdenes de producción o de trabajo',
     'get-user-guides': 'cómo hacer algo dentro de SGA',
+    'run-sga-query': 'cualquier otra consulta: inventario, precios, tesorería, bancos, cajas, contabilidad, procesos, usuarios y catálogos',
     'propose-cash-receipt': 'preparar un recibo de caja o abono a cartera para que el usuario lo confirme',
     'propose-sell-invoice': 'preparar una factura de venta para que el usuario la confirme'
 });
