@@ -8,6 +8,12 @@ const RESULT_LIMIT = 5;
 const normalizeTerm = (searchValue) => (searchValue ?? '').toString().trim();
 const normalizePage = (page) => Math.max(1, Number.parseInt(page, 10) || 1);
 const pageOffset = (page) => (normalizePage(page) - 1) * RESULT_LIMIT;
+// También funciona en bases con locale C, donde lower no convierte todas las tildes.
+const foldSearchSql = expression => `translate(lower(coalesce(${expression}, '')),
+    'áàäâãåéèëêíìïîóòöôõúùüûñçÁÀÄÂÃÅÉÈËÊÍÌÏÎÓÒÖÔÕÚÙÜÛÑÇ',
+    'aaaaaaeeeeiiiiooooouuuuncaaaaaaeeeeiiiiooooouuuunc')`;
+const foldedTerm = foldSearchSql('$2::text');
+const foldedRelatedParty = foldSearchSql("concat_ws(' ', nullif(t.corporative_name, ''), nullif(t.names, ''), nullif(t.\"lastNames\", ''))");
 
 // Ejecuta un SELECT y lo normaliza al contrato {title,page,status,results}.
 // useDataBase(...,1) devuelve [false, []] tanto en "sin resultados" como
@@ -112,7 +118,7 @@ const searchDocuments = (term, companyId, page = 1, match = 'text') => {
     const serial = reference && !reference.processCode ? reference.ownSerial : undefined;
     return runSearch('documents', `
     SELECT d.id, d."ownSerial", d.document_type, d.status, d.total, d.created_at,
-           d.description, t.names AS "thirdPartyNames", t."lastNames" AS "thirdPartyLastNames",
+           d.description, t.names AS "thirdPartyNames", t."lastNames" AS "thirdPartyLastNames", t.corporative_name AS "thirdPartyCorporateName",
            e.number AS "electronicNumber"
     FROM "Ecosystem".documents d
     LEFT JOIN "Ecosystem".thirdparties t ON t.id = d."thirdParty_id"
@@ -127,11 +133,13 @@ const searchDocuments = (term, companyId, page = 1, match = 'text') => {
       AND (${match === 'amount' ? 'd.total = $2::numeric' : serial ? 'd."ownSerial" = $2::bigint' : `
           d."ownSerial"::text LIKE $2 || '%'
           OR lower(coalesce(d.description, '')) LIKE '%' || lower($2) || '%'
+          OR strpos(${foldSearchSql('d.description')}, ${foldedTerm}) > 0
           OR lower(coalesce(t.names, '') || ' ' || coalesce(t."lastNames", '')) LIKE '%' || lower($2) || '%'
+          OR strpos(${foldedRelatedParty}, ${foldedTerm}) > 0
       `})
     ORDER BY ${match === 'text' && !serial ? `
-        (lower(coalesce(d.description, '')) = lower($2::text)) DESC,
-        (lower(coalesce(t.names, '') || ' ' || coalesce(t."lastNames", '')) = lower($2::text)) DESC,` : ''}
+        (${foldSearchSql('d.description')} = ${foldedTerm}) DESC,
+        (${foldedRelatedParty} = ${foldedTerm}) DESC,` : ''}
         d.created_at DESC, d.id DESC
     LIMIT ${RESULT_LIMIT} OFFSET ${pageOffset(page)};
 `, [companyId, serial ?? term], page);
@@ -146,7 +154,7 @@ const searchDocuments = (term, companyId, page = 1, match = 'text') => {
 const searchElectronicDocuments = (term, companyId, page = 1, match = 'text') => runSearch('electronicDocuments', `
     SELECT e.id, e.doc_id, e.type, e.number, e.reference, e.created_at,
            d.document_type, d."ownSerial", d.total,
-           t.names AS "thirdPartyNames", t."lastNames" AS "thirdPartyLastNames"
+           t.names AS "thirdPartyNames", t."lastNames" AS "thirdPartyLastNames", t.corporative_name AS "thirdPartyCorporateName"
     FROM "ElectronicFacturation".documents e
     JOIN "Ecosystem".documents d ON d.id = e.doc_id AND d.company_id = e.company_id
     LEFT JOIN "Ecosystem".thirdparties t ON t.id = d."thirdParty_id"
@@ -154,12 +162,14 @@ const searchElectronicDocuments = (term, companyId, page = 1, match = 'text') =>
       AND (${match === 'amount' ? 'd.total = $2::numeric' : `
           e.number LIKE $2 || '%'
           OR lower(coalesce(e.reference, '')) LIKE '%' || lower($2) || '%'
+          OR strpos(${foldSearchSql('e.reference')}, ${foldedTerm}) > 0
           OR d."ownSerial"::text LIKE $2 || '%'
           OR lower(coalesce(t.names, '') || ' ' || coalesce(t."lastNames", '')) LIKE '%' || lower($2) || '%'
+          OR strpos(${foldedRelatedParty}, ${foldedTerm}) > 0
       `})
     ORDER BY ${match === 'text' ? `
         (lower(coalesce(e.number::text, '')) = lower($2::text)) DESC,
-        (lower(coalesce(e.reference, '')) = lower($2::text)) DESC,` : ''}
+        (${foldSearchSql('e.reference')} = ${foldedTerm}) DESC,` : ''}
         e.created_at DESC, e.id DESC
     LIMIT ${RESULT_LIMIT} OFFSET ${pageOffset(page)};
 `, [companyId, term], page);
@@ -168,7 +178,7 @@ const searchElectronicDocuments = (term, companyId, page = 1, match = 'text') =>
 // Usa idx_transactions_company_created e idx_transactions_company_ownserial_text.
 const searchTransactions = (term, companyId, page = 1, match = 'text') => runSearch('transactions', `
     SELECT tr.id, tr."ownSerial", tr.doc_type, tr.status, tr.total, tr.doc_date, tr.created_at,
-           c.name AS "conceptName", t.names AS "thirdPartyNames", t."lastNames" AS "thirdPartyLastNames"
+           c.name AS "conceptName", t.names AS "thirdPartyNames", t."lastNames" AS "thirdPartyLastNames", t.corporative_name AS "thirdPartyCorporateName"
     FROM "Ecosystem".transactions tr
     JOIN "Ecosystem".concepts c ON c.id = tr.concept_id
     LEFT JOIN "Ecosystem".thirdparties t ON t.id = tr."thirdParty_id"
@@ -176,10 +186,12 @@ const searchTransactions = (term, companyId, page = 1, match = 'text') => runSea
       AND (${match === 'amount' ? 'tr.total = $2::numeric' : `
           tr."ownSerial"::text LIKE $2 || '%'
           OR lower(c.name) LIKE '%' || lower($2) || '%'
+          OR strpos(${foldSearchSql('c.name')}, ${foldedTerm}) > 0
           OR lower(coalesce(t.names, '') || ' ' || coalesce(t."lastNames", '')) LIKE '%' || lower($2) || '%'
+          OR strpos(${foldedRelatedParty}, ${foldedTerm}) > 0
       `})
     ORDER BY ${match === 'text' ? `
-        (lower(coalesce(c.name, '')) = lower($2::text)) DESC,` : ''}
+        (${foldSearchSql('c.name')} = ${foldedTerm}) DESC,` : ''}
         tr.created_at DESC, tr.id DESC
     LIMIT ${RESULT_LIMIT} OFFSET ${pageOffset(page)};
 `, [companyId, term], page);
@@ -199,10 +211,11 @@ const searchAccounts = (term, companyId, page = 1) => runSearch('accounts', `
       AND (
           a.code LIKE $2 || '%'
           OR lower(a.name) LIKE '%' || lower($2) || '%'
+          OR strpos(${foldSearchSql('a.name')}, ${foldedTerm}) > 0
       )
     ORDER BY
         (lower(a.code) = lower($2::text)) DESC,
-        (lower(a.name) = lower($2::text)) DESC,
+        (${foldSearchSql('a.name')} = ${foldedTerm}) DESC,
         EXISTS (
             SELECT 1 FROM "Ecosystem".transaction_detail td
             WHERE td.account_id = a.id AND td.company_id = $1
@@ -237,7 +250,7 @@ const searchProcesses = (term, companyId, page = 1, match = 'text') => {
            ((pi.created_at AT TIME ZONE 'UTC') AT TIME ZONE (${companyTimeZoneSql('$1')}))::date AS business_date,
            ${companyTimeZoneSql('$1')} AS business_time_zone, pi.status,
            p.code AS "processCode", p.name AS "processName", p.description AS "processDescription",
-           t.names AS "thirdPartyNames", t."lastNames" AS "thirdPartyLastNames",
+           t.names AS "thirdPartyNames", t."lastNames" AS "thirdPartyLastNames", t.corporative_name AS "thirdPartyCorporateName",
            ${processTotal} AS "totalValue"
     FROM "Process".process_instance pi
     JOIN "Process".processes p ON p.id = pi.process_id
@@ -249,10 +262,13 @@ const searchProcesses = (term, companyId, page = 1, match = 'text') => {
           OR lower(p.code || pi."ownSerial"::text) LIKE lower($2) || '%'
           OR lower(p.name) LIKE '%' || lower($2) || '%'
           OR lower(coalesce(p.description, '')) LIKE '%' || lower($2) || '%'
+          OR strpos(${foldSearchSql('p.name')}, ${foldedTerm}) > 0
+          OR strpos(${foldSearchSql('p.description')}, ${foldedTerm}) > 0
           OR lower(coalesce(t.names, '') || ' ' || coalesce(t."lastNames", '')) LIKE '%' || lower($2) || '%'
+          OR strpos(${foldedRelatedParty}, ${foldedTerm}) > 0
       `})
     ORDER BY ${match === 'text' && !exactReference ? `
-        (lower(p.name) = lower($2::text)) DESC,
+        (${foldSearchSql('p.name')} = ${foldedTerm}) DESC,
         (lower(p.code) = lower($2::text)) DESC,` : ''}
         pi.created_at DESC, pi.id DESC
     LIMIT ${RESULT_LIMIT} OFFSET ${pageOffset(page)};
