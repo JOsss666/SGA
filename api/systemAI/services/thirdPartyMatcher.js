@@ -6,7 +6,7 @@
 
 const LEGAL_WORDS = new Set([
     'inc', 'llc', 'ltd', 'ltda', 'sas', 'sa', 'corp', 'corporation', 'co', 'company',
-    'gmbh', 'srl', 'sl', 'plc', 'limited', 'the', 'de', 'del', 'la', 'el', 'y', 'and', 'dba'
+    'gmbh', 'srl', 'sl', 'plc', 'limited', 'the', 'de', 'del', 'la', 'el', 'y', 'and', 'dba', 'pdf'
 ]);
 
 export const normalizeText = (value) => String(value ?? '')
@@ -16,7 +16,14 @@ export const normalizeText = (value) => String(value ?? '')
     .replace(/\s+/g, ' ')
     .trim();
 
-const tokensOf = (value) => normalizeText(value).split(' ').filter(token => token && !LEGAL_WORDS.has(token));
+const tokensOf = value => normalizeText(String(value ?? '')
+    .replace(/\b\d{1,4}[-/]\d{1,2}[-/]\d{1,4}\b/g, ' '))
+    .split(' ').filter(token => token && !LEGAL_WORDS.has(token) && !/^\d{6,}$/.test(token));
+
+export const normalizeIdentifier = value => String(value ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+export const thirdPartySearchTerms = name => [...new Set(nameAliases(name).flat())]
+    .filter(token => token.length >= 2 && !/^\d+$/.test(token))
+    .sort((a, b) => b.length - a.length).slice(0, 12);
 
 // "Render Services, Inc dba Render" => ["render services inc dba render", "render services inc", "render"]
 export const nameAliases = (name) => {
@@ -56,15 +63,28 @@ const scoreTokens = (query, candidate) => {
     if (q === c) return { score: 1, reason: 'nombre igual' };
     const qSet = new Set(query);
     const cSet = new Set(candidate);
-    const [small, large] = qSet.size <= cSet.size ? [qSet, cSet] : [cSet, qSet];
-    const contained = [...small].every(token => large.has(token));
-    if (contained) {
-        // Un nombre de una sola palabra contenido en otro más largo es buena pista, no certeza.
-        return { score: small.size === 1 ? 0.88 : 0.93, reason: 'el nombre contiene al otro' };
+    const pairs = [];
+    for (const left of qSet) {
+        for (const right of cSet) {
+            const prefix = Math.min(left.length, right.length) >= 2 && (left.startsWith(right) || right.startsWith(left));
+            const similarity = left === right ? 1 : prefix ? 0.85
+                : Math.min(left.length, right.length) >= 4 ? dice(left, right) : 0;
+            if (similarity >= 0.65) pairs.push({ left, right, similarity });
+        }
     }
-    const shared = [...qSet].filter(token => cSet.has(token)).length;
-    const jaccard = shared / new Set([...qSet, ...cSet]).size;
-    const similarity = Math.max(jaccard, dice(q, c) * 0.9);
+    pairs.sort((a, b) => b.similarity - a.similarity);
+    const usedLeft = new Set();
+    const usedRight = new Set();
+    let matched = 0;
+    for (const pair of pairs) {
+        if (usedLeft.has(pair.left) || usedRight.has(pair.right)) continue;
+        usedLeft.add(pair.left);
+        usedRight.add(pair.right);
+        matched += pair.similarity;
+    }
+    // La cobertura de la consulta pesa más al buscar nombres parciales.
+    const coverage = 0.65 * matched / qSet.size + 0.35 * matched / cSet.size;
+    const similarity = Math.max(coverage, dice(q, c) * 0.9);
     return { score: similarity, reason: 'nombre parecido' };
 };
 
@@ -73,7 +93,14 @@ const emailDomain = (email) => {
     return match ? match[1].replace(/^(mail|email|billing|support)\./, '') : null;
 };
 
-const rootOfDomain = (domain) => (domain ? domain.split('.').slice(-2, -1)[0] : null);
+const rootOfDomain = domain => {
+    if (!domain) return null;
+    const parts = domain.split('.');
+    if (parts.length < 2) return null;
+    const compound = parts.at(-1).length === 2 && ['com', 'org', 'net', 'gov', 'edu', 'co', 'ac'].includes(parts.at(-2));
+    const root = parts.at(compound ? -3 : -2);
+    return root && !['gmail', 'hotmail', 'outlook', 'yahoo', 'icloud', 'live'].includes(root) ? root : null;
+};
 
 const displayName = (row) => (
     row.corporative_name
@@ -88,14 +115,14 @@ const compatibleRole = (role, type) => !role || !type || type === 'both' || type
  * @param query { identification_number?, name?, email?, role?: 'client'|'supplier' }
  * @returns {{ match_type: 'exact'|'suggested'|'none', candidates: object[] }}
  */
-export const matchThirdParty = (rows, query = {}) => {
-    const identification = String(query.identification_number ?? '').replace(/[\s.\-]/g, '').toLowerCase();
+export const matchThirdParty = (rows, query = {}, { limit = 5, includeUnmatched = false } = {}) => {
+    const identification = normalizeIdentifier(query.identification_number);
     if (identification) {
-        const exact = rows.filter(row => String(row.indentification_number ?? '').replace(/[\s.\-]/g, '').toLowerCase() === identification);
+        const exact = rows.filter(row => normalizeIdentifier(row.indentification_number) === identification);
         if (exact.length) {
             return {
                 match_type: 'exact',
-                candidates: exact.slice(0, 5).map(row => ({
+                candidates: exact.slice(0, limit).map(row => ({
                     id: Number(row.id), name: displayName(row), identification_number: row.indentification_number,
                     type: row.type, score: 1, reason: 'identificación exacta'
                 }))
@@ -118,20 +145,30 @@ export const matchThirdParty = (rows, query = {}) => {
                 }
             }
         }
+        const candidateId = normalizeIdentifier(row.indentification_number);
+        if (identification.length >= 3 && candidateId.startsWith(identification) && best.score < 0.85) {
+            best = { score: 0.85, reason: 'identificación parcial' };
+        } else if (identification.length >= 6 && candidateId.length >= 6
+            && Math.abs(candidateId.length - identification.length) === 1
+            && (candidateId.startsWith(identification) || identification.startsWith(candidateId)) && best.score < 0.95) {
+            best = { score: 0.95, reason: 'identificación similar' };
+        }
         const candidateRoot = rootOfDomain(emailDomain(row.mail));
-        if (queryRoot && candidateRoot && queryRoot === candidateRoot && best.score < 0.85) {
+        if (query.email && String(row.mail ?? '').trim().toLowerCase() === String(query.email).trim().toLowerCase()) {
+            best = { score: 0.99, reason: 'correo igual' };
+        } else if (queryRoot && candidateRoot && queryRoot === candidateRoot && best.score < 0.85) {
             best = { score: 0.85, reason: 'mismo dominio de correo' };
         }
         if (!compatibleRole(query.role, row.type)) best = { ...best, score: best.score * 0.9, reason: `${best.reason} (tipo de tercero: ${row.type})` };
-        if (best.score >= 0.5) {
+        if (best.score >= 0.5 || includeUnmatched) {
             scored.push({
                 id: Number(row.id), name: displayName(row), identification_number: row.indentification_number,
-                type: row.type, score: Number(best.score.toFixed(2)), reason: best.reason
+                type: row.type, score: Number(best.score.toFixed(2)), reason: best.reason || 'sin coincidencia clara'
             });
         }
     }
-    scored.sort((a, b) => b.score - a.score);
+    scored.sort((a, b) => b.score - a.score || String(a.name).localeCompare(String(b.name)) || a.id - b.id);
     return scored.length
-        ? { match_type: 'suggested', candidates: scored.slice(0, 5) }
+        ? { match_type: 'suggested', candidates: scored.slice(0, limit) }
         : { match_type: 'none', candidates: [] };
 };

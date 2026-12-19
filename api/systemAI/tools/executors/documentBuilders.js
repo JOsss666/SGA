@@ -2,7 +2,7 @@ import { useDataBase } from '../../../app.js';
 import sessionRepository from '../../../repositories/sessionRepository.js';
 import { companyTimeZoneSql } from '../../../services/businessTimeZoneService.js';
 import SystemAIError from '../../core/errors/SystemAIError.js';
-import { matchThirdParty } from '../../services/thirdPartyMatcher.js';
+import { lookupThirdParties, thirdPartyOptions } from '../../services/thirdPartyLookup.js';
 
 /**
  * Construye, en el servidor, los payloads que hoy arma el frontend para la
@@ -582,32 +582,25 @@ export const completeDraftDefaults = async ({ documentType, draft, context }) =>
     };
 
     // La contraparte se cruza en el servidor: exacta → se usa; parecidas → se le
-    // pregunta al usuario; ninguna → se informa que hay que crearla.
+    // pregunta al usuario; sin coincidencias se permite buscar manualmente.
     const counterparty = completed.counterparty;
-    if (isMissing(completed.thirdParty_id) && counterparty && (counterparty.name || counterparty.identification_number || counterparty.email)) {
-        const rows = await query(`
-            SELECT id, names, "lastNames", corporative_name, first_name, second_name, first_surname, second_surname,
-                   indentification_number, mail, type::text AS type
-            FROM "Ecosystem".thirdparties WHERE company_id = $1 ORDER BY id LIMIT 5000
-        `, [companyId]);
-        const match = matchThirdParty(rows, { ...counterparty, role: THIRD_PARTY_ROLE[documentType] });
+    if (isMissing(completed.thirdParty_id)) {
+        const match = await lookupThirdParties({
+            companyId,
+            query: { ...counterparty, role: THIRD_PARTY_ROLE[documentType] },
+            includeSmall: true
+        });
         if (match.match_type === 'exact' && match.candidates.length === 1) {
             completed.thirdParty_id = match.candidates[0].id;
             hints.push(`Tercero identificado por su identificación: ${match.candidates[0].name}.`);
-        } else if (match.candidates.length) {
+        } else {
             questions.push({
                 field: 'thirdParty_id',
-                label: `¿Quién es ${THIRD_PARTY_ROLE[documentType] === 'supplier' ? 'el proveedor' : 'el cliente'} "${counterparty.name || counterparty.identification_number}"?`,
-                options: match.candidates.map(candidate => ({
-                    value: candidate.id,
-                    label: candidate.name,
-                    description: [candidate.identification_number && `ID ${candidate.identification_number}`,
-                        match.match_type === 'suggested' ? `coincidencia ${Math.round(candidate.score * 100)} %` : null].filter(Boolean).join(' · ')
-                })),
-                optionsNote: 'Elige uno de los terceros sugeridos.'
+                label: `¿Quién es ${THIRD_PARTY_ROLE[documentType] === 'supplier' ? 'el proveedor' : 'el cliente'}${counterparty?.name || counterparty?.identification_number ? ` "${counterparty.name || counterparty.identification_number}"` : ''}?`,
+                options: thirdPartyOptions(match.candidates),
+                searchable: true,
+                optionsNote: 'Las opciones se ordenan por similitud. También puedes buscar por nombre o identificación.'
             });
-        } else {
-            blockers.push(`No encontré ningún tercero parecido a "${counterparty.name || counterparty.identification_number}". Créalo en Terceros y vuelve a clasificar el documento.`);
         }
     }
 

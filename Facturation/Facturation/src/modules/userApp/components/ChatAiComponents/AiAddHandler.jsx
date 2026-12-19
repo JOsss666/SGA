@@ -1,4 +1,4 @@
-import { forwardRef } from 'react';
+import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 import './AiAddHandler.css';
 
 const normalizeSearchText = value => value
@@ -28,12 +28,48 @@ const SKELETON_ROWS = [
     { key: 'c', title: '18%', description: '40%' }
 ];
 
-export const AiAddHandler = forwardRef(function AiAddHandler({groups, query, onSelect, searching = false, searchError = ''}, ref) {
+export const AiAddHandler = forwardRef(function AiAddHandler({groups, query, onSelect, searching = false, searchError = '', fitViewport = false}, ref) {
+    const rootRef = useRef(null);
+    useImperativeHandle(ref, () => rootRef.current);
+
+    // En el chat vacío la caja está a media pantalla: el menú solo puede medir
+    // lo que hay entre ella y el borde superior visible del chat.
+    useLayoutEffect(() => {
+        const menu = rootRef.current;
+        const anchor = menu?.parentElement;
+        const boundary = anchor?.parentElement;
+        if (!fitViewport || !boundary) return undefined;
+
+        const fitHeight = () => {
+            const content = menu.firstElementChild;
+            const top = Math.max(0, boundary.getBoundingClientRect().top);
+            // Separación entre el menú y la caja (offsetTop ignora la animación).
+            const gap = -(anchor.clientTop + menu.offsetTop + menu.offsetHeight);
+            const frame = menu.offsetHeight - content.offsetHeight;
+            const available = anchor.getBoundingClientRect().top - top - gap - frame - 8;
+            menu.style.setProperty('--aiAddHandlerFit', `${Math.max(96, Math.floor(available))}px`);
+        };
+
+        fitHeight();
+        window.addEventListener('resize', fitHeight);
+        window.addEventListener('scroll', fitHeight, true);
+        const resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fitHeight);
+        resizeObserver?.observe(anchor);
+        resizeObserver?.observe(boundary);
+
+        return () => {
+            window.removeEventListener('resize', fitHeight);
+            window.removeEventListener('scroll', fitHeight, true);
+            resizeObserver?.disconnect();
+            menu.style.removeProperty('--aiAddHandlerFit');
+        };
+    }, [fitViewport]);
+
     const filteredGroups = filterAiAddOptionGroups(groups, query);
     const showEmpty = filteredGroups.length === 0 && !searching && !searchError;
 
     return (
-        <div ref={ref} className="AiAddHandler" role="dialog" aria-label="Agregar contexto al chat">
+        <div ref={rootRef} className="AiAddHandler" role="dialog" aria-label="Agregar contexto al chat">
             <div className="aiAddHandlerContent">
                 {filteredGroups.map(group => (
                     <section className="aiAddHandlerGroup" key={group.title}>

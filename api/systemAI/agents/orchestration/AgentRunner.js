@@ -2,6 +2,8 @@ import systemAIConfig from '../../config/systemAIConfig.js';
 import SystemAIError from '../../core/errors/SystemAIError.js';
 import toolRegistry from '../../tools/ToolRegistry.js';
 import ToolExecutor from '../../tools/ToolExecutor.js';
+import { resolveAgentSkills } from '../../skills/skillRegistry.js';
+import { createSearchResultSession } from '../../services/searchResultSession.js';
 
 const ACCUMULATED_USAGE_FIELDS = ['prompt_tokens', 'completion_tokens', 'total_tokens', 'cost'];
 
@@ -39,7 +41,13 @@ class AgentRunner {
 
     resolveInstructions(agent, mode) {
         const modeInstruction = systemAIConfig.modeInstructions?.[mode];
-        return modeInstruction ? `${agent.instructions}\n${modeInstruction}` : agent.instructions;
+        const skillInstructions = resolveAgentSkills(agent.skills).map(skill => skill.instructions);
+        return [agent.instructions, ...skillInstructions, modeInstruction].filter(Boolean).join('\n');
+    }
+
+    resolveTools(agent) {
+        const skillTools = resolveAgentSkills(agent.skills).flatMap(skill => skill.tools);
+        return this.tools.resolve([...new Set([...(agent.tools || []), ...skillTools])]);
     }
 
     buildMessages(history, input) {
@@ -71,6 +79,7 @@ class AgentRunner {
             let toolResult;
             try {
                 toolResult = await this.toolExecutor.execute({ tool, arguments: args, context });
+                if (tool.id === 'search-sga') context.searchResultSession?.remember(toolResult);
             } catch (error) {
                 // Opt-in por agente: el modelo recibe el error y puede corregir la
                 // llamada en vez de abortar toda la ejecución. Los permisos se
@@ -90,9 +99,10 @@ class AgentRunner {
 
     async run({ agentId, input, history, tier, model, mode, context, signal, onToolCall, onToolResult }) {
         const agent = this.agentRegistry.get(agentId);
+        const runContext = { ...context, searchResultSession: createSearchResultSession(context) };
         const startedAt = Date.now();
 
-        const availableTools = this.tools.resolve(agent.tools || []);
+        const availableTools = this.resolveTools(agent);
         const toolsByFunctionName = new Map(
             availableTools.map(tool => [tool.definition.function.name, tool])
         );
@@ -136,7 +146,7 @@ class AgentRunner {
                 result,
                 messages,
                 toolsByFunctionName,
-                context,
+                context: runContext,
                 onToolCall,
                 onToolResult,
                 recoverToolErrors: agent.limits?.recoverToolErrors === true
@@ -169,8 +179,9 @@ class AgentRunner {
 
     async runStream({ agentId, input, history, tier, model, mode, context, signal, onDelta, onToolCall, onToolResult }) {
         const agent = this.agentRegistry.get(agentId);
+        const runContext = { ...context, searchResultSession: createSearchResultSession(context) };
         const startedAt = Date.now();
-        const availableTools = this.tools.resolve(agent.tools || []);
+        const availableTools = this.resolveTools(agent);
         const toolsByFunctionName = new Map(
             availableTools.map(tool => [tool.definition.function.name, tool])
         );
@@ -213,7 +224,7 @@ class AgentRunner {
                 result,
                 messages,
                 toolsByFunctionName,
-                context,
+                context: runContext,
                 onToolCall,
                 onToolResult,
                 recoverToolErrors: agent.limits?.recoverToolErrors === true

@@ -12,11 +12,13 @@ const getFacturationPurchasesTool = Object.freeze({
                 type: 'object',
                 additionalProperties: false,
                 properties: {
+                    operation: { type: 'string', enum: ['list', 'by_serial', 'by_id'], description: 'Usa by_serial para el consecutivo visible.' },
                     ownSerial: {
                         type: 'integer',
                         minimum: 1,
-                        description: 'ID interno de la factura. Úsalo exclusivamente con operation="by_id" y solo cuando el usuario indique un ID concreto.'
+                        description: 'Consecutivo visible del documento de compra para by_serial.'
                     },
+                    id: { type: 'integer', minimum: 1, description: 'ID interno, solo para by_id.' },
                     status: {
                         type: 'string',
                         enum: ['all', 'active', 'disabled', 'blocked', 'reported'],

@@ -246,6 +246,22 @@ export async function answerDocumentQuestions({ item, answers, companyId, signal
     return data?.data?.document ?? null;
 }
 
+export async function searchDocumentThirdParties({ query, companyId, signal }) {
+    const response = await fetch(`${urlSer}/api/system-ai/v1/documents/classify/third-parties/search`, {
+        method: 'POST',
+        credentials: 'include',
+        signal,
+        headers: {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json',
+            ...(companyId != null ? { 'X-SGA-Company-Id': String(companyId) } : {})
+        },
+        body: JSON.stringify({ query })
+    });
+    const data = await parseResponse(response);
+    return Array.isArray(data?.data?.options) ? data.data.options : [];
+}
+
 export async function streamAgentPrompt({
     target,
     content,

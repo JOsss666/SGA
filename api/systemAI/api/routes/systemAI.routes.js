@@ -35,6 +35,7 @@ systemAIRouter.post('/agents/stream', validateAgentRunRequest, systemAIControlle
 systemAIRouter.post('/documents/read', documentUpload.single('document'), systemAIController.readDocument);
 systemAIRouter.post('/documents/classify', classifyUpload.array('documents', 10), systemAIController.classifyDocuments);
 systemAIRouter.post('/documents/classify/answer', systemAIController.answerDocumentQuestions);
+systemAIRouter.post('/documents/classify/third-parties/search', systemAIController.searchDocumentThirdParties);
 systemAIRouter.use(systemAIErrorHandler);
 
 export default systemAIRouter;

@@ -13,6 +13,7 @@ import utilsController from "./utilsController.js";
 import { prepareAdvanceDocument } from "../services/customerAdvanceService.js";
 import thirdPartyService from "../services/thirdPartyService.js";
 import { appendBusinessDateRange, companyTimeZoneSql } from "../services/businessTimeZoneService.js";
+import { positiveSerial } from '../services/searchQuery.js';
 const controller = {};
 
 controller.uploadChunk = (req, res) => {
@@ -1847,6 +1848,14 @@ controller.getTransactions = (req,res)=>{
     })
     req.on('end',async()=>{
         let info = JSON.parse(data);
+        if (info.id != null && !positiveSerial(info.id)) {
+            res.writeHead(400, {'Content-Type':'application/json'});
+            res.end(JSON.stringify({error:'ID de transacción inválido.'}));
+            return;
+        }
+        const values = [info.company_id];
+        const idFilter = info.id == null ? '' : 'AND "Ecosystem".transactions.id = $2';
+        if (info.id != null) values.push(positiveSerial(info.id));
         let sentence = `
             SELECT
                 "Ecosystem".transactions.*,
@@ -1887,9 +1896,10 @@ controller.getTransactions = (req,res)=>{
                 "Ecosystem".transactions."costCenter_id" = "Ecosystem"."costCenters".id
             WHERE
                 "Ecosystem".transactions.company_id = $1
+                ${idFilter}
             ORDER BY "Ecosystem".transactions.created_at DESC;
         `;
-        let consulta = await useDataBase(sentence,[info.company_id],1);
+        let consulta = await useDataBase(sentence,values,1);
         res.writeHead(200,{'Content-Type':'text/plain'})
         res.end(JSON.stringify(consulta));
     })
@@ -1935,7 +1945,11 @@ controller.getTransactionDetails = (req,res)=>{
     })
     req.on('end',async()=>{
         let info = JSON.parse(data);
-        console.log(info)
+        if (info.limit != null && (!positiveSerial(info.limit) || Number(info.limit) > 101)) {
+            res.writeHead(400, {'Content-Type':'application/json'});
+            res.end(JSON.stringify({error:'Límite de detalles inválido.'}));
+            return;
+        }
         let values = [];
         let whereClauses = [];
         const start = info.start_date || null;
@@ -1977,6 +1991,11 @@ controller.getTransactionDetails = (req,res)=>{
             end
         });
 
+        let limitClause = '';
+        if (info.limit != null) {
+            values.push(positiveSerial(info.limit));
+            limitClause = `LIMIT $${values.length}`;
+        }
 
         const whereQuery = `WHERE ${whereClauses.join(" AND ")}`;
 
@@ -2017,7 +2036,8 @@ controller.getTransactionDetails = (req,res)=>{
             ON
                 "Ecosystem".transactions.doc_id = "Ecosystem".documents.id
             ${whereQuery}
-            ORDER BY "Ecosystem".transaction_detail.created_at DESC;
+            ORDER BY "Ecosystem".transaction_detail.created_at DESC
+            ${limitClause};
         `;
         let consulta = await useDataBase(sentence,values,1);
         res.writeHead(200,{'Content-Type':'text/plain'})
@@ -2079,6 +2099,12 @@ controller.getDocuments = (req,res)=>{
     })
     req.on('end',async()=>{
         let info = JSON.parse(data);
+        if ((info.ownSerial != null && !positiveSerial(info.ownSerial))
+            || (info.limint != null && !positiveSerial(info.limint))) {
+            res.writeHead(400, {'Content-Type':'application/json'});
+            res.end(JSON.stringify({ error: 'Referencia o límite de documento inválido.' }));
+            return;
+        }
         let values = [];
         let whereClauses = [];
         const startDate = info.start_date ?? info.initialDate ?? null;
@@ -2137,19 +2163,29 @@ controller.getDocuments = (req,res)=>{
         // Las órdenes de facturación se consumen en el formulario de factura por estado
         // (solo las activas). Se restringe a este tipo para no alterar a los demás consumidores,
         // que históricamente envían `status` sin que este endpoint lo aplique.
-        if(info.status != undefined && Array.isArray(info.allowedTypes) && info.allowedTypes.includes('Facturation Order')){
+        if (info.status != null && info.filterStatus === true) {
+            whereClauses.push(`"Ecosystem".documents.status::text = $${values.length + 1}::text`);
+            values.push(info.status);
+        } else if(info.status != undefined && Array.isArray(info.allowedTypes) && info.allowedTypes.includes('Facturation Order')){
             whereClauses.push(`"Ecosystem".documents.status = $${values.length + 1}::comercial_state`);
             values.push(info.status);
         }
 
+        let instancePlaceholder;
         if(info.instance_id != undefined){
-            whereClauses.push(`"Ecosystem".docs_instances.instance_id = $${values.length +1}`);
             values.push(info.instance_id);
+            instancePlaceholder = `$${values.length}`;
+            whereClauses.push(`di.instance_id = ${instancePlaceholder}`);
         }
 
         if(info.id != undefined){
             whereClauses.push(`"Ecosystem".documents.id = $${values.length + 1}`);
             values.push(info.id)
+        }
+
+        if (info.ownSerial != null) {
+            values.push(positiveSerial(info.ownSerial));
+            whereClauses.push(`"Ecosystem".documents."ownSerial" = $${values.length}`);
         }
 
         if(info.thirdParty_id != undefined){
@@ -2170,26 +2206,44 @@ controller.getDocuments = (req,res)=>{
             ? `WHERE ${whereClauses.join(" AND ")}`
             : "";
 
+        const totalColumn = info.includeTotal === true ? ', COUNT(*) OVER() AS "__total_count"' : '';
+        // Una instancia de documento puede estar vinculada a varios procesos.
+        // Para el asistente se conserva una fila por documento y se exponen los vínculos.
+        const instanceJoin = info.includeTotal === true ? `
+            LEFT JOIN LATERAL (
+                SELECT (array_agg(link.instance_id ORDER BY link.instance_id DESC))[1] AS instance_id,
+                       array_agg(link.instance_id ORDER BY link.instance_id DESC) AS instance_ids
+                FROM "Ecosystem".docs_instances link
+                WHERE link.doc_id = "Ecosystem".documents.id
+                ${instancePlaceholder ? `AND link.instance_id = ${instancePlaceholder}` : ''}
+            ) di ON true
+        ` : `
+            LEFT JOIN "Ecosystem".docs_instances di ON "Ecosystem".documents.id = di.doc_id
+        `;
+        const linkedInstances = info.includeTotal === true ? ', di.instance_ids AS linked_instance_ids' : '';
+        let limitClause = '';
+        if (info.limint != null) {
+            values.push(positiveSerial(info.limint));
+            limitClause = `LIMIT $${values.length}`;
+        }
         let sentence = `
             SELECT 
-                "Ecosystem".documents.*,
+                "Ecosystem".documents.*${totalColumn},
                 "Ecosystem".documents.created_at AT TIME ZONE (${companyTimeZoneSql('$1')}) AS created_at_local,
                 ("Ecosystem".documents.created_at AT TIME ZONE (${companyTimeZoneSql('$1')}))::date AS business_date,
                 ${companyTimeZoneSql('$1')} AS business_time_zone,
-                COALESCE("Ecosystem".documents.instance_id, "Ecosystem".docs_instances.instance_id) AS instance_id,
-                "Process".process_instance."ownSerial" as "instanceOwnSerial"
+                COALESCE("Ecosystem".documents.instance_id, di.instance_id) AS instance_id,
+                "Process".process_instance."ownSerial" as "instanceOwnSerial" ${linkedInstances}
             FROM
                 "Ecosystem".documents
-            LEFT JOIN
-                "Ecosystem".docs_instances
-            ON
-                "Ecosystem".documents.id = "Ecosystem".docs_instances.doc_id
+            ${instanceJoin}
             LEFT JOIN
                 "Process".process_instance
             ON
-                "Ecosystem".docs_instances.instance_id = "Process".process_instance.id
+                di.instance_id = "Process".process_instance.id
             ${whereQuery}
             ORDER BY id DESC, document_type ASC
+            ${limitClause}
         ;`;
 
         let consulta = await useDataBase(sentence,values,1);

@@ -109,7 +109,19 @@ router.post('/companies/clone-configuration', express.json(), companyConfigurati
 router.post('/companies/time-zone', express.json(), companyTimeZoneController.get);
 router.post('/companies/time-zone/update', express.json(), companyTimeZoneController.update);
 
-router.post('/search', express.json(), searchController.search);
+// La búsqueda por importe requiere una sesión y la compañía autorizada.
+// El modo de texto conserva el contrato que usan los portales existentes.
+const requireAmountSearchAccess = (req, res, next) => {
+    if (req.body?.match !== 'amount') return next();
+    return requireTrustedOrigin(req, res, error => {
+        if (error) return next(error);
+        return authenticateSession(req, res, error => {
+            if (error) return next(error);
+            return requireCompanyAccess(req, res, next);
+        });
+    });
+};
+router.post('/search', express.json(), requireAmountSearchAccess, searchController.search, sessionErrorHandler);
 
 router.post('/getUserInfo',controller.getUserInfo);
 

@@ -16,6 +16,8 @@ import getCompanyDocumentDefaultsTool from './definitions/getCompanyDocumentDefa
 import findThirdPartyTool from './definitions/findThirdParty.tool.js';
 import searchProductsTool from './definitions/searchProducts.tool.js';
 import searchReceivablesTool from './definitions/searchReceivables.tool.js';
+import searchSgaTool from './definitions/searchSga.tool.js';
+import getSearchResultTool from './definitions/getSearchResult.tool.js';
 
 // Executors
 import executeSellInvoices from './executors/getFacturationSellInvoices.executor.js';
@@ -33,6 +35,8 @@ import executeGetCompanyDocumentDefaults from './executors/getCompanyDocumentDef
 import executeFindThirdParty from './executors/findThirdParty.executor.js';
 import executeSearchProducts from './executors/searchProducts.executor.js';
 import executeSearchReceivables from './executors/searchReceivables.executor.js';
+import executeSearchSga from './executors/searchSga.executor.js';
+import executeGetSearchResult from './executors/getSearchResult.executor.js';
 
 const JSON_SCHEMA_TYPES = new Set(['object', 'array', 'string', 'integer', 'number', 'boolean', 'null']);
 
@@ -130,7 +134,9 @@ const toolRegistry = new ToolRegistry([
     {tool:getCompanyDocumentDefaultsTool,execute:executeGetCompanyDocumentDefaults},
     {tool:findThirdPartyTool,execute:executeFindThirdParty},
     {tool:searchProductsTool,execute:executeSearchProducts},
-    {tool:searchReceivablesTool,execute:executeSearchReceivables}
+    {tool:searchReceivablesTool,execute:executeSearchReceivables},
+    {tool:searchSgaTool,execute:executeSearchSga},
+    {tool:getSearchResultTool,execute:executeGetSearchResult}
 ]);
 
 export { ToolRegistry };

@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { useAppInfo } from '../../../../context/context';
+import { searchDocumentThirdParties } from '../../../../services/aiPromptService';
 import './DocumentQuestions.css';
+
+const normalizeOptionText = value => String(value ?? '').normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 /**
  * Preguntas pendientes de un documento, una a la vez (como el asistente de
@@ -14,11 +19,40 @@ export function DocumentQuestions({ item, onSubmit }) {
     const [sending, setSending] = useState(false);
     const [done, setDone] = useState(false);
     const [error, setError] = useState('');
+    const [search, setSearch] = useState('');
+    const [searchResult, setSearchResult] = useState(null);
+    const [selectedLabels, setSelectedLabels] = useState({});
+    const { appInfo } = useAppInfo();
     const firstOptionRef = useRef(null);
     const advanceTimer = useRef(null);
+    const question = questions[step];
+    const term = search.trim();
+    const remoteSearch = question?.searchable && term.length >= 2;
+    const searchKey = `${appInfo.company_id}:${question?.field}:${term}`;
 
     useEffect(() => () => clearTimeout(advanceTimer.current), []);
     useEffect(() => { if (!done) firstOptionRef.current?.focus({ preventScroll: true }); }, [step, done]);
+    useEffect(() => {
+        if (!remoteSearch) return undefined;
+        const controller = new AbortController();
+        const timer = setTimeout(async () => {
+            try {
+                const options = await searchDocumentThirdParties({
+                    query: term, companyId: appInfo.company_id, signal: controller.signal
+                });
+                if (!controller.signal.aborted) setSearchResult({ key: searchKey, options });
+            } catch (failure) {
+                if (!controller.signal.aborted) setSearchResult({ key: searchKey, error: failure.message || 'No se pudo buscar.' });
+            }
+        }, 300);
+        return () => { clearTimeout(timer); controller.abort(); };
+    }, [remoteSearch, term, searchKey, appInfo.company_id]);
+
+    const activeSearch = remoteSearch && searchResult?.key === searchKey ? searchResult : null;
+    const options = remoteSearch ? (activeSearch?.options || [])
+        : (question?.options || []).filter(option => !term || normalizeOptionText(
+            `${option.label} ${option.description || ''}`
+        ).includes(normalizeOptionText(term)));
 
     const submit = async (answers) => {
         setSending(true);
@@ -37,24 +71,31 @@ export function DocumentQuestions({ item, onSubmit }) {
         if (sending || done) return;
         const answers = { ...selected, [question.field]: option.value };
         setSelected(answers);
+        setSelectedLabels(previous => ({ ...previous, [question.field]: option.label }));
         clearTimeout(advanceTimer.current);
         if (step < questions.length - 1) {
             // Pausa corta para que se vea la opción marcada antes de avanzar.
-            advanceTimer.current = setTimeout(() => setStep(current => current + 1), 220);
+            advanceTimer.current = setTimeout(() => {
+                setSearch('');
+                setSearchResult(null);
+                setStep(current => current + 1);
+            }, 220);
         } else {
             submit(answers);
         }
     };
 
     const handleKeyDown = (event, question) => {
+        if (event.target.tagName === 'INPUT' || !/^[1-9]$/.test(event.key)) return;
         const index = Number(event.key) - 1;
-        if (Number.isInteger(index) && index >= 0 && index < question.options.length) {
+        if (index >= 0 && index < options.length) {
             event.preventDefault();
-            choose(question, question.options[index]);
+            choose(question, options[index]);
         }
     };
 
-    const labelOf = (question) => question.options.find(option => option.value === selected[question.field])?.label;
+    const labelOf = question => selectedLabels[question.field]
+        || question.options.find(option => option.value === selected[question.field])?.label;
 
     if (done) {
         return (
@@ -72,7 +113,6 @@ export function DocumentQuestions({ item, onSubmit }) {
         );
     }
 
-    const question = questions[step];
     if (!question) return null;
 
     return (
@@ -86,7 +126,11 @@ export function DocumentQuestions({ item, onSubmit }) {
                 {questions.length > 1 && (
                     <div className="documentQuestionStep">
                         {step > 0 && (
-                            <button type="button" className="documentQuestionBack" onClick={() => setStep(current => current - 1)} disabled={sending} aria-label="Pregunta anterior">
+                            <button type="button" className="documentQuestionBack" onClick={() => {
+                                setSearch('');
+                                setSearchResult(null);
+                                setStep(current => current - 1);
+                            }} disabled={sending} aria-label="Pregunta anterior">
                                 <i className="fa-solid fa-chevron-left"/>
                             </button>
                         )}
@@ -94,8 +138,23 @@ export function DocumentQuestions({ item, onSubmit }) {
                     </div>
                 )}
             </header>
-            <ul className="documentQuestionOptions" role="radiogroup" aria-label={question.label}>
-                {question.options.map((option, index) => {
+            {(question.searchable || question.options.length > 8) && (
+                <label className="documentQuestionSearch">
+                    {question.searchable ? 'Buscar por nombre o identificación' : 'Buscar entre las opciones'}
+                    <input type="search" value={search} onChange={event => setSearch(event.target.value)}
+                        disabled={sending} />
+                </label>
+            )}
+            {question.optionsNote && <p className="documentQuestionNote">{question.optionsNote}</p>}
+            {remoteSearch && !activeSearch && <p className="documentQuestionStatus" role="status">Buscando terceros…</p>}
+            {activeSearch?.error && <p className="documentQuestionError" role="alert">{activeSearch.error}</p>}
+            {!options.length && !activeSearch?.error && (!remoteSearch || activeSearch) && (
+                <p className="documentQuestionStatus" role="status">
+                    {question.searchable ? 'Busca por nombre o identificación para encontrar otro tercero.' : 'No hay opciones que coincidan con la búsqueda.'}
+                </p>
+            )}
+            <ul className={`documentQuestionOptions ${options.length > 8 ? 'documentQuestionOptionsScrollable' : ''}`} role="radiogroup" aria-label={question.label}>
+                {options.map((option, index) => {
                     const isSelected = selected[question.field] === option.value;
                     return (
                         <li key={option.value}>

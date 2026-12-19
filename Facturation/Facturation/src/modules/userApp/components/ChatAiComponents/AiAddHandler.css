@@ -17,7 +17,7 @@
 }
 
 .AiAddHandler .aiAddHandlerContent{
-    max-height: calc(min(58vh, 34rem) - 1.2vh);
+    max-height: min(calc(min(58vh, 34rem) - 1.2vh), var(--aiAddHandlerFit, 58vh));
     overflow-y: auto;
     overscroll-behavior: contain;
 }

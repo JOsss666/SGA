@@ -1181,6 +1181,7 @@ export function ChatAi({visible}){
                 {visibleAddOptions && (
                     <AiAddHandler
                         ref={addOptionsRef}
+                        fitViewport={isEmpty}
                         groups={menuGroups}
                         searching={searchRecords && recordSearch.loading}
                         searchError={searchRecords ? recordSearch.error : ''}

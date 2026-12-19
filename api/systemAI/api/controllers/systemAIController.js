@@ -5,6 +5,7 @@ import SystemAIError from '../../core/errors/SystemAIError.js';
 import crypto from 'node:crypto';
 import { finalizeDocumentDraft, resumeDocumentDraft } from '../../services/documentDraftService.js';
 import { DOCUMENT_STATUS } from '../../tools/documentDictionary/documentTemplates.js';
+import { searchThirdPartyOptions } from '../../services/thirdPartyLookup.js';
 
 const systemAIController = {};
 const DOCUMENT_MIME_BY_EXTENSION = Object.freeze({
@@ -333,6 +334,20 @@ systemAIController.answerDocumentQuestions = async (req, res, next) => {
             } : {})
         };
         return res.status(200).json({ ok: true, data: { document } });
+    } catch (error) {
+        next(error);
+    }
+};
+
+systemAIController.searchDocumentThirdParties = async (req, res, next) => {
+    try {
+        if (typeof req.body?.query !== 'string' || req.body.query.trim().length < 2 || req.body.query.length > 200) {
+            throw new SystemAIError('Escribe al menos dos caracteres para buscar terceros.', {
+                statusCode: 400, code: 'INVALID_THIRD_PARTY_QUERY'
+            });
+        }
+        const options = await searchThirdPartyOptions(req.auth.companyId, req.body.query);
+        return res.status(200).json({ ok: true, data: { options } });
     } catch (error) {
         next(error);
     }
