@@ -17,23 +17,15 @@ export function ChatMessage({info,onRetry,onAnswerDocument,onDecideAction}){
     const [visibleOptions,setVisibleOptions] = useState(false);
     const messageBox = useRef()
     const isOwn = userInfo.user_id == info.user_id;
+    const attachments = Array.isArray(info.attachments) ? info.attachments : [];
 
-    return(
+    const bubble = (
         <div
             ref={messageBox}
             className={`ChatMessage ${isOwn? 'OwnMessage':''} ${info.error? 'ErrorMessage':''}`}
         >
             {!isOwn && (
                 <strong>{info.user_name}</strong>
-            )}
-            {Array.isArray(info.attachments) && info.attachments.length > 0 && (
-                <ul className="messageAttachments" aria-label="Adjuntos del mensaje">
-                    {info.attachments.map(attachment => (
-                        <li key={attachment.id || attachment.name}>
-                            <AttachmentCard attachment={attachment} compact/>
-                        </li>
-                    ))}
-                </ul>
             )}
             {info.activity && (
                 <ActivityLog activity={info.activity} active={info.streaming === true} writing={Boolean(info.text)}/>
@@ -110,6 +102,22 @@ export function ChatMessage({info,onRetry,onAnswerDocument,onDecideAction}){
                     </ul>
                 </div>
             )}
+        </div>
+    );
+
+    if (!attachments.length) return bubble;
+
+    // Los adjuntos van por fuera de la burbuja, encima del texto que los acompaña.
+    return (
+        <div className={`ChatMessageGroup ${isOwn? 'ownGroup':''}`}>
+            <ul className="messageAttachments" aria-label="Adjuntos del mensaje">
+                {attachments.map(attachment => (
+                    <li key={attachment.id || attachment.name}>
+                        <AttachmentCard attachment={attachment}/>
+                    </li>
+                ))}
+            </ul>
+            {bubble}
         </div>
     )
 }

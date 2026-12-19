@@ -772,8 +772,8 @@ export function ChatAi({visible}){
             message_id: userMessageId,
             text: prompt,
             user_id: userInfo.user_id,
-            // Sin el File original: el mensaje solo necesita datos de vista y contenido.
-            attachments: promptAttachments.map(attachment => ({ ...attachment, file: undefined }))
+            // Se conserva el File en memoria para poder abrir su vista previa.
+            attachments: promptAttachments
         });
         // Los adjuntos con error no se envían: se descartan con el resto.
         attached
@@ -855,7 +855,7 @@ export function ChatAi({visible}){
 
         // Con el contenido en el mensaje, el historial y «Reintentar» lo conservan.
         setChat(previous => previous.map(message => message.message_id === userMessageId
-            ? { ...message, attachments: prepared.map(attachment => ({ ...attachment, file: undefined })) }
+            ? { ...message, attachments: prepared }
             : message
         ));
         await runPrompt(prompt, priorChat, prepared, AI_AGENTS.GENERAL_ASSISTANT);
