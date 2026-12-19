@@ -1,8 +1,16 @@
+import systemAIConfig from '../../config/systemAIConfig.js';
+import actionProposalService from '../../services/actionProposalService.js';
 import systemAIService from '../../services/systemAIService.js';
 import ChatAiService from '../../services/ChatAiService.js';
 import agentRegistry from '../../agents/AgentRegistry.js';
 import SystemAIError from '../../core/errors/SystemAIError.js';
 import crypto from 'node:crypto';
+import { mergeUsage } from '../../agents/orchestration/AgentRunner.js';
+import { AUTO_AGENT_ID, formatPlanGuidance } from '../../agents/orchestration/promptPlanner.js';
+import { routePrompt } from '../../services/autoRoutingService.js';
+import { getCompanyClock } from '../../services/companyClock.js';
+import taskPlanStore from '../../services/taskPlanStore.js';
+import { pendingQuestion, planStatus, resumeInput } from '../../services/taskPlanState.js';
 import { finalizeDocumentDraft, resumeDocumentDraft } from '../../services/documentDraftService.js';
 import { DOCUMENT_STATUS } from '../../tools/documentDictionary/documentTemplates.js';
 import { searchThirdPartyOptions } from '../../services/thirdPartyLookup.js';
@@ -23,11 +31,84 @@ systemAIController.getModels = (req, res) => {
     return res.status(200).json({ ok: true, data: systemAIService.listModels() });
 };
 
+// Resuelve el agente del modo Automático. `request` conserva el texto original
+// (es lo que se guarda); `execution` es lo que recibe el agente.
+const resolveExecution = async (data, signal) => {
+    const clock = await getCompanyClock(data.context.companyId);
+    const context = { ...data.context, clock };
+    if (data.agentId !== AUTO_AGENT_ID) {
+        return { request: data, execution: { ...data, context }, routing: null };
+    }
+
+    // Si la conversación dejó una pregunta abierta, el planificador decide si
+    // este mensaje la responde.
+    const pending = data.conversationId
+        ? await taskPlanStore.findPending(context, data.conversationId)
+        : null;
+    const routing = await routePrompt({
+        input: data.input,
+        history: data.history,
+        pending: pending ? { objective: pending.plan.objective, question: pending.question } : null,
+        context,
+        signal
+    });
+    if (pending && routing.plan.resumes_pending) {
+        const request = { ...data, agentId: pending.plan.agent_id };
+        return {
+            request,
+            execution: { ...request, context },
+            routing: { ...routing, plan: pending.plan },
+            resume: pending
+        };
+    }
+    // Sin archivos, el planificador solo puede elegir un agente conversacional.
+    const request = { ...data, agentId: routing.plan.agent_id };
+    const guidance = formatPlanGuidance(routing.plan);
+    const input = guidance ? `${data.input}\n\n${guidance}` : data.input;
+    return { request, execution: { ...request, context, input }, routing };
+};
+
+const withPlannerUsage = (result, routing) => (routing
+    ? { ...result, usage: mergeUsage(result.usage, routing.usage), plan: routing.plan }
+    : result);
+
+// El plan de la última respuesta, para mostrar sus tareas al reabrir el chat.
+systemAIController.conversationPlan = async (req, res, next) => {
+    try {
+        const conversationId = Number(req.params.id);
+        if (!Number.isSafeInteger(conversationId) || conversationId <= 0) {
+            throw new SystemAIError('Identificador de conversación inválido.', { statusCode: 400, code: 'INVALID_CHAT_REQUEST' });
+        }
+        const saved = await taskPlanStore.findLatest(
+            { companyId: req.auth.companyId, userId: req.auth.userId }, conversationId
+        );
+        const data = saved ? {
+            agent_id: saved.plan.agent_id,
+            plan: saved.plan,
+            status: saved.status,
+            statuses: saved.outcomes.map(outcome => outcome.status)
+        } : null;
+        return res.status(200).json({ ok: true, data });
+    } catch (error) {
+        next(error);
+    }
+};
+
+systemAIController.routeAgent = async (req, res, next) => {
+    try {
+        const { plan } = await routePrompt(req.systemAIRoute);
+        return res.status(200).json({ ok: true, data: { agent_id: plan.agent_id, plan } });
+    } catch (error) {
+        next(error);
+    }
+};
+
 systemAIController.runAgent = async (req, res, next) => {
     let record;
     try {
-        if (req.systemAI.conversationId) record = await ChatAiService.start(req.systemAI);
-        const result = await systemAIService.runAgent(req.systemAI);
+        const { request, execution, routing } = await resolveExecution(req.systemAI);
+        if (request.conversationId) record = await ChatAiService.start(request);
+        const result = withPlannerUsage(await systemAIService.runAgent(execution), routing);
         if (record) await ChatAiService.finish(record, 'completed', result);
         return res.status(200).json({ ok: true, data: result });
     } catch (error) {
@@ -46,10 +127,24 @@ const writeStreamEvent = (res, event, data) => {
 };
 
 systemAIController.streamAgent = async (req, res, next) => {
+    // Cuando el usuario pulsa Detener el navegador cierra la conexión; abortar
+    // la llamada al proveedor evita seguir consumiendo tokens de una respuesta
+    // que ya nadie va a leer. Se escucha desde antes de planificar.
+    const abortController = new AbortController();
+    const handleClose = () => abortController.abort();
+    res.on('close', handleClose);
+
     let record;
+    let execution;
+    let routing;
+    let resume;
     try {
-        if (req.systemAI.conversationId) record = await ChatAiService.start(req.systemAI);
+        const resolved = await resolveExecution(req.systemAI, abortController.signal);
+        ({ execution, routing, resume } = resolved);
+        if (abortController.signal.aborted) return res.off('close', handleClose);
+        if (resolved.request.conversationId) record = await ChatAiService.start(resolved.request);
     } catch (error) {
+        res.off('close', handleClose);
         return next(error);
     }
     res.status(200);
@@ -58,13 +153,6 @@ systemAIController.streamAgent = async (req, res, next) => {
     res.setHeader('Connection', 'keep-alive');
     res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders?.();
-
-    // Cuando el usuario pulsa Detener el navegador cierra la conexión; abortar
-    // la llamada al proveedor evita seguir consumiendo tokens de una respuesta
-    // que ya nadie va a leer.
-    const abortController = new AbortController();
-    const handleClose = () => abortController.abort();
-    res.on('close', handleClose);
 
     // Una tool lenta puede dejar el stream sin tráfico el tiempo suficiente
     // para que un proxy lo corte. El comentario SSE mantiene la conexión viva
@@ -78,9 +166,51 @@ systemAIController.streamAgent = async (req, res, next) => {
         if (!res.writableEnded) writeStreamEvent(res, event, data);
     };
 
+    // La tool que propone una acción la entrega al navegador por este canal.
+    execution.context = { ...execution.context, onActionProposal: proposal => emit('approval', proposal) };
+    let orchestrated = Boolean(routing)
+        && systemAIService.shouldOrchestrate(routing.plan);
+    const { conversationId, context } = execution;
+    const resumed = Boolean(orchestrated && resume)
+        && await taskPlanStore.claim(context, conversationId, resume.id);
+    // Otra solicitud ya tomó el plan pendiente: este mensaje lo atiende el asistente.
+    if (resume && !resumed) orchestrated = false;
+    const taskRequest = resumed ? resumeInput(resume, req.systemAI.input) : req.systemAI.input;
+    let planSaved = false;
+    if (routing) emit('plan', { agent_id: routing.plan.agent_id, plan: routing.plan, orchestrated, resumed: Boolean(resumed) });
+
     try {
-        const result = await systemAIService.streamAgent(
-            { ...req.systemAI, signal: abortController.signal },
+        // Se guarda antes de redactar: si la redacción falla, lo consultado no se pierde.
+        const savePlan = async outcomes => {
+            if (!conversationId) return;
+            const saved = await taskPlanStore.save(context, conversationId, {
+                planId: resumed ? resume.id : null,
+                runId: record?.runId,
+                status: planStatus(outcomes),
+                input: taskRequest,
+                question: pendingQuestion(outcomes),
+                plan: routing.plan,
+                outcomes
+            });
+            planSaved = saved != null;
+        };
+        // El orquestador recibe el texto original: el plan ya lo recorre él.
+        const run = orchestrated
+            ? handlers => systemAIService.streamPlan(
+                {
+                    ...execution,
+                    input: taskRequest,
+                    plan: routing.plan,
+                    previous: resumed ? resume.outcomes : [],
+                    signal: abortController.signal
+                },
+                { ...handlers, onTask: task => emit('task', task), onOutcomes: savePlan })
+            : handlers => systemAIService.streamAgent({
+                ...execution,
+                purposeModel: systemAIService.isAction(routing?.plan) ? systemAIConfig.actionModel : null,
+                signal: abortController.signal
+            }, handlers);
+        const result = withPlannerUsage(await run(
             {
                 onDelta: text => { partial += text; emit('delta', { text }); },
                 onToolCall: ({ name, arguments: toolArguments }) => emit('tool', {
@@ -91,12 +221,12 @@ systemAIController.streamAgent = async (req, res, next) => {
                 // enormes y el modelo ya las recibió por su propio canal.
                 onToolResult: ({ name, result: toolResult }) => emit('tool_result', {
                     name,
-                    ok: true,
+                    ok: !toolResult?.error,
                     total_count: toolResult?.total_count ?? null,
                     returned_count: toolResult?.returned_count ?? null
                 })
             }
-        );
+        ), routing);
         if (record) await ChatAiService.finish(record, abortController.signal.aborted ? 'cancelled' : 'completed', result, null, partial);
         if (!res.writableEnded) {
             writeStreamEvent(res, 'done', { data: result });
@@ -116,8 +246,23 @@ systemAIController.streamAgent = async (req, res, next) => {
             res.end();
         }
     } finally {
+        // Detenida o fallida: la pregunta sigue abierta para volver a responderla.
+        if (resumed && !planSaved) await taskPlanStore.release(context, conversationId, resume.id);
         clearInterval(heartbeat);
         res.off('close', handleClose);
+    }
+};
+
+systemAIController.confirmAction = async (req, res, next) => {
+    try {
+        const { token } = req.body || {};
+        if (typeof token !== 'string' || !token || token.length > 100_000) {
+            throw new SystemAIError('Falta la solicitud a confirmar.', { statusCode: 400, code: 'INVALID_ACTION_PROPOSAL' });
+        }
+        const data = await actionProposalService.confirm({ token, companyId: req.auth.companyId, userId: req.auth.userId });
+        return res.status(200).json({ ok: true, data });
+    } catch (error) {
+        next(error);
     }
 };
 

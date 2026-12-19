@@ -6,6 +6,7 @@ export const AI_DESTINATIONS = Object.freeze({
 });
 
 export const AI_AGENTS = Object.freeze({
+    AUTO: 'auto',
     GENERAL_ASSISTANT: 'general-assistant',
     DOCUMENT_READER: 'document-reader',
     DOCUMENT_CLASSIFIER: 'document-classifier'
@@ -154,6 +155,14 @@ export const updateConversation = ({ companyId, conversationId, changes }) =>
     conversationRequest(`/${encodeURIComponent(conversationId)}`, { companyId, method: 'PATCH', body: changes });
 export const getConversationMessages = ({ companyId, conversationId, signal }) =>
     conversationRequest(`/${encodeURIComponent(conversationId)}/messages`, { companyId, signal });
+
+// Tareas de la última respuesta del chat; null si no tuvo plan.
+export const getConversationPlan = ({ companyId, conversationId, signal }) =>
+    conversationRequest(`/${encodeURIComponent(conversationId)}/plan`, { companyId, signal });
+
+// Ejecuta una acción que el usuario aprobó en la tarjeta.
+export const confirmAiAction = async ({ token, companyId }) =>
+    (await postJson('/api/system-ai/v1/actions/confirm', { token }, companyId)).data;
 
 export const DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;
 export const DOCUMENT_ACCEPTED_EXTENSIONS = Object.freeze(['pdf', 'jpg', 'jpeg', 'png', 'csv', 'md']);
@@ -320,6 +329,25 @@ export async function searchDocumentThirdParties({ query, companyId, signal }) {
     return Array.isArray(data?.data?.options) ? data.data.options : [];
 }
 
+/**
+ * Modo Automático con archivos: pregunta al planificador qué agente debe
+ * atenderlos antes de leerlos. Devuelve { agent_id, plan }.
+ */
+export async function routeAgentPrompt({ content, history = [], files = [], companyId, signal }) {
+    const response = await fetch(`${urlSer}/api/system-ai/v1/agents/route`, {
+        method: 'POST',
+        credentials: 'include',
+        signal,
+        headers: {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json',
+            ...(companyId != null ? { 'X-SGA-Company-Id': String(companyId) } : {})
+        },
+        body: JSON.stringify({ input: content, files, ...(history.length ? { messages: history } : {}) })
+    });
+    return (await parseResponse(response))?.data;
+}
+
 export async function streamAgentPrompt({
     target,
     content,
@@ -331,8 +359,11 @@ export async function streamAgentPrompt({
     companyId,
     signal,
     onDelta = () => {},
+    onPlan = () => {},
+    onTask = () => {},
     onTool = () => {},
-    onToolResult = () => {}
+    onToolResult = () => {},
+    onApproval = () => {}
 }) {
     if (typeof target !== 'string' || !target.trim()) {
         throw new AiRequestError('Debes indicar el id del agente.', { code: 'INVALID_AGENT_ID' });
@@ -387,8 +418,11 @@ export async function streamAgentPrompt({
         if (!dataLines.length) return;
         const payload = JSON.parse(dataLines.join('\n'));
         if (event === 'delta' && payload.text) onDelta(payload.text);
+        if (event === 'plan') onPlan(payload);
+        if (event === 'task') onTask(payload);
         if (event === 'tool') onTool(payload);
         if (event === 'tool_result') onToolResult(payload);
+        if (event === 'approval') onApproval(payload);
         if (event === 'done') completedData = payload.data;
         if (event === 'error') {
             throw new AiRequestError(payload.message || 'El streaming de IA fue interrumpido.', {

@@ -1,7 +1,10 @@
 import SystemAIError from '../core/errors/SystemAIError.js';
 import globalSearchSkill from './definitions/globalSearch.skill.js';
 
-const skills = new Map([[globalSearchSkill.id, globalSearchSkill]]);
+import treasuryActionsSkill from './definitions/treasuryActions.skill.js';
+import salesActionsSkill from './definitions/salesActions.skill.js';
+
+const skills = new Map([globalSearchSkill, treasuryActionsSkill, salesActionsSkill].map(skill => [skill.id, skill]));
 
 export const resolveAgentSkills = (ids = []) => ids.map(id => {
     const skill = skills.get(id);

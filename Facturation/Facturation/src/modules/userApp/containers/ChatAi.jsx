@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ButtonMenu } from '../components/ButtonMenu'
 import './ChatAi.css'
 import {getAttached, postInfo} from '../../../utils/functions'
-import { AI_AGENTS, listAgents, listModels, streamAgentPrompt, readDocument, classifyDocuments, answerDocumentQuestions, listConversations, createConversation, updateConversation, getConversationMessages } from '../../../services/aiPromptService';
+import { AI_AGENTS, listAgents, listModels, streamAgentPrompt, readDocument, classifyDocuments, answerDocumentQuestions, routeAgentPrompt, confirmAiAction, listConversations, createConversation, updateConversation, getConversationMessages, getConversationPlan } from '../../../services/aiPromptService';
 import { useAiAssistant, useAlert, useAppInfo, useNotifications } from '../../../context/context';
 import { ConfirmExternalUser } from './Alerts/confirmExternalUser';
 import { ChatMessage } from '../components/ChatMessage';
@@ -26,7 +26,8 @@ import {
     normalizePastedFile,
     validateAttachmentFile
 } from '../components/ChatAiComponents/attachmentFiles';
-import { ToolActivity, TypingIndicator } from '../components/ChatAiComponents/ToolActivity';
+import { TypingIndicator } from '../components/ChatAiComponents/ToolActivity';
+import { PlanSummary } from '../components/ChatAiComponents/planSummary';
 import { stripAgentDebugMarker } from '../components/ChatAiComponents/agentText';
 import { ChatActionsContext } from '../components/ChatAiComponents/chatActionsContext';
 
@@ -62,6 +63,15 @@ const SUGGESTIONS = [
 
 // Avatar que mostraban los agentes en el selector antes del rediseño.
 const AGENT_AVATAR_URL = 'https://cdnmain.sga360.co/static/Gemini_Generated_Image_fx4nzmfx4nzmfx4n-2_fizk0g.webp';
+
+const AUTO_AGENT_OPTION = {
+    text: 'Automático',
+    value: AI_AGENTS.AUTO,
+    description: 'SGA entiende tu pedido y elige quién lo atiende.',
+    icon: 'fa-wand-magic-sparkles',
+    image: AGENT_AVATAR_URL,
+    children: <img src={AGENT_AVATAR_URL} alt=""/>
+};
 
 const DEFAULT_AGENT_OPTION = {
     text: 'Asistente general SGA',
@@ -143,11 +153,11 @@ export function ChatAi({visible}){
     const [dragActive,setDragActive] = useState(false);
     const [attachmentAnnouncement,setAttachmentAnnouncement] = useState('');
     const [recordSearch,setRecordSearch] = useState({query:'', results:[], loading:false, error:''});
-    const [toolActivities,setToolActivities] = useState([]);
     const [waitingFirstToken,setWaitingFirstToken] = useState(false);
     const [showScrollDown,setShowScrollDown] = useState(false);
-    const [selectedAgentId,setSelectedAgentId] = useState(AI_AGENTS.GENERAL_ASSISTANT);
-    const [agentOptions,setAgentOptions] = useState([DEFAULT_AGENT_OPTION]);
+    const [selectedAgentId,setSelectedAgentId] = useState(AI_AGENTS.AUTO);
+    const [agentOptions,setAgentOptions] = useState([AUTO_AGENT_OPTION, DEFAULT_AGENT_OPTION]);
+    const [activePlan,setActivePlan] = useState(null);
     const [tier,setTier] = useState('low-consume');
     const [selectedModelId,setSelectedModelId] = useState('');
     const [modelOptions,setModelOptions] = useState([AUTO_MODEL_OPTION]);
@@ -232,11 +242,12 @@ export function ChatAi({visible}){
                 }));
 
                 if (options.length > 0) {
-                    setAgentOptions(options);
+                    const available = [AUTO_AGENT_OPTION, ...options];
+                    setAgentOptions(available);
                     setSelectedAgentId(current => (
-                        options.some(option => option.value === current)
+                        available.some(option => option.value === current)
                             ? current
-                            : options[0].value
+                            : AI_AGENTS.AUTO
                     ));
                 }
             } catch (error) {
@@ -375,7 +386,11 @@ export function ChatAi({visible}){
         setLoadingConversation(true);
         setVisibleChatsMenu(false);
         try {
-            const rows = await getConversationMessages({ companyId: appInfo.company_id, conversationId: selectedId });
+            const [rows, savedPlan] = await Promise.all([
+                getConversationMessages({ companyId: appInfo.company_id, conversationId: selectedId }),
+                // Las tareas son un complemento: sin ellas el chat abre igual.
+                getConversationPlan({ companyId: appInfo.company_id, conversationId: selectedId }).catch(() => null)
+            ]);
             setChat(rows.map(message => ({
                 message_id: `saved-${message.id}`,
                 text: message.content,
@@ -387,7 +402,15 @@ export function ChatAi({visible}){
             })));
             setConversationId(selectedId);
             setConversationArchived(archived);
-            setToolActivities([]);
+            setActivePlan(null);
+            // El plan guardado se muestra en la última respuesta, como cuando se ejecutó.
+            if (savedPlan) {
+                const activity = { plan: savedPlan.plan, orchestrated: true, statuses: savedPlan.statuses, steps: [] };
+                setChat(previous => {
+                    const last = previous.findLastIndex(message => message.user_id === 0);
+                    return previous.map((message, index) => index === last ? { ...message, activity } : message);
+                });
+            }
             setVisibleChatsMenu(false);
         } catch (error) {
             addNotification?.({ type:'error', title:'No se pudo abrir el chat', description:error.message });
@@ -415,19 +438,20 @@ export function ChatAi({visible}){
         .filter(message => message.content)
         .slice(-MAX_HISTORY_MESSAGES);
 
-    const runPrompt = async(prompt, priorChat, promptAttachments = [])=>{
+    const runPrompt = async(prompt, priorChat, promptAttachments = [], agentId = selectedAgentId)=>{
         const trimmed = (prompt || '').trim();
         if (!trimmed || disabled || conversationArchived) return;
 
         const controller = new AbortController();
         abortRef.current = controller;
         setDisable(true);
+        // En Automático el agente real llega con el evento `plan`.
+        let runningAgentId = agentId;
+        setActivePlan(null);
         startAiTask({
             task:trimmed,
-            process:selectedAgentId
+            process:agentId
         });
-        setToolActivities([]);
-        setWaitingFirstToken(true);
 
         const history = buildHistory(priorChat);
         const responseMessageId = `ai-${Date.now()}-${Math.random()}`;
@@ -437,11 +461,15 @@ export function ChatAi({visible}){
             user_id: 0,
             user_name: 'Asistente AI',
             markdown: true,
-            streaming: true
+            streaming: true,
+            activity: { statuses: [], steps: [] }
         });
 
         const patchResponse = patch => setChat(previous => previous.map(message =>
             message.message_id === responseMessageId ? { ...message, ...patch } : message
+        ));
+        const patchActivity = change => setChat(previous => previous.map(message =>
+            message.message_id === responseMessageId ? { ...message, activity: change(message.activity) } : message
         ));
 
         try {
@@ -458,7 +486,7 @@ export function ChatAi({visible}){
                 setConversations(current => [created, ...current]);
             }
             const result = await streamAgentPrompt({
-                target: selectedAgentId,
+                target: agentId,
                 conversationId: activeConversationId,
                 content: `${trimmed}${context}`,
                 history,
@@ -467,31 +495,49 @@ export function ChatAi({visible}){
                 companyId: appInfo.company_id,
                 signal: controller.signal,
                 onDelta: chunk => {
-                    setWaitingFirstToken(false);
                     setChat(previous => previous.map(message =>
                         message.message_id === responseMessageId
                             ? { ...message, text: `${message.text || ''}${chunk}` }
                             : message
                     ));
                 },
-                onTool: ({ name }) => {
-                    setWaitingFirstToken(false);
-                    updateAiTask({process:name});
-                    setToolActivities(previous => [
-                        ...previous,
-                        { id: `${name}-${previous.length}`, name, status: 'running' }
-                    ]);
+                onPlan: ({ agent_id, plan, orchestrated }) => {
+                    runningAgentId = agent_id;
+                    const agentName = agentOptions.find(option => option.value === agent_id)?.text || 'Asistente de SGA360';
+                    patchActivity(activity => ({ ...activity, agentName, plan, orchestrated }));
+                    updateAiTask({process:agent_id});
                 },
-                onToolResult: ({ name, total_count }) => {
-                    updateAiTask({process:selectedAgentId});
-                    setToolActivities(previous => {
-                        const index = previous.findLastIndex(
-                            activity => activity.name === name && activity.status === 'running'
-                        );
-                        if (index === -1) return previous;
-                        const next = [...previous];
-                        next[index] = { ...next[index], status: 'done', total_count };
-                        return next;
+                onTask: ({ index, status }) => {
+                    patchActivity(activity => {
+                        const statuses = [...activity.statuses];
+                        statuses[index] = status;
+                        return { ...activity, statuses };
+                    });
+                },
+                onTool: ({ name, arguments: toolArguments }) => {
+                    updateAiTask({process:name});
+                    patchActivity(activity => {
+                        // Las tareas van una tras otra: la consulta es de la que está en curso.
+                        const taskIndex = activity.statuses.indexOf('running');
+                        const step = { id: `${name}-${activity.steps.length}`, name, args: toolArguments, taskIndex, status: 'running' };
+                        return { ...activity, steps: [...activity.steps, step] };
+                    });
+                },
+                onApproval: proposal => {
+                    setChat(previous => previous.map(message =>
+                        message.message_id === responseMessageId
+                            ? { ...message, approvals: [...(message.approvals || []).filter(item => item.id !== proposal.id), { ...proposal, status: 'pending' }] }
+                            : message
+                    ));
+                },
+                onToolResult: ({ name, ok, total_count }) => {
+                    updateAiTask({process:runningAgentId});
+                    patchActivity(activity => {
+                        const index = activity.steps.findLastIndex(step => step.name === name && step.status === 'running');
+                        if (index === -1) return activity;
+                        const steps = [...activity.steps];
+                        steps[index] = { ...steps[index], status: ok === false ? 'failed' : 'done', total_count };
+                        return { ...activity, steps };
                     });
                 }
             });
@@ -529,10 +575,41 @@ export function ChatAi({visible}){
             });
         } finally {
             abortRef.current = undefined;
-            setWaitingFirstToken(false);
             setLoading(false);
             setDisable(false);
         }
+    }
+
+    // La tarjeta de aprobación: solo "Permitir" llama al servidor, que es quien crea.
+    const handleDecideAction = async (messageId, approval, decision) => {
+        const setStatus = status => setChat(previous => previous.map(message =>
+            message.message_id === messageId
+                ? { ...message, approvals: message.approvals.map(item => item.id === approval.id ? { ...item, status } : item) }
+                : message
+        ));
+        const reply = text => addMessage({
+            message_id: `ai-${Date.now()}-${Math.random()}`,
+            text,
+            user_id: 0,
+            user_name: 'Asistente AI',
+            markdown: true
+        });
+        if (decision === 'deny') {
+            setStatus('denied');
+            reply(`No se creó ${approval.noun || 'el documento'}.`);
+            return;
+        }
+        try {
+            const result = await confirmAiAction({ token: approval.token, companyId: appInfo.company_id });
+            setStatus('approved');
+            reply(result.message);
+            addNotification?.({ type: 'aproved', title: approval.title, description: result.message });
+        } catch (error) {
+            if (error.code === 'ACTION_PROPOSAL_EXPIRED') setStatus('expired');
+            addNotification?.({ type: 'error', title: `No se creó ${approval.noun || 'el documento'}`, description: error.message });
+            throw error;
+        }
+        scrollToBottom();
     }
 
     // Convierte la respuesta del clasificador en el texto del chat: JSON para lo
@@ -632,10 +709,11 @@ export function ChatAi({visible}){
                 documentQuestions: presented.pending,
                 streaming: false
             });
+            return true;
         } catch (error) {
             if (controller.signal.aborted || error?.name === 'AbortError') {
                 patchResponse({ streaming: false, aborted: true });
-                return;
+                return false;
             }
             patchResponse({
                 text: `No pude clasificar los documentos: ${error.message || 'error inesperado.'}`,
@@ -646,6 +724,7 @@ export function ChatAi({visible}){
                 type: 'error',
                 description: error.message || 'No fue posible clasificar los documentos.'
             });
+            return false;
         } finally {
             abortRef.current = undefined;
             setWaitingFirstToken(false);
@@ -671,7 +750,9 @@ export function ChatAi({visible}){
         const isClassifier = selectedAgentId === AI_AGENTS.DOCUMENT_CLASSIFIER;
         // Archivos añadidos con el clasificador y enviados a otro agente: se leen primero.
         const deferredAttachments = readyAttachments.filter(element => element.deferred && element.file);
-        if (!isClassifier && deferredAttachments.length) {
+        const autoWithFiles = selectedAgentId === AI_AGENTS.AUTO
+            && readyAttachments.some(element => element.file);
+        if (!isClassifier && !autoWithFiles && deferredAttachments.length) {
             deferredAttachments.forEach(readAttachmentFile);
             return;
         }
@@ -686,7 +767,9 @@ export function ChatAi({visible}){
         const prompt = searchVal.trim() || ATTACHMENTS_ONLY_PROMPT;
         const priorChat = chat;
         const promptAttachments = readyAttachments;
+        const userMessageId = `user-${Date.now()}-${Math.random()}`;
         addMessage({
+            message_id: userMessageId,
             text: prompt,
             user_id: userInfo.user_id,
             // Sin el File original: el mensaje solo necesita datos de vista y contenido.
@@ -706,7 +789,76 @@ export function ChatAi({visible}){
             await runClassification(promptAttachments);
             return;
         }
+        if (autoWithFiles) {
+            await runAutoWithFiles(prompt, priorChat, promptAttachments, userMessageId);
+            return;
+        }
         await runPrompt(prompt, priorChat, promptAttachments);
+    }
+
+    // Automático con archivos: primero se decide quién los atiende; el asistente
+    // necesita su contenido extraído y el clasificador recibe los originales.
+    const runAutoWithFiles = async(prompt, priorChat, promptAttachments, userMessageId)=>{
+        const controller = new AbortController();
+        abortRef.current = controller;
+        setDisable(true);
+        setActivePlan(null);
+        setWaitingFirstToken(true);
+        startAiTask({ task:prompt, process:AI_AGENTS.AUTO });
+
+        let prepared;
+        try {
+            const route = await routeAgentPrompt({
+                content: prompt,
+                history: buildHistory(priorChat),
+                files: promptAttachments.filter(attachment => attachment.file).map(attachment => attachment.name),
+                companyId: appInfo.company_id,
+                signal: controller.signal
+            });
+            setActivePlan({ agentId: route.agent_id, plan: route.plan });
+            if (route.agent_id === AI_AGENTS.DOCUMENT_CLASSIFIER) {
+                updateAiTask({ process:route.agent_id });
+                if (await runClassification(promptAttachments)) completeAiTask();
+                else failAiTask(new Error('No se completó la clasificación de documentos.'));
+                return;
+            }
+            prepared = await Promise.all(promptAttachments.map(async attachment => {
+                if (!attachment.file || attachment.content != null) return attachment;
+                const extraction = await readDocument({
+                    file: attachment.file,
+                    companyId: appInfo.company_id,
+                    signal: controller.signal
+                });
+                return { ...attachment, deferred:false, content: extraction?.output ?? null };
+            }));
+        } catch (error) {
+            // No se pierde el envío: el texto y los archivos vuelven al cuadro.
+            setSearchVal(current => current || prompt);
+            setAttached(current => current.length ? current : promptAttachments);
+            setChat(previous => previous.filter(message => message.message_id !== userMessageId));
+            if (controller.signal.aborted || error?.name === 'AbortError') {
+                cancelAiTask();
+            } else {
+                failAiTask(error);
+                addNotification?.({
+                    title: 'No se pudieron procesar los adjuntos',
+                    type: 'error',
+                    description: error.message || 'Inténtalo nuevamente.'
+                });
+            }
+            abortRef.current = undefined;
+            setWaitingFirstToken(false);
+            setLoading(false);
+            setDisable(false);
+            return;
+        }
+
+        // Con el contenido en el mensaje, el historial y «Reintentar» lo conservan.
+        setChat(previous => previous.map(message => message.message_id === userMessageId
+            ? { ...message, attachments: prepared.map(attachment => ({ ...attachment, file: undefined })) }
+            : message
+        ));
+        await runPrompt(prompt, priorChat, prepared, AI_AGENTS.GENERAL_ASSISTANT);
     }
 
     // Reintentar reutiliza el último mensaje del usuario y descarta la
@@ -732,7 +884,8 @@ export function ChatAi({visible}){
     // en la propia tarjeta para poder reintentar sin volver a elegir el archivo.
     const readAttachmentFile = async attachment => {
         // El clasificador lee los archivos al enviar (todos juntos); no hay extracción previa.
-        if (selectedAgentId === AI_AGENTS.DOCUMENT_CLASSIFIER) {
+        // En Automático aún no se sabe quién los atenderá, así que también se espera.
+        if (selectedAgentId === AI_AGENTS.DOCUMENT_CLASSIFIER || selectedAgentId === AI_AGENTS.AUTO) {
             patchAttachment(attachment.id, { status:'ready', content:null, deferred:true });
             setAttachmentAnnouncement(`${attachment.label} listo.`);
             return;
@@ -1105,7 +1258,7 @@ export function ChatAi({visible}){
         setConversationId(null);
         setConversationArchived(false);
         setChat([]);
-        setToolActivities([]);
+        setActivePlan(null);
         uploadControllersRef.current.forEach(controller => controller.abort());
         uploadControllersRef.current.clear();
         imagePreviewUrlsRef.current.forEach(url => URL.revokeObjectURL(url));
@@ -1208,11 +1361,18 @@ export function ChatAi({visible}){
                                 key={element.message_id || index}
                                 onRetry={(element.error || element.aborted)? retryLastPrompt:undefined}
                                 onAnswerDocument={handleAnswerDocument}
+                                onDecideAction={handleDecideAction}
                             />
                         ))}
-                        {(toolActivities.length > 0 || waitingFirstToken) && (
+                        {(activePlan || waitingFirstToken) && (
                             <div className="agentActivity">
-                                <ToolActivity activities={toolActivities}/>
+                                <PlanSummary
+                                    plan={activePlan?.plan}
+                                    orchestrated={activePlan?.orchestrated}
+                                    statuses={activePlan?.statuses}
+                                    active={disabled}
+                                    agentName={agentOptions.find(option => option.value === activePlan?.agentId)?.text || 'Asistente de SGA360'}
+                                />
                                 {waitingFirstToken && <TypingIndicator/>}
                             </div>
                         )}

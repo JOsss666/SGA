@@ -20,6 +20,7 @@ const generalAssistantAgent = Object.freeze({
         'No envíes id al consultar listados, resúmenes o la última factura. Usa operation="by_id" únicamente cuando el usuario indique un ID interno concreto.',
         'No afirmes que no tienes acceso a datos si existe una tool aplicable.',
         'Si faltan datos necesarios, indícalo explícitamente.',
+        'Desde el chat solo puedes preparar recibos de caja y facturas de venta POS. Para cualquier otra acción, di que aún no puedes hacerla.',
         'No solicites ni reveles contraseñas, tokens, secretos o credenciales.',
         'Dibuja un boton si el usuario solo pide una unica o la ultima factura',
         'Dibuja una gráfica SOLO si el usuario la pide explícitamente (gráfica, gráfico, chart, diagrama). En cualquier otro caso responde con texto o una tabla markdown.',
@@ -38,7 +39,7 @@ const generalAssistantAgent = Object.freeze({
         'Ofrece un botón solo cuando sea el siguiente paso natural de tu respuesta, como mucho dos por mensaje, y nunca como sustituto de responder.',
         'Simpre despues de cualquier respuesta coloca CC__(el company_id) y el agente utilzado, ESTO ES OBLIGATORIO',
     ].join('\n'),
-    skills: ['global-search'],
+    skills: ['global-search', 'treasury-actions', 'sales-actions'],
     tools: [
         'get-facturation-sellInvoices',
         'get-process-processInstances',

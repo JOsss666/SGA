@@ -6,9 +6,11 @@ import { VoiceMessage } from './ChatBubbleTypes/VoiceMessage';
 import { LinkPreviewMessage } from './ChatBubbleTypes/LinkPreviewMessage';
 import { AttachmentCard } from './ChatAiComponents/AttachmentCard';
 import { DocumentQuestions } from './ChatAiComponents/DocumentQuestions';
+import { ActivityLog } from './ChatAiComponents/activityLog';
+import { ActionApproval } from './ChatAiComponents/actionApproval';
 import './ChatMessage.css'
 
-export function ChatMessage({info,onRetry,onAnswerDocument}){
+export function ChatMessage({info,onRetry,onAnswerDocument,onDecideAction}){
 
     const {userInfo} = useAppInfo();
     const {addNotification} = useNotifications();
@@ -33,6 +35,9 @@ export function ChatMessage({info,onRetry,onAnswerDocument}){
                     ))}
                 </ul>
             )}
+            {info.activity && (
+                <ActivityLog activity={info.activity} active={info.streaming === true} writing={Boolean(info.text)}/>
+            )}
             <div className="messageContent">
                 {info.kind == 'voice' && (
                     <VoiceMessage duration={info.voice?.duration}/>
@@ -51,6 +56,14 @@ export function ChatMessage({info,onRetry,onAnswerDocument}){
             </div>
             {Array.isArray(info.documentQuestions) && onAnswerDocument && info.documentQuestions.map((item, index) => (
                 <DocumentQuestions key={`${item.source_file}-${index}`} item={item} onSubmit={onAnswerDocument}/>
+            ))}
+            {Array.isArray(info.approvals) && onDecideAction && info.approvals.map(approval => (
+                <ActionApproval
+                    key={approval.id}
+                    request={approval}
+                    status={approval.status}
+                    onDecision={({ decision }) => onDecideAction(info.message_id, approval, decision)}
+                />
             ))}
             {(info.aborted || info.error) && (
                 <div className="messageState">

@@ -109,3 +109,27 @@ export const validateAgentRunRequest = (req, res, next) => {
         next(error);
     }
 };
+
+// Enrutado previo del modo Automático cuando hay archivos por procesar.
+export const validateRouteRequest = (req, res, next) => {
+    try {
+        const { input, messages, files = [] } = req.body || {};
+        if (typeof input !== 'string' || !input.trim()) throw invalidRequest('input es obligatorio.');
+        if (input.length > systemAIConfig.maxInputCharacters) {
+            throw new SystemAIError('input excede el tamaño permitido.', { statusCode: 413, code: 'AI_INPUT_TOO_LARGE' });
+        }
+        if (!Array.isArray(files) || files.length > 10
+            || files.some(name => typeof name !== 'string' || !name.trim() || name.length > 200)) {
+            throw invalidRequest('files debe ser una lista de hasta 10 nombres de archivo.');
+        }
+        req.systemAIRoute = {
+            input: input.trim(),
+            history: normalizeHistory(messages),
+            files: files.map(name => name.replace(/[\r\n]+/g, ' ').trim()),
+            context: { companyId: req.auth.companyId, userId: req.auth.userId, requestId: crypto.randomUUID() }
+        };
+        next();
+    } catch (error) {
+        next(error);
+    }
+};

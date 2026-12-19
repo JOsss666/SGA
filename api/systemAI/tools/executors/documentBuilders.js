@@ -92,7 +92,7 @@ const assertRoleAccess = (roleConfig, path, id, label) => {
     if (rule?.overAll === true) return;
     const enabled = Array.isArray(rule?.enabled) ? rule.enabled.map(String) : [];
     if (!enabled.includes(String(id))) {
-        throw invalid(`El rol del usuario de servicio no tiene acceso a ${label} ${id}.`, 'ROLE_ACCESS_DENIED', 403);
+        throw invalid(`El rol del usuario no tiene acceso a ${label} ${id}.`, 'ROLE_ACCESS_DENIED', 403);
     }
 };
 

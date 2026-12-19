@@ -18,6 +18,7 @@ import searchProductsTool from './definitions/searchProducts.tool.js';
 import searchReceivablesTool from './definitions/searchReceivables.tool.js';
 import searchSgaTool from './definitions/searchSga.tool.js';
 import getSearchResultTool from './definitions/getSearchResult.tool.js';
+import proposeCashReceiptTool from './definitions/proposeCashReceipt.tool.js';
 
 // Executors
 import executeSellInvoices from './executors/getFacturationSellInvoices.executor.js';
@@ -37,6 +38,8 @@ import executeSearchProducts from './executors/searchProducts.executor.js';
 import executeSearchReceivables from './executors/searchReceivables.executor.js';
 import executeSearchSga from './executors/searchSga.executor.js';
 import executeGetSearchResult from './executors/getSearchResult.executor.js';
+import proposeSellInvoiceTool from './definitions/proposeSellInvoice.tool.js';
+import { executeProposeCashReceipt, executeProposeSellInvoice } from './executors/proposeAction.executor.js';
 
 const JSON_SCHEMA_TYPES = new Set(['object', 'array', 'string', 'integer', 'number', 'boolean', 'null']);
 
@@ -136,7 +139,9 @@ const toolRegistry = new ToolRegistry([
     {tool:searchProductsTool,execute:executeSearchProducts},
     {tool:searchReceivablesTool,execute:executeSearchReceivables},
     {tool:searchSgaTool,execute:executeSearchSga},
-    {tool:getSearchResultTool,execute:executeGetSearchResult}
+    {tool:getSearchResultTool,execute:executeGetSearchResult},
+    {tool:proposeCashReceiptTool,execute:executeProposeCashReceipt},
+    {tool:proposeSellInvoiceTool,execute:executeProposeSellInvoice}
 ]);
 
 export { ToolRegistry };
