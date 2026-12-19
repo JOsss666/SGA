@@ -15,13 +15,12 @@
 .documentQuestionHeader{
     display: flex;
     gap: 2vh;
-    padding: 0 1vh;
 }
 
 .documentQuestionHeader h3{
     margin: 0;
     color: var(--mainText);
-    font-size: clamp(2px,2.3vh,22px);
+    font-size: clamp(2.5px,2.5vh,25px);
     font-weight: 600;
     line-height: 1.35;
     margin: auto 0;
@@ -95,8 +94,16 @@
 
 .DocumentQuestions .documentQuestionNote{
     margin: 0;
-    color: var(--secondaryText, var(--mainText));
-    font-size: clamp(1rem, 1.7vh, 1.1rem);
+    color: var(--descriptionText);
+    font-size: clamp(1.8px,1.8vh,18px);
+    background-color: var(--cardHover);
+    padding: 1vh;
+    border-radius: 1vh;
+    line-height: 2.2vh;
+}
+
+.DocumentQuestions .documentQuestionNote i{
+    margin-right: .8vh;
 }
 
 .DocumentQuestions .documentQuestionOptionsScrollable{
@@ -120,11 +127,6 @@
     font-size: clamp(2px,2vh,20px);
     text-align: left;
     cursor: pointer;
-}
-
-.documentQuestionOptions button:hover:not(:disabled){
-    background-color: var(--cardHover);
-    border: solid .1vh var(--inputsBorder);
 }
 
 .documentQuestionOptions button.selected{
@@ -160,6 +162,7 @@
     gap: .3vh;
     flex: 1;
     min-width: 0;
+    color: var(--mainText) !important;
 }
 
 .optionDescription{
@@ -214,6 +217,10 @@
 
 .doneQuestion{
     opacity: .75;
+}
+.documentQuestionOptions button:hover:not(:disabled){
+    background-color: var(--cardHover);
+    border: solid .1vh var(--inputsBorder);
 }
 
 @media (prefers-reduced-motion: no-preference){

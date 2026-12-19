@@ -114,7 +114,7 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     border: .1vh solid var(--inputsBorder);
-    border-radius: 1vh;
+    border-radius: 1.5vh;
     background: var(--bg);
     color: var(--mainText);
     box-shadow: var(--chatBubbleShadow);
@@ -131,7 +131,7 @@
     flex: 0 0 auto;
     padding: 1vh 2vh;
     border: none;
-    border-radius: .5vh;
+    border-radius: 1vh;
     background: transparent;
     color: inherit;
     font: inherit;

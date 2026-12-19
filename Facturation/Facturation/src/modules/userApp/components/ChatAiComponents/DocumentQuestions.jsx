@@ -145,7 +145,10 @@ export function DocumentQuestions({ item, onSubmit }) {
                         disabled={sending} />
                 </label>
             )}
-            {question.optionsNote && <p className="documentQuestionNote">{question.optionsNote}</p>}
+            {question.optionsNote && <p className="documentQuestionNote">
+                <i className="bi bi-info-circle-fill"/>
+                {question.optionsNote}
+            </p>}
             {remoteSearch && !activeSearch && <p className="documentQuestionStatus" role="status">Buscando terceros…</p>}
             {activeSearch?.error && <p className="documentQuestionError" role="alert">{activeSearch.error}</p>}
             {!options.length && !activeSearch?.error && (!remoteSearch || activeSearch) && (

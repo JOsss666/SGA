@@ -1,7 +1,7 @@
 @import '../../containers/UserApp.css';
 
 .MarkdownMessage{
-    color: var(--descriptionText);
+    color: var(--mainText);
     font-size: inherit;
     line-height: inherit;
     word-break: break-word;
