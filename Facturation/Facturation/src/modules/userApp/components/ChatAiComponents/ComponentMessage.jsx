@@ -1,4 +1,5 @@
 import { resolveChatComponent } from './chatComponents';
+import { useChatActions } from './chatActionsContext';
 import './ComponentMessage.css';
 
 /**
@@ -7,6 +8,7 @@ import './ComponentMessage.css';
  * Lo que no esté en el catálogo simplemente no se pinta.
  */
 export function ComponentMessage({ spec }) {
+    const { fillPrompt } = useChatActions();
     const entries = (Array.isArray(spec) ? spec : [spec])
         .map(resolveChatComponent)
         .filter(Boolean);
@@ -23,6 +25,13 @@ export function ComponentMessage({ spec }) {
                     <Component
                         key={index}
                         {...props}
+                        {...(entry.name === 'ResultList' && props.selectable && typeof fillPrompt === 'function' ? {
+                            onSelect: item => fillPrompt(
+                                'Selecciono «' + item.label + '»'
+                                + (item.description ? ' (' + item.description + ')' : '')
+                                + (item.badge ? ' [' + item.badge + ']' : '')
+                            )
+                        } : {})}
                         // El registro solo valida el nombre; el elemento se crea aquí.
                         {...(iconName ? { icon: <i className={`fa-solid fa-${iconName}`}/> } : {})}
                     />

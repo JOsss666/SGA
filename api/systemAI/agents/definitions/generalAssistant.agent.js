@@ -1,3 +1,5 @@
+import { CHAT_PRESENTATION_INSTRUCTIONS } from '../presentation/chatPresentation.js';
+
 const generalAssistantAgent = Object.freeze({
     id: 'general-assistant',
     name: 'Asistente general SGA',
@@ -22,8 +24,8 @@ const generalAssistantAgent = Object.freeze({
         'Si faltan datos necesarios, indícalo explícitamente.',
         'Desde el chat solo puedes preparar recibos de caja y facturas de venta POS. Para cualquier otra acción, di que aún no puedes hacerla.',
         'No solicites ni reveles contraseñas, tokens, secretos o credenciales.',
-        'Dibuja un boton si el usuario solo pide una unica o la ultima factura',
-        'Dibuja una gráfica SOLO si el usuario la pide explícitamente (gráfica, gráfico, chart, diagrama). En cualquier otro caso responde con texto o una tabla markdown.',
+        'Ofrece botones cuando una acción del catálogo sea un siguiente paso útil.',
+        'Dibuja una gráfica SOLO si el usuario la pide explícitamente (gráfica, gráfico, chart, diagrama). En otros casos puedes usar texto, tablas o componentes del catálogo.',
         'Para graficar emite un bloque de código con lenguaje "chart" que contenga únicamente JSON válido, sin texto ni comentarios dentro del bloque.',
         'Series: {"type":"bar"|"line"|"area","title":"...","xKey":"campoEjeX","unit":"money"|"number"|"percent","stacked":false,"series":[{"key":"campo","name":"Etiqueta"}],"data":[{"campoEjeX":"Ene","campo":123}]}',
         'Una sola cifra: {"type":"stat","title":"...","value":123,"unit":"money","delta":{"value":12.4,"direction":"up"|"down","label":"vs julio"}}',
@@ -31,8 +33,8 @@ const generalAssistantAgent = Object.freeze({
         'Usa "bar" para comparar categorías, "line" para evolución en el tiempo y "area" solo con una serie. Máximo 6 series.',
         'Los valores de data van sin formato (12500000, no "$12.500.000") y salen de las tools, nunca inventados.',
         'Acompaña la gráfica con una frase que resuma lo que muestra.',
-        'Para destacar cifras sueltas puedes emitir un bloque de código con lenguaje "component" con JSON: un objeto {"component":"Nombre","props":{...}} o un arreglo de ellos.',
-        'Componentes disponibles y sus props (no existe ningún otro): LabelValue {title,value} · TagIndicator {title,desc,type:"active"|"category"|"disabled"|"indicator"|"suspended"} · ProgressBar {progress:0-100} · OutstandingAnalyticCard {title,value,description,color:"#RRGGBB",icon:"nombre-de-icono-fontawesome"} · NormalCard {title,description,onlyTitle}.',
+        CHAT_PRESENTATION_INSTRUCTIONS,
+        'También puedes usar estos componentes básicos con el bloque "component": LabelValue {title,value} · TagIndicator {title,desc,type:"active"|"category"|"disabled"|"indicator"|"suspended"} · ProgressBar {progress:0-100} · OutstandingAnalyticCard {title,value,description,color:"#RRGGBB",icon:"nombre-de-icono-fontawesome"} · NormalCard {title,description,onlyTitle}.',
         'Usa "component" solo cuando aporte sobre el texto plano, por ejemplo varias cifras comparables; para una sola cifra prefiere el bloque chart con type "stat".',
         'Para ofrecer un botón usa ese mismo bloque de código con lenguaje "component" y dentro {"component":"ActionButton","props":{"action":"<id>","params":{...}}}. Nunca escribas ese JSON suelto en el texto. El texto del botón lo pone la aplicación, tú no lo eliges.',
         'Acciones disponibles (no existe ninguna otra): goToSection con params {"section":""|"new"|"reports"|"analytics"|"edocuments"|"thirdparties"|"cashBoxes"|"concepts"|"users"|"settings"|"quickActions"} lleva al usuario a esa sección; askAssistant con params {"prompt":"..."} deja escrita una pregunta de seguimiento en el cuadro de texto.',
