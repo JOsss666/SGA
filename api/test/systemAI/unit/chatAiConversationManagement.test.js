@@ -16,6 +16,7 @@ mock.module('../../../app.js', {
     namedExports: { withTransaction: async operation => operation(client) }
 });
 const { default: conversations } = await import('../../../systemAI/services/ChatAiService.js');
+const { createTaskPlanStore } = await import('../../../systemAI/services/taskPlanStore.js');
 const auth = { companyId: 7, userId: 12 };
 const owned = { rowCount: 1, rows: [{ id: 25, status: 'active' }] };
 const columns = { rows: [{ has_pinned: true, has_deleted: true }] };
@@ -94,4 +95,15 @@ test('rechaza cambios inválidos antes de consultar datos', async () => {
         await assert.rejects(conversations.update(auth, 25, changes), { statusCode: 400 });
     }
     assert.equal(queries.length, 0);
+});
+
+test('los planes de conversaciones eliminadas quedan fuera de las consultas', async () => {
+    const plans = createTaskPlanStore({ transaction: operation => operation(client) });
+    responses = [{ rows: [] }, { rows: [] }];
+    assert.equal(await plans.findPending(auth, 25), null);
+    assert.equal(await plans.findLatest(auth, 25), null);
+    for (const query of queries) {
+        assert.match(query.sql, /to_jsonb\(c\)->>'deleted_at' IS NULL/);
+        assert.deepEqual(query.values, [25, 7, 12]);
+    }
 });
