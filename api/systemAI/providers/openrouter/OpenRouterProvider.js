@@ -1,5 +1,6 @@
 import ModelProvider from '../../core/contracts/ModelProvider.js';
 import SystemAIError from '../../core/errors/SystemAIError.js';
+import { fromResponses, hasRemotePdf, responsesBody } from './responseDocumentAdapter.js';
 
 // El proveedor tiene su propio timeout, pero el cliente también puede cortar
 // (botón Detener del chat). Se combinan para no seguir generando tokens.
@@ -36,7 +37,8 @@ class OpenRouterProvider extends ModelProvider {
         const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
 
         try {
-            const response = await fetch(`${this.baseUrl}/chat/completions`, {
+            const useResponses = hasRemotePdf(input);
+            const response = await fetch(`${this.baseUrl}/${useResponses ? 'responses' : 'chat/completions'}`, {
                 method: 'POST',
                 signal: combineSignals(controller.signal, signal),
                 headers: {
@@ -45,7 +47,10 @@ class OpenRouterProvider extends ModelProvider {
                     ...(this.appUrl ? { 'HTTP-Referer': this.appUrl } : {}),
                     ...(this.appName ? { 'X-OpenRouter-Title': this.appName } : {})
                 },
-                body: JSON.stringify({
+                body: JSON.stringify(useResponses ? responsesBody({
+                    model, instructions, input, messages, tools, outputSchema,
+                    documentProcessing, maxOutputTokens, metadata
+                }) : {
                     model,
                     messages: [
                         { role: 'system', content: instructions },
@@ -80,7 +85,7 @@ class OpenRouterProvider extends ModelProvider {
                 });
             }
 
-            const assistantMessage = payload?.choices?.[0]?.message;
+            const assistantMessage = useResponses ? fromResponses(payload) : payload?.choices?.[0]?.message;
             const toolCalls = Array.isArray(assistantMessage?.tool_calls) ? assistantMessage.tool_calls : [];
             const output = assistantMessage?.content;
             if (typeof output !== 'string' && toolCalls.length === 0) {

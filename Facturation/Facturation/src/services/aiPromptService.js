@@ -154,11 +154,12 @@ export const getConversationMessages = ({ companyId, conversationId, signal }) =
 export const DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;
 export const DOCUMENT_ACCEPTED_EXTENSIONS = Object.freeze(['pdf', 'jpg', 'jpeg', 'png', 'csv', 'md']);
 
-/**
- * Sube un archivo al agente document-reader y devuelve su extracción
- * estructurada, lista para adjuntarse como contexto de una pregunta.
- */
-export async function readDocument({ file, companyId, signal }) {
+const documentHeaders = companyId => ({
+    'Accept': 'application/json',
+    ...(companyId != null ? { 'X-SGA-Company-Id': String(companyId) } : {})
+});
+
+function validateChatFile(file) {
     if (!file) {
         throw new AiRequestError('Debes seleccionar un archivo.', { code: 'DOCUMENT_REQUIRED' });
     }
@@ -169,20 +170,58 @@ export async function readDocument({ file, companyId, signal }) {
             { code: 'UNSUPPORTED_DOCUMENT_TYPE' }
         );
     }
-    if (file.size > DOCUMENT_MAX_BYTES) {
-        throw new AiRequestError('El archivo supera los 10 MB permitidos.', { code: 'DOCUMENT_TOO_LARGE' });
+    if (!file.size || file.size > DOCUMENT_MAX_BYTES) {
+        throw new AiRequestError('El archivo debe tener contenido y no superar los 10 MB.', { code: 'DOCUMENT_TOO_LARGE' });
     }
+}
 
-    const body = new FormData();
-    body.append('document', file);
+// El servidor entrega una URL PUT de corta duración y un ticket ligado al usuario.
+// Si R2 no está disponible, se conserva la carga multipart existente.
+async function uploadChatDocument(file, companyId, signal) {
+    const response = await fetch(`${urlSer}/api/system-ai/v1/documents/uploads/prepare`, {
+        method: 'POST',
+        credentials: 'include',
+        signal,
+        headers: { ...documentHeaders(companyId), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: file.name, size: file.size })
+    });
+    if (response.status === 404 || response.status === 405) return null;
+    const prepared = (await parseResponse(response))?.data;
+    if (prepared?.mode !== 'r2') return null;
+
+    try {
+        const upload = await fetch(prepared.uploadUrl, {
+            method: 'PUT',
+            credentials: 'omit',
+            signal,
+            headers: { 'Content-Type': prepared.mimeType },
+            body: file
+        });
+        return upload.ok ? prepared.ticket : null;
+    } catch (error) {
+        if (signal?.aborted || error?.name === 'AbortError') throw error;
+        return null;
+    }
+}
+
+/**
+ * Sube un archivo al agente document-reader y devuelve su extracción
+ * estructurada, lista para adjuntarse como contexto de una pregunta.
+ */
+export async function readDocument({ file, companyId, signal }) {
+    validateChatFile(file);
+
+    const ticket = await uploadChatDocument(file, companyId, signal);
+    const body = ticket ? JSON.stringify({ ticket }) : new FormData();
+    if (!ticket) body.append('document', file);
 
     const response = await fetch(`${urlSer}/api/system-ai/v1/documents/read`, {
         method: 'POST',
         credentials: 'include',
         signal,
         headers: {
-            'Accept': 'application/json',
-            ...(companyId != null ? { 'X-SGA-Company-Id': String(companyId) } : {})
+            ...documentHeaders(companyId),
+            ...(ticket ? { 'Content-Type': 'application/json' } : {})
         },
         body
     });
@@ -200,16 +239,31 @@ export async function classifyDocuments({ files, companyId, signal }) {
     if (!files?.length) {
         throw new AiRequestError('Debes seleccionar al menos un archivo.', { code: 'DOCUMENT_REQUIRED' });
     }
-    const body = new FormData();
-    files.forEach(file => body.append('documents', file));
+    if (files.length > 10) {
+        throw new AiRequestError('Solo se admiten 10 archivos por solicitud.', { code: 'TOO_MANY_DOCUMENTS' });
+    }
+    const canUploadDirectly = files.every(file => {
+        try {
+            validateChatFile(file);
+            return true;
+        } catch {
+            return false;
+        }
+    });
+    const tickets = canUploadDirectly
+        ? await Promise.all(files.map(file => uploadChatDocument(file, companyId, signal)))
+        : [];
+    const useTickets = tickets.length === files.length && tickets.every(Boolean);
+    const body = useTickets ? JSON.stringify({ tickets }) : new FormData();
+    if (!useTickets) files.forEach(file => body.append('documents', file));
 
     const response = await fetch(`${urlSer}/api/system-ai/v1/documents/classify`, {
         method: 'POST',
         credentials: 'include',
         signal,
         headers: {
-            'Accept': 'application/json',
-            ...(companyId != null ? { 'X-SGA-Company-Id': String(companyId) } : {})
+            ...documentHeaders(companyId),
+            ...(useTickets ? { 'Content-Type': 'application/json' } : {})
         },
         body
     });

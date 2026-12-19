@@ -32,6 +32,7 @@ systemAIRouter.get('/conversations/:id/messages', ChatAiController.messages);
 systemAIRouter.get('/conversations/:id/runs', ChatAiController.runs);
 systemAIRouter.post('/agents/run', validateAgentRunRequest, systemAIController.runAgent);
 systemAIRouter.post('/agents/stream', validateAgentRunRequest, systemAIController.streamAgent);
+systemAIRouter.post('/documents/uploads/prepare', systemAIController.prepareDocumentUpload);
 systemAIRouter.post('/documents/read', documentUpload.single('document'), systemAIController.readDocument);
 systemAIRouter.post('/documents/classify', classifyUpload.array('documents', 10), systemAIController.classifyDocuments);
 systemAIRouter.post('/documents/classify/answer', systemAIController.answerDocumentQuestions);

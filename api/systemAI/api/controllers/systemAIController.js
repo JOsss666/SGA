@@ -6,23 +6,9 @@ import crypto from 'node:crypto';
 import { finalizeDocumentDraft, resumeDocumentDraft } from '../../services/documentDraftService.js';
 import { DOCUMENT_STATUS } from '../../tools/documentDictionary/documentTemplates.js';
 import { searchThirdPartyOptions } from '../../services/thirdPartyLookup.js';
+import chatDocumentStorage, { CHAT_DOCUMENT_MIME, hasExpectedSignature } from '../../services/chatDocumentStorage.js';
 
 const systemAIController = {};
-const DOCUMENT_MIME_BY_EXTENSION = Object.freeze({
-    pdf: 'application/pdf',
-    jpg: 'image/jpeg',
-    jpeg: 'image/jpeg',
-    png: 'image/png',
-    csv: 'text/csv',
-    md: 'text/markdown'
-});
-
-const hasExpectedSignature = (extension, buffer) => {
-    if (extension === 'pdf') return buffer.subarray(0, 5).toString('ascii') === '%PDF-';
-    if (extension === 'png') return buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
-    if (extension === 'jpg' || extension === 'jpeg') return buffer[0] === 0xff && buffer[1] === 0xd8;
-    return !buffer.includes(0);
-};
 
 systemAIController.health = (req, res) => {
     const health = systemAIService.health();
@@ -138,7 +124,7 @@ systemAIController.streamAgent = async (req, res, next) => {
 const prepareDocumentInput = (file, agentId) => {
     const agent = agentRegistry.get(agentId);
     const extension = file.originalname.split('.').pop()?.toLowerCase();
-    const normalizedMimeType = DOCUMENT_MIME_BY_EXTENSION[extension];
+    const normalizedMimeType = CHAT_DOCUMENT_MIME[extension];
 
     if (!normalizedMimeType || !agent.supportedMimeTypes.includes(normalizedMimeType)) {
         throw new SystemAIError('El tipo de documento no está permitido.', {
@@ -178,7 +164,9 @@ const prepareDocumentInput = (file, agentId) => {
                 type: 'file',
                 file: {
                     filename: file.originalname,
-                    file_data: `data:application/pdf;base64,${file.buffer.toString('base64')}`
+                    ...(file.remoteUrl
+                        ? { file_url: file.remoteUrl }
+                        : { file_data: `data:application/pdf;base64,${file.buffer.toString('base64')}` })
                 }
             }
         ];
@@ -188,7 +176,7 @@ const prepareDocumentInput = (file, agentId) => {
             {
                 type: 'image_url',
                 image_url: {
-                    url: `data:${normalizedMimeType};base64,${file.buffer.toString('base64')}`
+                    url: file.remoteUrl || `data:${normalizedMimeType};base64,${file.buffer.toString('base64')}`
                 }
             }
         ];
@@ -197,16 +185,26 @@ const prepareDocumentInput = (file, agentId) => {
     return { input, mimeType: normalizedMimeType };
 };
 
+systemAIController.prepareDocumentUpload = async (req, res, next) => {
+    try {
+        const data = await chatDocumentStorage.prepare(req.body || {}, req.auth);
+        return res.status(200).json({ ok: true, data });
+    } catch (error) {
+        next(error);
+    }
+};
+
 systemAIController.readDocument = async (req, res, next) => {
     try {
-        if (!req.file) {
+        const file = req.file || (req.body?.ticket ? await chatDocumentStorage.resolve(req.body.ticket, req.auth) : null);
+        if (!file) {
             throw new SystemAIError('Se requiere un documento.', {
                 statusCode: 400,
                 code: 'DOCUMENT_REQUIRED'
             });
         }
 
-        const { input, mimeType: normalizedMimeType } = prepareDocumentInput(req.file, 'document-reader');
+        const { input, mimeType: normalizedMimeType } = prepareDocumentInput(file, 'document-reader');
 
         const result = await systemAIService.runAgent({
             agentId: 'document-reader',
@@ -224,9 +222,9 @@ systemAIController.readDocument = async (req, res, next) => {
             data: {
                 ...result,
                 file: {
-                    name: req.file.originalname,
+                    name: file.originalname,
                     mime_type: normalizedMimeType,
-                    size_bytes: req.file.size
+                    size_bytes: file.size
                 }
             }
         });
@@ -289,12 +287,28 @@ const classifyOneFile = async (file, auth) => {
 // arreglo plano [{documentType, status, data}, ...].
 systemAIController.classifyDocuments = async (req, res, next) => {
     try {
-        const files = req.files || [];
-        if (!files.length) {
+        const tickets = req.body?.tickets;
+        if (tickets !== undefined && (!Array.isArray(tickets) || tickets.length > 10 || req.files?.length)) {
+            throw new SystemAIError('La lista de documentos no es válida.', { statusCode: 400, code: 'INVALID_DOCUMENT_UPLOAD' });
+        }
+        if (!(tickets?.length || req.files?.length)) {
             throw new SystemAIError('Se requiere al menos un documento.', { statusCode: 400, code: 'DOCUMENT_REQUIRED' });
         }
         const documents = [];
         const errors = [];
+        const files = tickets ? [] : (req.files || []);
+        if (tickets) {
+            const resolved = await Promise.allSettled(tickets.map(ticket => chatDocumentStorage.resolve(ticket, req.auth)));
+            resolved.forEach((result, index) => {
+                if (result.status === 'fulfilled') files.push(result.value);
+                else errors.push({
+                    source_file: `Documento ${index + 1}`,
+                    message: result.reason instanceof SystemAIError
+                        ? result.reason.message
+                        : 'No se pudo verificar el archivo subido.'
+                });
+            });
+        }
         for (const file of files) {
             const outcome = await classifyOneFile(file, req.auth);
             documents.push(...outcome.documents);
