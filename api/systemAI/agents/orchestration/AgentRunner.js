@@ -24,6 +24,11 @@ const warnCost = (usage, context) => {
     }
 };
 
+// Evita que el modelo invente la compañía en la firma CC__ usando un ID de otro registro.
+const companyInstruction = context => context?.companyId
+    ? `company_id de la sesión, solo para la firma CC__: ${Number(context.companyId)}.`
+    : null;
+
 class AgentRunner {
     constructor({ agentRegistry, provider, tools = toolRegistry, toolExecutor = new ToolExecutor() }) {
         this.agentRegistry = agentRegistry;
@@ -122,7 +127,7 @@ class AgentRunner {
         for (let step = 0; step < maxSteps; step += 1) {
             result = await this.provider.generate({
                 model: this.resolveModel(agent, tier, model, purposeModel),
-                instructions: [this.resolveInstructions(agent, mode, context.clock), extraInstructions].filter(Boolean).join('\n'),
+                instructions: [this.resolveInstructions(agent, mode, context.clock), companyInstruction(context), extraInstructions].filter(Boolean).join('\n'),
                 input,
                 messages,
                 tools: availableTools.map(tool => tool.definition),
@@ -199,7 +204,7 @@ class AgentRunner {
         for (let step = 0; step < maxSteps; step += 1) {
             result = await this.provider.generateStream({
                 model: this.resolveModel(agent, tier, model, purposeModel),
-                instructions: [this.resolveInstructions(agent, mode, context.clock), extraInstructions].filter(Boolean).join('\n'),
+                instructions: [this.resolveInstructions(agent, mode, context.clock), companyInstruction(context), extraInstructions].filter(Boolean).join('\n'),
                 input,
                 messages,
                 tools: availableTools.map(tool => tool.definition),
