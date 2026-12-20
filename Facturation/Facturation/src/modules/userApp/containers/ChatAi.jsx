@@ -118,7 +118,7 @@ const AI_TIER_OPTIONS = [
 export function ChatAi({visible}){
     const {
         chat,
-        addMessage,
+        addMessage: appendMessage,
         setChat,
         setUsedTokens,
         loading,
@@ -129,6 +129,7 @@ export function ChatAi({visible}){
         failAiTask,
         cancelAiTask
     } = useAiAssistant();
+    const addMessage = message => appendMessage({ ...message, timestamp: message.timestamp ?? new Date().toISOString() });
     const {addNotification} = useNotifications();
     const {popInAlert} = useAlert();
     const {userInfo,appInfo,appConfig,userConfig} = useAppInfo();
@@ -397,6 +398,7 @@ export function ChatAi({visible}){
                 user_id: message.role === 'assistant' ? 0 : userInfo.user_id,
                 user_name: message.role === 'assistant' ? 'Asistente AI' : userInfo.user_name,
                 markdown: message.role === 'assistant',
+                timestamp: message.created_at ?? message.timestamp,
                 error: message.status === 'failed',
                 aborted: message.status === 'cancelled'
             })));
