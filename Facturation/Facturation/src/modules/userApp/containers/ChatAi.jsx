@@ -1339,6 +1339,27 @@ export function ChatAi({visible}){
             showChevron={isEmpty}
         />
     );
+    // El proyecto solo se elige antes del primer mensaje; después queda fijo.
+    const projectLocked = Boolean(conversationId) || chat.length > 0 || loadingConversation;
+    const projectIcon = <i className="fa-regular fa-folder" aria-hidden="true"/>;
+    const projectOptions = [
+        { value: '', text: 'Sin proyecto', children: projectIcon },
+        ...projects.map(project => ({
+            value: String(project.id), text: project.title, description: project.objective, children: projectIcon
+        }))
+    ];
+    const projectSelector = (projectLocked ? activeProject : projects.length > 0) && (
+        <AgentsSelector
+            className="chatProjectSelector"
+            label="Proyecto del chat"
+            title={projectLocked ? 'El proyecto no se puede cambiar una vez iniciado el chat' : 'Proyecto del chat'}
+            options={projectOptions}
+            value={activeProject ? String(activeProject.id) : ''}
+            onChange={value => setActiveProjectId(projects.find(project => String(project.id) === value)?.id ?? null)}
+            disabled={projectLocked}
+            showChevron={!projectLocked}
+        />
+    );
     const modelSelector = (
         <ChatAiDropdown
             label="Modelo de IA"
@@ -1405,10 +1426,6 @@ export function ChatAi({visible}){
                     onClose={() => setVisibleChatsMenu(false)}
                 />
             )}
-            {activeProject && <div className="chatAiProjectIndicator">
-                <i className="fa-regular fa-folder" aria-hidden="true"/>
-                <span>Proyecto · {activeProject.title}</span>
-            </div>}
             {loadingConversation && (
                 <div className="chatConversationLoading" role="status" aria-live="polite" aria-busy="true">
                     <span className="chatConversationLoadingLabel">Cargando conversación…</span>
@@ -1516,6 +1533,7 @@ export function ChatAi({visible}){
                         </button>
                         : <ButtonMenu onClick={openAddOptions} noRotate={true} title={'Agregar'}><i className="fa-solid fa-plus"/></ButtonMenu>}
                     {!isEmpty && agentSelector}
+                    {!isEmpty && projectSelector}
                     <div className="rightAlOptions">
                         {!isEmpty && modelSelector}
                         <button
@@ -1553,7 +1571,10 @@ export function ChatAi({visible}){
             </div>
             {isEmpty && (
                 <div className="chatEmptyPreferences">
-                    {agentSelector}
+                    <div className="chatEmptyContext">
+                        {agentSelector}
+                        {projectSelector}
+                    </div>
                     {modelSelector}
                 </div>
             )}

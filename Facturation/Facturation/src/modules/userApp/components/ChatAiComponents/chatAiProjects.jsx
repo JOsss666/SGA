@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
+import { ChatAiOption } from './ChatAiOption';
+import { ChatAiOptionSkeleton } from './chatAiOptionSkeleton';
 import './chatAiProjects.css';
-
-const emptyProject = { title: '', objective: '', context: '', instructions: '' };
 
 function ProjectChats({ projectId, initialChats, refreshKey, revision, onLoad, renderConversation, busy }) {
     const [rows, setRows] = useState(null);
     const [offset, setOffset] = useState(0);
     const [hasMore, setHasMore] = useState(false);
-    const [loading, setLoading] = useState(false);
+    const [loading, setLoading] = useState(Boolean(onLoad));
     const [error, setError] = useState('');
     const request = useRef(null);
     const matches = chat => projectId == null ? chat.project_id == null : String(chat.project_id) === String(projectId);
@@ -18,7 +18,10 @@ function ProjectChats({ projectId, initialChats, refreshKey, revision, onLoad, r
         setOffset(0);
         setHasMore(false);
         setError('');
-        if (!onLoad) return () => controller.abort();
+        if (!onLoad) {
+            setLoading(false);
+            return () => controller.abort();
+        }
         setLoading(true);
         onLoad(projectId, 0, controller.signal).then(result => {
             if (controller.signal.aborted) return;
@@ -54,110 +57,56 @@ function ProjectChats({ projectId, initialChats, refreshKey, revision, onLoad, r
     };
     const chats = rows ?? initialChats;
     return <>
-        {chats.length ? chats.map(renderConversation) : !loading && <p>Aún no hay chats.</p>}
-        {loading && <p role="status">Cargando chats…</p>}
+        {chats.length ? chats.map(renderConversation) : !loading && !error && <p>Aún no hay chats.</p>}
+        {loading && <ChatAiOptionSkeleton label="Cargando chats" count={chats.length ? 2 : 3}/>}
         {error && <p role="alert" className="chatAiProjectError">{error}</p>}
         {hasMore && <button type="button" className="chatAiProjectMore" disabled={loading || busy} onClick={loadMore}>Mostrar más</button>}
     </>;
 }
 
-function ProjectEditor({ project, onSave, onCancel }) {
-    const [form, setForm] = useState(() => ({ ...emptyProject, ...project }));
-    const [saving, setSaving] = useState(false);
-    const [error, setError] = useState('');
-    const change = event => setForm(current => ({ ...current, [event.target.name]: event.target.value }));
-    const submit = async event => {
-        event.preventDefault();
-        setSaving(true);
-        setError('');
-        try {
-            await onSave(project?.id, {
-                title: form.title, objective: form.objective, context: form.context, instructions: form.instructions
-            });
-            onCancel();
-        } catch (error) {
-            setError(error.message || 'No se pudo guardar el proyecto.');
-        } finally {
-            setSaving(false);
-        }
-    };
-    return (
-        <form className="chatAiProjectEditor" onSubmit={submit} aria-label={project ? 'Editar proyecto' : 'Crear proyecto'}>
-            <h3>{project ? 'Editar proyecto' : 'Nuevo proyecto'}</h3>
-            <label>Nombre
-                <input name="title" value={form.title} onChange={change} maxLength={200} required autoFocus disabled={saving}
-                    placeholder="Nombre del proyecto"/>
-            </label>
-            <label>Objetivo
-                <textarea name="objective" value={form.objective} onChange={change} maxLength={2000} disabled={saving}
-                    placeholder="Qué se quiere lograr"/>
-            </label>
-            <label>Contexto
-                <textarea name="context" value={form.context} onChange={change} maxLength={12000} disabled={saving}
-                    placeholder="Antecedentes, alcance y trabajo relacionado"/>
-            </label>
-            <label>Indicaciones
-                <textarea name="instructions" value={form.instructions} onChange={change} maxLength={4000} disabled={saving}
-                    placeholder="Preferencias o criterios para las respuestas"/>
-            </label>
-            <p>El asistente usará esta información en los chats del proyecto.</p>
-            {error && <p role="alert" className="chatAiProjectError">{error}</p>}
-            <div className="chatAiProjectEditorActions">
-                <button type="button" onClick={onCancel} disabled={saving}>Cancelar</button>
-                <button type="submit" disabled={saving || !form.title.trim()}>{saving ? 'Guardando…' : 'Guardar'}</button>
-            </div>
-        </form>
-    );
-}
-
 export function ChatAiProjects({
-    projects, conversations, activeProjectId, loading, error, busy, onSave, onNewChat, renderConversation, onLoadChats, revision
+    projects, conversations, activeProjectId, loading, error, busy, onNewChat, renderConversation,
+    onLoadChats, revision, onEdit, savedProjectId
 }) {
     const [expanded, setExpanded] = useState(() => new Set(activeProjectId == null ? [] : [String(activeProjectId)]));
-    const [editing, setEditing] = useState(null);
     useEffect(() => {
         if (activeProjectId != null) setExpanded(current => new Set([...current, String(activeProjectId)]));
     }, [activeProjectId]);
+    useEffect(() => {
+        if (savedProjectId != null) setExpanded(current => new Set([...current, String(savedProjectId)]));
+    }, [savedProjectId]);
     const toggle = id => setExpanded(current => {
         const next = new Set(current);
         if (next.has(String(id))) next.delete(String(id));
         else next.add(String(id));
         return next;
     });
-    const save = async (id, data) => {
-        const project = await onSave(id, data);
-        setExpanded(current => new Set([...current, String(project.id)]));
-    };
-    const knownIds = new Set(projects.map(project => String(project.id)));
-    const ungrouped = conversations.filter(chat => chat.project_id == null || !knownIds.has(String(chat.project_id)));
     return (
-        <section className="chatAiProjects" aria-label="Proyectos y conversaciones">
-            <header className="chatAiProjectsHeader">
-                <h2>Proyectos</h2>
-                <button type="button" title="Crear proyecto" aria-label="Crear proyecto" disabled={busy || loading}
-                    onClick={() => setEditing({})}><i className="fa-solid fa-plus" aria-hidden="true"/></button>
-            </header>
+        <div className="chatAiProjects">
             {error && <p className="chatAiProjectError" role="alert">{error}</p>}
-            {editing && <ProjectEditor key={editing.id ?? 'new'} project={editing.id ? editing : null}
-                onSave={save} onCancel={() => setEditing(null)}/>}
-            {loading && <p role="status">Cargando proyectos…</p>}
+            {loading && <ChatAiOptionSkeleton label="Cargando proyectos"/>}
+            {!loading && !error && projects.length === 0 && <p className='emptyMessage'>
+                <i className="fa-solid fa-ghost" aria-hidden="true" />
+                Aún no tienes proyectos.
+            </p>}
             {projects.map(project => {
                 const open = expanded.has(String(project.id));
                 const chats = conversations.filter(chat => String(chat.project_id) === String(project.id));
                 return (
                     <div className="chatAiProject" key={project.id}>
-                        <div className="chatAiProjectHeader">
-                            <button type="button" className="chatAiProjectToggle" aria-expanded={open} onClick={() => toggle(project.id)}
-                                title={project.title}>
-                                <i className={open ? 'fa-regular fa-folder-open' : 'fa-regular fa-folder'} aria-hidden="true"/>
-                                <span>{project.title}</span>
-                                <i className={open ? 'fa-solid fa-chevron-down' : 'fa-solid fa-chevron-right'} aria-hidden="true"/>
-                            </button>
-                            <button type="button" title={`Nuevo chat en ${project.title}`} aria-label={`Nuevo chat en ${project.title}`}
-                                disabled={busy} onClick={() => onNewChat(project.id)}><i className="fa-solid fa-plus" aria-hidden="true"/></button>
-                            <button type="button" title="Editar proyecto" aria-label={`Editar proyecto ${project.title}`}
-                                disabled={busy} onClick={() => setEditing(project)}><i className="fa-regular fa-pen-to-square" aria-hidden="true"/></button>
-                        </div>
+                        <ChatAiOption label={project.title} expanded={open} action={() => toggle(project.id)}
+                            options={[
+                                {
+                                    text: 'Nuevo chat', icon: <i className="fa-solid fa-plus" aria-hidden="true"/>,
+                                    disabled: busy, action: () => onNewChat(project.id)
+                                },
+                                {
+                                    text: 'Editar proyecto', icon: <i className="bi bi-pen" aria-hidden="true"/>,
+                                    disabled: busy, action: () => onEdit(project)
+                                }
+                            ]}>
+                            <i className={!open ? 'bi bi-folder' : 'bi bi-folder2-open'} aria-hidden="true"/>
+                        </ChatAiOption>
                         {open && <div className="chatAiProjectChats">
                             <ProjectChats projectId={project.id} initialChats={chats} refreshKey={conversations}
                                 revision={revision} onLoad={onLoadChats} renderConversation={renderConversation} busy={busy}/>
@@ -165,11 +114,21 @@ export function ChatAiProjects({
                     </div>
                 );
             })}
-            <div className="chatAiProjectChats chatAiUngroupedChats">
-                <h2>Chats sin proyecto</h2>
-                {error ? ungrouped.map(renderConversation) : <ProjectChats projectId={null} initialChats={ungrouped}
-                    refreshKey={conversations} revision={revision} onLoad={onLoadChats} renderConversation={renderConversation} busy={busy}/>}
-            </div>
-        </section>
+        </div>
+    );
+}
+
+export function ChatAiUnassignedChats({ projects, conversations, error, busy, onLoadChats, revision, renderConversation }) {
+    const knownIds = new Set(projects.map(project => String(project.id)));
+    const ungrouped = conversations.filter(chat => chat.project_id == null || !knownIds.has(String(chat.project_id)));
+    return (
+        <div className="chatAiConversationList">
+            {error ? (
+                ungrouped.length ? ungrouped.map(renderConversation) : <p>Aún no hay chats.</p>
+            ) : (
+                <ProjectChats projectId={null} initialChats={ungrouped} refreshKey={conversations} revision={revision}
+                    onLoad={onLoadChats} renderConversation={renderConversation} busy={busy}/>
+            )}
+        </div>
     );
 }

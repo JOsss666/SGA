@@ -25,6 +25,7 @@ export function ChatAiOption({
     label,
     action,
     active,
+    expanded,
     disabled = false,
     options = [],
     onSelect
@@ -194,6 +195,7 @@ export function ChatAiOption({
                 onClick={() => { if (visible) closeMenu(); action?.(); }}
                 disabled={disabled}
                 aria-pressed={active === undefined ? undefined : active}
+                aria-expanded={expanded}
                 title={typeof label === 'string' ? label : undefined}
             >
                 {children}

@@ -150,6 +150,19 @@
     padding: .35rem .5rem 0;
 }
 
+.ChatAi.chatAiEmpty .chatEmptyPreferences .chatEmptyContext{
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: .5rem;
+}
+
+.ChatAi .chatProjectSelector .agentsSelectorTriggerText{
+    max-width: 16rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 .ChatAi.chatAiEmpty .chatEmptyPreferences .agentsSelectorChevron{
     color: var(--descriptionText);
     font-size: .75rem;
