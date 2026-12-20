@@ -1,0 +1,178 @@
+.chatAiProjects{
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+}
+
+.chatAiProjects .chatAiProjectsHeader,
+.chatAiProjects .chatAiProjectHeader,
+.chatAiProjects .chatAiProjectToggle,
+.chatAiProjects .chatAiProjectEditorActions{
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+}
+
+.chatAiProjects h2,
+.chatAiProjects h3{
+    margin: 0;
+    color: var(--descriptionText);
+    font-size: 1rem;
+    font-weight: 500;
+}
+
+.chatAiProjects .chatAiProjectsHeader,
+.chatAiProjects .chatAiProjectEditorActions{
+    justify-content: space-between;
+}
+
+.chatAiProjects .chatAiProjectsHeader button,
+.chatAiProjects .chatAiProjectHeader button,
+.chatAiProjects .chatAiProjectEditor button{
+    border: 0;
+    border-radius: .6rem;
+    background: transparent;
+    color: var(--descriptionText);
+    cursor: pointer;
+}
+
+.chatAiProjects .chatAiProjectsHeader button,
+.chatAiProjects .chatAiProjectHeader > button{
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+}
+
+.chatAiProjects .chatAiProjectsHeader button:hover,
+.chatAiProjects .chatAiProjectHeader button:hover,
+.chatAiProjects .chatAiProjectEditor button:hover,
+.chatAiProjects .chatAiProjectsHeader button:focus-visible,
+.chatAiProjects .chatAiProjectHeader button:focus-visible,
+.chatAiProjects .chatAiProjectEditor button:focus-visible{
+    background: var(--iconHover);
+    color: var(--mainText);
+}
+
+.chatAiProjects button:focus-visible,
+.chatAiProjects input:focus-visible,
+.chatAiProjects textarea:focus-visible{
+    outline: 2px solid var(--chatAccent);
+    outline-offset: 2px;
+}
+
+.chatAiProjects .chatAiProjectsHeader button:disabled,
+.chatAiProjects .chatAiProjectHeader button:disabled,
+.chatAiProjects .chatAiProjectEditor button:disabled{
+    opacity: .55;
+    cursor: default;
+}
+
+.chatAiProjects .chatAiProjectToggle{
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+    color: var(--mainText);
+}
+
+.chatAiProjects .chatAiProjectToggle span{
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.chatAiProjects .chatAiProjectChats{
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+    padding-left: .85rem;
+    border-left: 1px solid var(--inputsBorder);
+    margin-left: .6rem;
+}
+
+.chatAiProjects .chatAiUngroupedChats{
+    margin-top: .5rem;
+}
+
+.chatAiProjects .chatAiProjectChats p,
+.chatAiProjects > p{
+    margin: .25rem;
+    color: var(--descriptionText);
+    font-size: .85rem;
+}
+
+.chatAiProjects .chatAiProjectEditor{
+    display: flex;
+    flex-direction: column;
+    gap: .65rem;
+    padding: .75rem;
+    border: 1px solid var(--inputsBorder);
+    border-radius: .75rem;
+}
+
+.chatAiProjects .chatAiProjectEditor label{
+    display: flex;
+    flex-direction: column;
+    gap: .3rem;
+    color: var(--mainText);
+    font-size: .9rem;
+}
+
+.chatAiProjects .chatAiProjectEditor input,
+.chatAiProjects .chatAiProjectEditor textarea{
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    padding: .5rem;
+    border: 1px solid var(--inputsBorder);
+    border-radius: .5rem;
+    background: var(--inputsBg);
+    color: var(--mainText);
+    font: inherit;
+}
+
+.chatAiProjects .chatAiProjectEditor textarea{
+    min-height: 4rem;
+    resize: vertical;
+}
+
+.chatAiProjects .chatAiProjectEditor p{
+    margin: 0;
+    color: var(--descriptionText);
+    font-size: .8rem;
+}
+
+.chatAiProjects .chatAiProjectEditorActions button{
+    padding: .5rem .75rem;
+    border: 1px solid var(--inputsBorder);
+}
+
+.chatAiProjects .chatAiProjectError{
+    color: var(--tagRedText);
+}
+
+.chatAiProjects .chatAiProjectChats .chatAiProjectMore{
+    align-self: flex-start;
+    padding: .4rem;
+    color: var(--chatAccent);
+    text-align: left;
+}
+
+.chatAiProjectIndicator{
+    display: flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: .5rem;
+    max-width: 90%;
+    margin: .5rem 1rem 0;
+    padding: .4rem .75rem;
+    border: 1px solid var(--inputsBorder);
+    border-radius: 1rem;
+    color: var(--descriptionText);
+    font-size: .85rem;
+}
+
+.chatAiProjectIndicator span{
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

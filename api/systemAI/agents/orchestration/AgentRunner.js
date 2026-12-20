@@ -4,6 +4,7 @@ import toolRegistry from '../../tools/ToolRegistry.js';
 import ToolExecutor from '../../tools/ToolExecutor.js';
 import { resolveAgentSkills } from '../../skills/skillRegistry.js';
 import { createSearchResultSession } from '../../services/searchResultSession.js';
+import { formatProjectContext } from '../../services/projectContext.js';
 import { mergeUsage } from './usage.js';
 
 export { mergeUsage };
@@ -63,8 +64,16 @@ class AgentRunner {
         return this.tools.resolve(toolIds ? allowed.filter(id => toolIds.includes(id)) : allowed);
     }
 
-    buildMessages(history, input) {
-        return [...(history || []), { role: 'user', content: input }];
+    buildMessages(history, input, project) {
+        const projectContext = formatProjectContext(project);
+        const content = projectContext && typeof input === 'string'
+            ? `${projectContext}\n\nSolicitud actual:\n${input}`
+            : input;
+        return [
+            ...(history || []),
+            ...(projectContext && typeof input !== 'string' ? [{ role: 'user', content: projectContext }] : []),
+            { role: 'user', content }
+        ];
     }
 
     async executeToolCalls({ result, messages, toolsByFunctionName, context, onToolCall, onToolResult, recoverToolErrors = false }) {
@@ -119,7 +128,7 @@ class AgentRunner {
         const toolsByFunctionName = new Map(
             availableTools.map(tool => [tool.definition.function.name, tool])
         );
-        const messages = this.buildMessages(history, input);
+        const messages = this.buildMessages(history, input, context.project);
         const maxSteps = Math.max(1, Math.min(agent.limits?.maxSteps || 1, stepLimit || Infinity));
         let result;
         let usage = null;
@@ -196,7 +205,7 @@ class AgentRunner {
         const toolsByFunctionName = new Map(
             availableTools.map(tool => [tool.definition.function.name, tool])
         );
-        const messages = this.buildMessages(history, input);
+        const messages = this.buildMessages(history, input, context.project);
         const maxSteps = Math.max(1, agent.limits?.maxSteps || 1);
         let result;
         let usage = null;

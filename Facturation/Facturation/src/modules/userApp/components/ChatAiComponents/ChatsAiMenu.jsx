@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useState } from 'react';
 import { ChatAiOption } from './ChatAiOption';
 import { ChatAiDropdown } from './chatAiDropdown';
+import { ChatAiProjects } from './chatAiProjects';
 import './ChatsAiMenu.css';
 
 export const ChatsAiMenu = forwardRef(function ChatsAiMenu({
@@ -15,6 +16,14 @@ export const ChatsAiMenu = forwardRef(function ChatsAiMenu({
     onUpdateConversation,
     onDeleteConversation,
     onLoadArchived,
+    projects = [],
+    activeProjectId,
+    loadingProjects,
+    projectError,
+    onSaveProject,
+    onMoveConversation,
+    onNewProjectChat,
+    onLoadProjectChats,
     conversationRevision = 0,
     agents = [],
     tiers = [],
@@ -61,6 +70,20 @@ export const ChatsAiMenu = forwardRef(function ChatsAiMenu({
         }
     };
 
+    const move = async (conversation, projectId) => {
+        setPendingId(conversation.id);
+        setActionError('');
+        try {
+            await onMoveConversation(conversation, projectId);
+            return true;
+        } catch (error) {
+            setActionError(error.message || 'No se pudo mover la conversación.');
+            return false;
+        } finally {
+            setPendingId(null);
+        }
+    };
+
     const optionsFor = conversation => [
         ...(showArchived ? [] : [{
             text: conversation.pinned_at ? 'Desfijar' : 'Fijar',
@@ -75,6 +98,16 @@ export const ChatsAiMenu = forwardRef(function ChatsAiMenu({
                 setActionError('');
             }
         },
+        ...(onMoveConversation ? [{
+            text: 'Mover a proyecto', icon: <i className="fa-regular fa-folder"/>,
+            options: [
+                { text: 'Sin proyecto', disabled: conversation.project_id == null, action: () => move(conversation, null) },
+                ...projects.map(project => ({
+                    text: project.title, disabled: String(conversation.project_id) === String(project.id),
+                    action: () => move(conversation, project.id)
+                }))
+            ]
+        }] : []),
         {
             text: showArchived ? 'Desarchivar' : 'Archivar',
             icon: <i className={showArchived ? 'fa-solid fa-box-open' : 'fa-solid fa-box-archive'}/>,
@@ -93,6 +126,29 @@ export const ChatsAiMenu = forwardRef(function ChatsAiMenu({
         if (!title) return;
         if (await update(conversation, { title })) setRenaming(null);
     };
+
+    const renderConversation = conversation => renaming === conversation.id ? (
+        <form key={conversation.id} className="ChatsAiMenuRename" onSubmit={event => saveTitle(event, conversation)}>
+            <input aria-label="Nombre de la conversación" value={renameTitle} maxLength={200} autoFocus
+                onChange={event => setRenameTitle(event.target.value)}
+                onKeyDown={event => { if (event.key === 'Escape') setRenaming(null); }}/>
+            <button type="submit" disabled={!renameTitle.trim() || pendingId != null} title="Guardar nombre" aria-label="Guardar nombre">
+                <i className="fa-solid fa-check" aria-hidden="true"/>
+            </button>
+            <button type="button" disabled={pendingId != null} title="Cancelar" aria-label="Cancelar cambio de nombre" onClick={() => setRenaming(null)}>
+                <i className="fa-solid fa-xmark" aria-hidden="true"/>
+            </button>
+        </form>
+    ) : (
+        <ChatAiOption key={conversation.id}
+            label={conversation.title || 'Chat sin título'}
+            active={String(conversation.id) === String(conversationId)}
+            disabled={busy || pendingId != null}
+            action={() => onSelectConversation(conversation.id, showArchived)}
+            options={onUpdateConversation && onDeleteConversation ? optionsFor(conversation) : []}>
+            <i className={conversation.pinned_at ? 'fa-solid fa-thumbtack' : 'fa-regular fa-message'} aria-hidden="true"/>
+        </ChatAiOption>
+    );
 
     return(
         <aside
@@ -158,44 +214,32 @@ export const ChatsAiMenu = forwardRef(function ChatsAiMenu({
                     </ChatAiOption>
                 </div>
 
+                <div className="ChatsAiMenuConversationHeader">
+                    <h2 id="chats-ai-current-title">{showArchived ? 'Archivadas' : 'Conversaciones'}</h2>
+                    <button type="button" className="ChatsAiMenuArchiveToggle" disabled={busy}
+                        onClick={() => { setShowArchived(current => !current); setRenaming(null); setActionError(''); }}
+                        title={showArchived ? 'Ver conversaciones' : 'Ver archivadas'}
+                        aria-label={showArchived ? 'Ver conversaciones' : 'Ver archivadas'} aria-pressed={showArchived}>
+                        <i className={showArchived ? 'fa-solid fa-comments' : 'bi bi-archive'} aria-hidden="true"/>
+                    </button>
+                </div>
+                {actionError && <p className="ChatsAiMenuError" role="alert">{actionError}</p>}
+                {!showArchived && loadingConversations && <p className="ChatsAiMenuEmpty">Cargando conversaciones…</p>}
+                {!showArchived && <ChatAiProjects projects={projects} conversations={conversations}
+                    activeProjectId={activeProjectId} loading={loadingProjects} error={projectError}
+                    busy={busy || pendingId != null} onSave={onSaveProject} onNewChat={onNewProjectChat}
+                    onLoadChats={onLoadProjectChats} revision={conversationRevision}
+                    renderConversation={renderConversation}/>}
+
+                {showArchived && (
                 <section className="ChatsAiMenuSection" aria-labelledby="chats-ai-current-title">
-                    <div className="ChatsAiMenuConversationHeader">
-                        <h2 id="chats-ai-current-title">{showArchived ? 'Archivadas' : 'Conversaciones'}</h2>
-                        <button type="button" className="ChatsAiMenuArchiveToggle" disabled={busy}
-                            onClick={() => { setShowArchived(current => !current); setRenaming(null); setActionError(''); }}
-                            title={showArchived ? 'Ver conversaciones' : 'Ver archivadas'}
-                            aria-label={showArchived ? 'Ver conversaciones' : 'Ver archivadas'} aria-pressed={showArchived}>
-                            <i className={showArchived ? 'fa-solid fa-comments' : 'bi bi-archive'} aria-hidden="true"/>
-                        </button>
-                    </div>
-                    {actionError && <p className="ChatsAiMenuError" role="alert">{actionError}</p>}
                     {(showArchived ? loadingArchived : loadingConversations) && <p className="ChatsAiMenuEmpty">Cargando conversaciones…</p>}
                     {!(showArchived ? loadingArchived : loadingConversations) && (showArchived ? archived : conversations).length === 0 && (
                         <p className="ChatsAiMenuEmpty">{showArchived ? 'No tienes conversaciones archivadas.' : 'Aún no tienes conversaciones guardadas.'}</p>
                     )}
-                    {(showArchived ? archived : conversations).map(conversation => renaming === conversation.id ? (
-                        <form key={conversation.id} className="ChatsAiMenuRename" onSubmit={event => saveTitle(event, conversation)}>
-                            <input aria-label="Nombre de la conversación" value={renameTitle} maxLength={200} autoFocus
-                                onChange={event => setRenameTitle(event.target.value)}
-                                onKeyDown={event => { if (event.key === 'Escape') setRenaming(null); }}/>
-                            <button type="submit" disabled={!renameTitle.trim() || pendingId != null} title="Guardar nombre" aria-label="Guardar nombre">
-                                <i className="fa-solid fa-check" aria-hidden="true"/>
-                            </button>
-                            <button type="button" disabled={pendingId != null} title="Cancelar" aria-label="Cancelar cambio de nombre" onClick={() => setRenaming(null)}>
-                                <i className="fa-solid fa-xmark" aria-hidden="true"/>
-                            </button>
-                        </form>
-                    ) : (
-                        <ChatAiOption key={conversation.id}
-                            label={conversation.title || 'Chat sin título'}
-                            active={String(conversation.id) === String(conversationId)}
-                            disabled={busy || pendingId != null}
-                            action={() => onSelectConversation(conversation.id, showArchived)}
-                            options={onUpdateConversation && onDeleteConversation ? optionsFor(conversation) : []}>
-                            <i className={conversation.pinned_at ? 'fa-solid fa-thumbtack' : 'fa-regular fa-message'} aria-hidden="true"/>
-                        </ChatAiOption>
-                    ))}
+                    {archived.map(renderConversation)}
                 </section>
+                )}
 
             </div>
 

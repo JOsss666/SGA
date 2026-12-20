@@ -2,6 +2,7 @@ import systemAIConfig from '../../config/systemAIConfig.js';
 import actionProposalService from '../../services/actionProposalService.js';
 import systemAIService from '../../services/systemAIService.js';
 import ChatAiService from '../../services/ChatAiService.js';
+import aiProjectService from '../../services/aiProjectService.js';
 import agentRegistry from '../../agents/AgentRegistry.js';
 import SystemAIError from '../../core/errors/SystemAIError.js';
 import crypto from 'node:crypto';
@@ -35,7 +36,10 @@ systemAIController.getModels = (req, res) => {
 // (es lo que se guarda); `execution` es lo que recibe el agente.
 const resolveExecution = async (data, signal) => {
     const clock = await getCompanyClock(data.context.companyId);
-    const context = { ...data.context, clock };
+    const project = data.conversationId
+        ? await aiProjectService.forConversation(data.context, data.conversationId)
+        : null;
+    const context = { ...data.context, clock, project };
     if (data.agentId !== AUTO_AGENT_ID) {
         return { request: data, execution: { ...data, context }, routing: null };
     }

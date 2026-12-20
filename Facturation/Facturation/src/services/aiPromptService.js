@@ -137,8 +137,8 @@ export async function listModels({ companyId, signal } = {}) {
     return Array.isArray(data?.data) ? data.data : [];
 }
 
-const conversationRequest = async (path, { companyId, method = 'GET', body, signal } = {}) => {
-    const response = await fetch(`${urlSer}/api/system-ai/v1/conversations${path}`, {
+const workspaceRequest = async (path, { companyId, method = 'GET', body, signal } = {}) => {
+    const response = await fetch(`${urlSer}/api/system-ai/v1${path}`, {
         method, credentials: 'include', signal,
         headers: { 'Accept': 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}),
             ...(companyId != null ? { 'X-SGA-Company-Id': String(companyId) } : {}) },
@@ -146,11 +146,30 @@ const conversationRequest = async (path, { companyId, method = 'GET', body, sign
     });
     return (await parseResponse(response))?.data;
 };
+const conversationRequest = (path, options) => workspaceRequest(`/conversations${path}`, options);
 
-export const listConversations = (options = {}) => conversationRequest(
-    options.status ? `?status=${encodeURIComponent(options.status)}` : '', options
+export const listConversations = (options = {}) => {
+    const query = new URLSearchParams();
+    if (options.status) query.set('status', options.status);
+    if (options.search) query.set('search', options.search);
+    if (options.projectId !== undefined) query.set('project_id', options.projectId ?? 'none');
+    if (options.offset) query.set('offset', String(options.offset));
+    return conversationRequest(query.size ? `?${query}` : '', options);
+};
+export const createConversation = ({ companyId, title, projectId }) => conversationRequest('', {
+    companyId, method: 'POST', body: { title, ...(projectId != null ? { project_id: projectId } : {}) }
+});
+export const getConversation = ({ companyId, conversationId }) =>
+    conversationRequest(`/${encodeURIComponent(conversationId)}`, { companyId });
+export const moveConversationToProject = ({ companyId, conversationId, projectId }) =>
+    conversationRequest(`/${encodeURIComponent(conversationId)}/project`, {
+        companyId, method: 'PATCH', body: { project_id: projectId ?? null }
+    });
+export const listAiProjects = ({ companyId, signal }) => workspaceRequest('/projects', { companyId, signal });
+export const saveAiProject = ({ companyId, projectId, data }) => workspaceRequest(
+    projectId == null ? '/projects' : `/projects/${encodeURIComponent(projectId)}`,
+    { companyId, method: projectId == null ? 'POST' : 'PATCH', body: data }
 );
-export const createConversation = ({ companyId, title }) => conversationRequest('', { companyId, method: 'POST', body: { title } });
 export const updateConversation = ({ companyId, conversationId, changes }) =>
     conversationRequest(`/${encodeURIComponent(conversationId)}`, { companyId, method: 'PATCH', body: changes });
 export const getConversationMessages = ({ companyId, conversationId, signal }) =>

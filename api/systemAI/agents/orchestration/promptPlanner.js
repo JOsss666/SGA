@@ -1,5 +1,6 @@
 import systemAIConfig from '../../config/systemAIConfig.js';
 import { mergeUsage } from './usage.js';
+import { formatProjectContext } from '../../services/projectContext.js';
 
 /**
  * Planificador del modo Automático: entiende qué quiere el usuario, elige el
@@ -139,10 +140,11 @@ export const normalizePlan = (output, { hasFiles = false } = {}) => {
     };
 };
 
-export const buildPlannerInput = ({ input, history = [], files = [] }) => {
+export const buildPlannerInput = ({ input, history = [], files = [], project }) => {
     const previous = history.slice(-MAX_HISTORY_TURNS)
         .map(turn => `${turn.role === 'assistant' ? 'Asistente' : 'Usuario'}: ${clip(turn.content, MAX_TURN_CHARACTERS)}`);
     return [
+        ...(project ? [formatProjectContext(project), ''] : []),
         ...(previous.length ? ['CONVERSACIÓN PREVIA:', ...previous, ''] : []),
         `ARCHIVOS ADJUNTOS: ${files.length ? files.join(', ') : 'ninguno'}`,
         'MENSAJE DEL USUARIO:',
@@ -219,7 +221,7 @@ export const planPrompt = async ({ input, history, files = [], pending = null, p
     }
     const result = await callPlanner({
         provider, context, signal, instructions,
-        input: buildPlannerInput({ input, history, files }),
+        input: buildPlannerInput({ input, history, files, project: context.project }),
         outputSchema: planSchema,
         maxOutputTokens: 1000
     });

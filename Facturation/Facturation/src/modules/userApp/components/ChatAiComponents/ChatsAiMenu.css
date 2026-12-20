@@ -106,7 +106,8 @@
     gap: .3rem;
 }
 
-.ChatsAiMenu .ChatsAiMenuSection h2{
+.ChatsAiMenu .ChatsAiMenuSection h2,
+.ChatsAiMenu .ChatsAiMenuConversationHeader h2{
     margin: .25rem .5rem .35rem;
     color: var(--descriptionText);
     font-size: clamp(1.8px,2vh,20px);

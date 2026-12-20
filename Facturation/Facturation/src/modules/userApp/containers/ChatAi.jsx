@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ButtonMenu } from '../components/ButtonMenu'
 import './ChatAi.css'
 import {getAttached, postInfo} from '../../../utils/functions'
-import { AI_AGENTS, listAgents, listModels, streamAgentPrompt, readDocument, classifyDocuments, answerDocumentQuestions, routeAgentPrompt, confirmAiAction, listConversations, createConversation, updateConversation, getConversationMessages, getConversationPlan } from '../../../services/aiPromptService';
+import { AI_AGENTS, listAgents, listModels, streamAgentPrompt, readDocument, classifyDocuments, answerDocumentQuestions, routeAgentPrompt, confirmAiAction, listConversations, createConversation, updateConversation, getConversation, getConversationMessages, getConversationPlan, listAiProjects, saveAiProject, moveConversationToProject } from '../../../services/aiPromptService';
 import { useAiAssistant, useAlert, useAppInfo, useNotifications } from '../../../context/context';
 import { ConfirmExternalUser } from './Alerts/confirmExternalUser';
 import { ChatMessage } from '../components/ChatMessage';
@@ -127,7 +127,9 @@ export function ChatAi({visible}){
         updateAiTask,
         completeAiTask,
         failAiTask,
-        cancelAiTask
+        cancelAiTask,
+        requestedConversation,
+        setRequestedConversation
     } = useAiAssistant();
     const addMessage = message => appendMessage({ ...message, timestamp: message.timestamp ?? new Date().toISOString() });
     const {addNotification} = useNotifications();
@@ -163,6 +165,10 @@ export function ChatAi({visible}){
     const [selectedModelId,setSelectedModelId] = useState('');
     const [modelOptions,setModelOptions] = useState([AUTO_MODEL_OPTION]);
     const [conversations,setConversations] = useState([]);
+    const [projects,setProjects] = useState([]);
+    const [activeProjectId,setActiveProjectId] = useState(null);
+    const [loadingProjects,setLoadingProjects] = useState(false);
+    const [projectError,setProjectError] = useState('');
     const [conversationId,setConversationId] = useState(null);
     const [conversationArchived,setConversationArchived] = useState(false);
     const [conversationRevision,setConversationRevision] = useState(0);
@@ -327,6 +333,39 @@ export function ChatAi({visible}){
     };
 
     useEffect(() => {
+        if (!appInfo.company_id || !userInfo.user_id) return undefined;
+        const controller = new AbortController();
+        setProjects([]);
+        setActiveProjectId(null);
+        setProjectError('');
+        setLoadingProjects(true);
+        listAiProjects({ companyId: appInfo.company_id, signal: controller.signal }).then(rows => {
+            if (!controller.signal.aborted) setProjects(Array.isArray(rows) ? rows : []);
+        }).catch(error => {
+            if (!controller.signal.aborted) setProjectError(error.message || 'No se pudieron cargar los proyectos.');
+        }).finally(() => {
+            if (!controller.signal.aborted) setLoadingProjects(false);
+        });
+        return () => controller.abort();
+    }, [appInfo.company_id, userInfo.user_id]);
+
+    const saveProject = async (projectId, data) => {
+        const project = await saveAiProject({ companyId: appInfo.company_id, projectId, data });
+        setProjects(current => [project, ...current.filter(item => String(item.id) !== String(project.id))]);
+        setProjectError('');
+        return project;
+    };
+
+    const moveConversation = async (conversation, projectId) => {
+        const updated = await moveConversationToProject({
+            companyId: appInfo.company_id, conversationId: conversation.id, projectId
+        });
+        setConversations(current => current.map(item => String(item.id) === String(updated.id) ? updated : item));
+        if (String(conversationId) === String(updated.id)) setActiveProjectId(updated.project_id ?? null);
+        setConversationRevision(current => current + 1);
+    };
+
+    useEffect(() => {
         if (!appInfo.company_id) return;
         let active = true;
         setConversationId(null);
@@ -343,6 +382,8 @@ export function ChatAi({visible}){
 
     const loadArchivedConversations = useCallback(signal =>
         listConversations({ companyId: appInfo.company_id, status: 'archived', signal }), [appInfo.company_id]);
+    const loadProjectChats = useCallback((projectId, offset, signal) =>
+        listConversations({ companyId: appInfo.company_id, projectId, offset, signal }), [appInfo.company_id]);
 
     const manageConversation = async (conversation, changes) => {
         const updated = await updateConversation({
@@ -387,10 +428,12 @@ export function ChatAi({visible}){
         setLoadingConversation(true);
         setVisibleChatsMenu(false);
         try {
-            const [rows, savedPlan] = await Promise.all([
+            const [rows, savedPlan, metadata] = await Promise.all([
                 getConversationMessages({ companyId: appInfo.company_id, conversationId: selectedId }),
                 // Las tareas son un complemento: sin ellas el chat abre igual.
-                getConversationPlan({ companyId: appInfo.company_id, conversationId: selectedId }).catch(() => null)
+                getConversationPlan({ companyId: appInfo.company_id, conversationId: selectedId }).catch(() => null),
+                getConversation({ companyId: appInfo.company_id, conversationId: selectedId }).catch(() =>
+                    conversations.find(item => String(item.id) === String(selectedId)) ?? null)
             ]);
             setChat(rows.map(message => ({
                 message_id: `saved-${message.id}`,
@@ -403,6 +446,7 @@ export function ChatAi({visible}){
                 aborted: message.status === 'cancelled'
             })));
             setConversationId(selectedId);
+            setActiveProjectId(metadata?.project_id ?? null);
             setConversationArchived(archived);
             setActivePlan(null);
             // El plan guardado se muestra en la última respuesta, como cuando se ejecutó.
@@ -418,6 +462,16 @@ export function ChatAi({visible}){
             addNotification?.({ type:'error', title:'No se pudo abrir el chat', description:error.message });
         } finally { setLoadingConversation(false); }
     };
+
+    useEffect(() => {
+        if (!requestedConversation || loadingConversation) return;
+        setRequestedConversation(null);
+        if (disabled) {
+            addNotification?.({ type:'error', title:'No se pudo abrir el chat', description:'Espera a que termine la respuesta actual y vuelve a intentarlo.' });
+            return;
+        }
+        selectConversation(requestedConversation.id, requestedConversation.status === 'archived');
+    }, [requestedConversation, loadingConversation]);
 
     // Los adjuntos viajan en el historial: sin esto, una respuesta de seguimiento
     // ("es de compra") llega al agente sin el contenido del documento y lo busca
@@ -482,7 +536,9 @@ export function ChatAi({visible}){
             });
             let activeConversationId = conversationId;
             if (!activeConversationId) {
-                const created = await createConversation({ companyId: appInfo.company_id, title: trimmed.split('\n')[0].slice(0, 72) });
+                const created = await createConversation({
+                    companyId: appInfo.company_id, title: trimmed.split('\n')[0].slice(0, 72), projectId: activeProjectId
+                });
                 activeConversationId = created.id;
                 setConversationId(activeConversationId);
                 setConversations(current => [created, ...current]);
@@ -1255,9 +1311,10 @@ export function ChatAi({visible}){
         return () => cancelAnimationFrame(frame);
     }, [chat]);
 
-    const startNewConversation = () => {
+    const startNewConversation = (projectId = null) => {
         if (disabled || loadingConversation) return;
         setConversationId(null);
+        setActiveProjectId(projectId);
         setConversationArchived(false);
         setChat([]);
         setActivePlan(null);
@@ -1271,6 +1328,7 @@ export function ChatAi({visible}){
     };
 
     const isEmpty = !loadingConversation && chat.length === 0;
+    const activeProject = projects.find(project => String(project.id) === String(activeProjectId));
     const firstName = String(userInfo?.user_name ?? '').trim().split(/\s+/)[0];
     const agentSelector = (
         <AgentsSelector
@@ -1329,16 +1387,28 @@ export function ChatAi({visible}){
                     onUpdateConversation={manageConversation}
                     onDeleteConversation={confirmDeleteConversation}
                     onLoadArchived={loadArchivedConversations}
+                    projects={projects}
+                    activeProjectId={activeProjectId}
+                    loadingProjects={loadingProjects}
+                    projectError={projectError}
+                    onSaveProject={saveProject}
+                    onMoveConversation={moveConversation}
+                    onNewProjectChat={startNewConversation}
+                    onLoadProjectChats={loadProjectChats}
                     conversationRevision={conversationRevision}
                     agents={agentOptions}
                     tiers={AI_TIER_OPTIONS}
                     models={modelOptions}
                     onSelectModel={setSelectedModelId}
-                    onNewChat={startNewConversation}
+                    onNewChat={() => startNewConversation(activeProjectId)}
                     onSelectTier={setTier}
                     onClose={() => setVisibleChatsMenu(false)}
                 />
             )}
+            {activeProject && <div className="chatAiProjectIndicator">
+                <i className="fa-regular fa-folder" aria-hidden="true"/>
+                <span>Proyecto · {activeProject.title}</span>
+            </div>}
             {loadingConversation && (
                 <div className="chatConversationLoading" role="status" aria-live="polite" aria-busy="true">
                     <span className="chatConversationLoadingLabel">Cargando conversación…</span>
