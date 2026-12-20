@@ -103,7 +103,7 @@ export const QUERY_CATALOG = Object.freeze([
     }),
     query('process_state', 'procesos', 'Pasos, avances y subprocesos de una instancia', 'process.getProcessState', { params: { id: 'id!' }, access: PROCESS }),
     query('available_processes', 'procesos', 'Procesos disponibles y sus pasos', 'process.getAviableProcess', { fixed: {}, withUser: true, access: PROCESS }),
-    query('process_history', 'procesos', 'Historial de movimientos entre pasos', 'process.getInstanceHistorial', { params: { limint: 'count', ...PERIOD }, access: PROCESS }),
+    query('process_history', 'procesos', 'Historial de cambios entre pasos; instance_id limita a un proceso', 'process.getInstanceHistorial', { params: { instance_id: 'id', limint: 'count', ...PERIOD }, access: PROCESS }),
     query('process_efficiency', 'procesos', 'Tiempos de cada usuario por paso', 'process.getEficincyUsers', { params: { user_id: 'id' }, access: PROCESS }),
     query('process_user_activity', 'procesos', 'Actividad de usuarios en procesos por día', 'analytics.getProcessInstanceUsersAvtivity', { params: PERIOD, access: PROCESS }),
     query('process_cycle_time', 'procesos', 'Minutos promedio entre pasos', 'analytics.getProcessStepsCycleTime', { params: { process_id: 'id', ...PERIOD }, access: PROCESS }),
@@ -125,8 +125,8 @@ export const QUERY_CATALOG = Object.freeze([
     query('third_party_products', 'inventario', 'Productos asociados a un tercero', 'inventory.getThirdPartyProductAssociations', { params: { third_party_id: 'id!' }, via: 'body', access: INVENTORY }),
     query('third_party_product_taxes', 'inventario', 'Impuestos por tercero y producto', 'inventory.getThirdPartyProductTaxRelations', { params: { third_party_id: 'id', product_id: 'id' }, access: INVENTORY }),
     query('stocks', 'inventario', 'Existencias y costo promedio', 'inventory.getStocks', { params: { store_id: 'id', cellar_id: 'id' }, access: INVENTORY }),
-    query('kardex', 'inventario', 'Movimientos de inventario (kardex)', 'inventory.getKardex', { params: PERIOD, access: INVENTORY }),
-    query('service_movements', 'inventario', 'Movimientos de servicios', 'inventory.getServicesMovements', { params: { doc_id: 'id', instance_id: 'id' }, access: INVENTORY }),
+    query('kardex', 'inventario', 'Kardex de bodega: puede estar vacío aunque haya ventas o pedidos (para eso usa get_item_movements)', 'inventory.getKardex', { params: PERIOD, access: INVENTORY }),
+    query('service_movements', 'inventario', 'Líneas de un documento o proceso concreto (doc_id o instance_id); para totales por periodo usa get_item_movements', 'inventory.getServicesMovements', { params: { doc_id: 'id', instance_id: 'id' }, access: INVENTORY }),
     query('assets', 'inventario', 'Activos fijos', 'assets.getAssets'),
 
     // Tesorería y bancos

@@ -54,7 +54,7 @@ const parseConfig = config => {
     try { return JSON.parse(config); } catch { return null; }
 };
 
-const loadRole = async context => {
+export const loadRole = async context => {
     const userId = Number(context?.userId);
     if (!Number.isSafeInteger(userId) || userId <= 0) return null;
     const { default: sessionRepository } = await import('../../../repositories/sessionRepository.js');
@@ -133,7 +133,10 @@ export const shapeResult = (entry, data, limit = DEFAULT_ROWS) => {
     while (records.length > 1 && JSON.stringify(records).length > MAX_PAYLOAD) {
         records = records.slice(0, Math.ceil(records.length / 2));
     }
-    return { query: entry.id, total_count: total, returned_count: records.length, records };
+    const sample = records.length < total
+        ? { warning: `MUESTRA PARCIAL: ${records.length} de ${total} registros. No cuentes, sumes ni grafiques con ella; usa get_record_statistics o get_item_movements.` }
+        : {};
+    return { query: entry.id, total_count: total, returned_count: records.length, ...sample, records };
 };
 
 // Consultas cuyo controlador no filtra por compañía: antes se comprueba que el

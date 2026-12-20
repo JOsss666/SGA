@@ -10,7 +10,7 @@ import { mergeUsage } from './usage.js';
 const MAX_RESULT_CHARACTERS = 3000;
 const TASK_MAX_STEPS = 5;
 // Siempre disponibles: sin ellas no se puede localizar un registro por nombre.
-const BASE_TOOLS = Object.freeze(['search-sga', 'get-search-result', 'list-sga-queries', 'run-sga-query']);
+const BASE_TOOLS = Object.freeze(['search-sga', 'get-search-result', 'list-sga-queries', 'run-sga-query', 'get-item-movements', 'get-record-statistics']);
 // Errores que detienen todo el pedido; los demás solo hacen fallar su tarea.
 const FATAL_CODES = new Set(['AI_REQUEST_ABORTED', 'AI_MAX_COST_EXCEEDED', 'AI_PROVIDER_NOT_CONFIGURED']);
 

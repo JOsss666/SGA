@@ -1444,6 +1444,9 @@ processController.getInstanceHistorial = (req,res)=>{
             companyPlaceholder = `$${values.length}`;
             whereClauses.push(`${companyColumn} = ${companyPlaceholder}`);
         }
+        if (info.instance_id != null) {
+            whereClauses.push(`"Process".process_historial.instance_id = ${bindValue(info.instance_id, values)}`);
+        }
         const timeZone = companyTimeZoneSql(companyPlaceholder);
         // El historial legacy almacena UTC sin zona, igual que getProcessInstances.
         const createdAt = `("Process".process_historial.created_at AT TIME ZONE 'UTC')`;

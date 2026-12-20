@@ -39,6 +39,10 @@ import executeSearchReceivables from './executors/searchReceivables.executor.js'
 import executeSearchSga from './executors/searchSga.executor.js';
 import executeGetSearchResult from './executors/getSearchResult.executor.js';
 import proposeSellInvoiceTool from './definitions/proposeSellInvoice.tool.js';
+import getItemMovementsTool from './definitions/getItemMovements.tool.js';
+import executeGetItemMovements from './executors/getItemMovements.executor.js';
+import getRecordStatisticsTool from './definitions/getRecordStatistics.tool.js';
+import executeGetRecordStatistics from './executors/getRecordStatistics.executor.js';
 import listSgaQueriesTool from './definitions/listSgaQueries.tool.js';
 import runSgaQueryTool from './definitions/runSgaQuery.tool.js';
 import { executeListSgaQueries, executeRunSgaQuery } from './executors/sgaQuery.executor.js';
@@ -145,6 +149,8 @@ const toolRegistry = new ToolRegistry([
     {tool:getSearchResultTool,execute:executeGetSearchResult},
     {tool:listSgaQueriesTool,execute:executeListSgaQueries},
     {tool:runSgaQueryTool,execute:executeRunSgaQuery},
+    {tool:getItemMovementsTool,execute:executeGetItemMovements},
+    {tool:getRecordStatisticsTool,execute:executeGetRecordStatistics},
     {tool:proposeCashReceiptTool,execute:executeProposeCashReceipt},
     {tool:proposeSellInvoiceTool,execute:executeProposeSellInvoice}
 ]);

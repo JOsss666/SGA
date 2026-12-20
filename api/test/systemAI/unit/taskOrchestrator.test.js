@@ -40,7 +40,7 @@ test('ejecuta en orden, pasa solo los resultados necesarios y suma el consumo', 
         ['Ventas 100\nESTADO: COMPLETADA', 'Cartera 40\nESTADO: COMPLETADA', 'Cruce listo\nESTADO: COMPLETADA']
     );
     assert.deepEqual(events, ['0:running', '0:completed', '1:running', '1:completed', '2:running', '2:completed']);
-    assert.deepEqual(runner.calls[0].toolIds, ['get-facturation-sellInvoices', 'search-sga', 'get-search-result', 'list-sga-queries', 'run-sga-query']);
+    assert.deepEqual(runner.calls[0].toolIds, ['get-facturation-sellInvoices', 'search-sga', 'get-search-result', 'list-sga-queries', 'run-sga-query', 'get-item-movements', 'get-record-statistics']);
     assert.equal(runner.calls[1].toolIds, undefined);
     assert.match(runner.calls[2].input, /Ventas 100/);
     assert.doesNotMatch(runner.calls[2].input, /Cartera 40/);
