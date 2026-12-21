@@ -90,7 +90,9 @@ export const finalizeDocumentDraft = async ({ documentType, status, data, contex
             context: { companyId: context.companyId, userId: context.userId }
         }));
     } catch {
-        // Si no se pueden calcular los valores por defecto, el builder reportará lo que falte.
+        return outcome(DOCUMENT_STATUS.NEEDS_REVIEW, draft, [
+            'No fue posible consultar las opciones del documento. Inténtalo nuevamente.'
+        ]);
     }
 
     if (blockers?.length) {

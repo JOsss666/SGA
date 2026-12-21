@@ -2,7 +2,8 @@ import { getCustomReports } from '../../../../../../../costume-modules/reports';
 import { useEffect, useState } from "react"
 import { useNavigate, useParams } from "react-router-dom";
 import { SearchBar } from "../../components/SearchBar";
-import { useAlert, useAppInfo } from "../../../../context/context";
+import { useAiAssistant, useAlert, useAppInfo } from "../../../../context/context";
+import { listConversations } from "../../../../services/aiPromptService";
 import { formatDate, moneyFormat, postInfo } from "../../../../utils/functions";
 import { SearchResultsLoadingShader } from "./SearchResultsLoadingShader";
 import { DocumentPreview } from "./DocumentPreview";
@@ -75,6 +76,7 @@ export function SearchResultsPannel({searchValue}){
     // requirements
     const {appInfo,userInfo,userConfig,appConfig} = useAppInfo();
     const {popInAlert,popOutAlert} = useAlert();
+    const {openConversation} = useAiAssistant() ?? {};
     const navigate = useNavigate();
     const params = useParams();
 
@@ -83,6 +85,7 @@ export function SearchResultsPannel({searchValue}){
     const [disabled,setDisabled] = useState(false);
     const [search,setSearch] = useState(searchValue ?? "");
     const [searchResults,setSearchResults] = useState([]);
+    const [chatResults,setChatResults] = useState([]);
     const [paramDocs,setParamDocs] = useState([]);
     const [paramDocsLoaded,setParamDocsLoaded] = useState(false);
     const [categoryPages,setCategoryPages] = useState({sections:1, actions:1});
@@ -116,17 +119,26 @@ export function SearchResultsPannel({searchValue}){
     const searchF = async(search)=>{
         setDisabled(true);
         setLoading(true);
-        let res = await postInfo('/search',{
-            searchValue:search,
-            company_id:appInfo.company_id,
-            user_id:userInfo.user_id
-        });
+        // Las conversaciones son privadas: se piden por la ruta del chat, que valida la sesión.
+        // Si falla, el resto de la búsqueda se muestra igual.
+        const findChats = status => listConversations({ companyId:appInfo.company_id, status, search:search.slice(0,200) })
+            .catch(()=>[]);
+        const [res, activeChats, archivedChats] = await Promise.all([
+            postInfo('/search',{
+                searchValue:search,
+                company_id:appInfo.company_id,
+                user_id:userInfo.user_id
+            }),
+            openConversation ? findChats('active') : [],
+            openConversation ? findChats('archived') : []
+        ]);
+        setChatResults([...(activeChats ?? []), ...(archivedChats ?? [])]);
         const nextResults = Array.isArray(res) ? res : [];
         setSearchResults(nextResults);
         setCategoryPages(nextResults.reduce((pages, category) => ({
             ...pages,
             [category.title]:category.page ?? 1
-        }), {sections:1, actions:1}));
+        }), {sections:1, actions:1, aiChats:1}));
         setCategoryHasMore(nextResults.reduce((availability, category) => ({
             ...availability,
             [category.title]:category.results.length === SECTIONS_RESULTS_LIMIT
@@ -139,7 +151,7 @@ export function SearchResultsPannel({searchValue}){
 
     useEffect(()=>{
         if(search == "" || search == undefined) return;
-        setCategoryPages({sections:1, actions:1});
+        setCategoryPages({sections:1, actions:1, aiChats:1});
         const debounceTimer = setTimeout(()=>{
             searchF(search);
         },200);
@@ -155,7 +167,8 @@ export function SearchResultsPannel({searchValue}){
         'transactions':<i className="fa-solid fa-arrow-right-arrow-left"/>,
         'documents':<i className="fa-regular fa-file-lines"/>,
         'electronicDocuments':<i className="fa-solid fa-file-invoice"/>,
-        'processes':<i className="fa-solid fa-diagram-project"/>
+        'processes':<i className="fa-solid fa-diagram-project"/>,
+        'aiChats':<i className="fa-solid fa-comments"/>
     };
 
     const sectionTitles = {
@@ -166,7 +179,8 @@ export function SearchResultsPannel({searchValue}){
         'transactions':'Transacciones',
         'documents':'Documentos',
         'electronicDocuments':'Documentos electrónicos',
-        'processes':'Procesos'
+        'processes':'Procesos',
+        'aiChats':'Conversaciones con la IA'
     };
 
     const sectionTitleColors = {
@@ -177,7 +191,8 @@ export function SearchResultsPannel({searchValue}){
         'sections':'#B500F5',
         'actions':'#2A9689',
         'electronicDocuments':'#0EA5E9',
-        'processes':'#F2B705'
+        'processes':'#F2B705',
+        'aiChats':'#6366F1'
     };
 
     const resultFields = (title,result)=>{
@@ -225,6 +240,11 @@ export function SearchResultsPannel({searchValue}){
                 {text:`$ ${moneyFormat(result.totalValue)}`, strong:true},
                 {text:`${result.thirdPartyNames ?? ''} ${result.thirdPartyLastNames ?? ''}`.trim()},
                 {text:result.processDescription}
+            ];
+            case 'aiChats': return [
+                {text:result.title || 'Chat sin título', strong:true},
+                {text:formatDate(result.last_message_at ?? result.created_at, true)},
+                {text:result.status === 'archived' ? 'Archivada' : ''}
             ];
             case 'accounts': return [
                 {text:result.code, strong:true},
@@ -352,15 +372,21 @@ export function SearchResultsPannel({searchValue}){
         ? allActionsResults.slice(0, ACTIONS_RESULTS_LIMIT * (categoryPages.actions ?? 1))
         : [];
 
+    const chatsResults = hasSearched
+        ? chatResults.slice(0, SECTIONS_RESULTS_LIMIT * (categoryPages.aiChats ?? 1))
+        : [];
+
     const visibleCategories = [
         ...(sectionsResults.length > 0 ? [{title:'sections', results:sectionsResults}] : []),
         ...(actionsResults.length > 0 ? [{title:'actions', results:actionsResults}] : []),
-        ...searchResults.filter(element=>element.results.length > 0)
+        ...searchResults.filter(element=>element.results.length > 0),
+        ...(chatsResults.length > 0 ? [{title:'aiChats', results:chatsResults}] : [])
     ];
 
     const categoryCanLoadMore = (title) => {
         if(title === 'sections') return sectionsResults.length < allSectionsResults.length;
         if(title === 'actions') return actionsResults.length < allActionsResults.length;
+        if(title === 'aiChats') return chatsResults.length < chatResults.length;
         return categoryHasMore[title] === true;
     };
 
@@ -370,7 +396,7 @@ export function SearchResultsPannel({searchValue}){
         const nextPage = (categoryPages[title] ?? 1) + 1;
         setLoadingMore(current => ({...current, [title]:true}));
 
-        if(title === 'sections' || title === 'actions'){
+        if(title === 'sections' || title === 'actions' || title === 'aiChats'){
             setCategoryPages(current => ({...current, [title]:nextPage}));
             setLoadingMore(current => ({...current, [title]:false}));
             return;
@@ -454,6 +480,10 @@ export function SearchResultsPannel({searchValue}){
                     created_at:result.created_at
                 }}/>);
                 return;
+            case 'aiChats':
+                popOutAlert();
+                openConversation(result);
+                return;
             case 'processes':
                 popOutAlert();
                 popInAlert(<ProcessStatusAlert instance_id={result.id}/>);
@@ -476,7 +506,7 @@ export function SearchResultsPannel({searchValue}){
                 {!loading && !hasSearched && (
                     <div className="emptyState">
                         <i className="fa-solid fa-magnifying-glass"/>
-                        <p>Busca terceros, documentos, transacciones y cuentas</p>
+                        <p>Busca terceros, documentos, transacciones, cuentas y conversaciones</p>
                     </div>
                 )}
                 {!loading && hasSearched && visibleCategories.length == 0 && (

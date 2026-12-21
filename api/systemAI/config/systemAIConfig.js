@@ -52,6 +52,10 @@ const systemAIConfig = Object.freeze({
     provider: process.env.SYSTEM_AI_PROVIDER || 'openrouter',
     defaultModel,
     modelTiers,
+    // Opcionales: otro modelo para las consultas de cada tarea o para preparar
+    // acciones. Un modelo que el usuario elija en el chat tiene prioridad.
+    taskModel: process.env.SYSTEM_AI_TASK_MODEL || null,
+    actionModel: process.env.SYSTEM_AI_ACTION_MODEL || null,
     availableModels,
     modelsById,
     modeInstructions,
@@ -60,8 +64,14 @@ const systemAIConfig = Object.freeze({
     maxHistoryMessages: parsePositiveInteger(process.env.SYSTEM_AI_MAX_HISTORY_MESSAGES, 12),
     maxHistoryCharacters: parsePositiveInteger(process.env.SYSTEM_AI_MAX_HISTORY_CHARACTERS, 20000),
     requestTimeoutMs: parsePositiveInteger(process.env.SYSTEM_AI_REQUEST_TIMEOUT_MS, 60000),
-    requestsPerMinute: parsePositiveInteger(process.env.SYSTEM_AI_REQUESTS_PER_MINUTE, 20),
+    // 0 = sin límite de solicitudes. Un número positivo vuelve a activarlo.
+    requestsPerMinute: parsePositiveInteger(process.env.SYSTEM_AI_REQUESTS_PER_MINUTE, 0),
     maxCostPerRun: parsePositiveNumber(process.env.SYSTEM_AI_MAX_COST_PER_RUN, 0.10),
+    // Apagado por defecto: al activarlo, una ejecución que supere el costo
+    // máximo se detiene antes de pedir otro paso al modelo.
+    enforceCostLimit: process.env.SYSTEM_AI_ENFORCE_COST_LIMIT === 'true',
+    plannerModel: process.env.SYSTEM_AI_PLANNER_MODEL || defaultModel,
+    plannerTimeoutMs: parsePositiveInteger(process.env.SYSTEM_AI_PLANNER_TIMEOUT_MS, 8000),
     openRouter: Object.freeze({
         apiKey: process.env.OPENROUTER_API_KEY || '',
         baseUrl: process.env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1',

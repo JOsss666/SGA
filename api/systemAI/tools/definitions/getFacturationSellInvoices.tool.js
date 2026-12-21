@@ -14,13 +14,13 @@
                 properties: {
                     operation: {
                         type: 'string',
-                        enum: ['list', 'latest', 'summary', 'details', 'by_id'],
+                        enum: ['list', 'latest', 'summary', 'details', 'by_id', 'by_serial'],
                         description: `
                             list devuelve facturas,
                             latest devuelve la última factura,
                             summary devuelve cantidades y totales agregados,
                             details premite leer los detalles al completo de una o mas facturas,
-                            by_id busca una factura por su id interno.
+                            by_id busca por ID interno y by_serial por el consecutivo visible.
                         `
                     },
                     id: {
@@ -28,6 +28,7 @@
                         minimum: 1,
                         description: 'ID interno de la factura. Úsalo exclusivamente con operation="by_id" y solo cuando el usuario indique un ID concreto.'
                     },
+                    ownSerial: { type: 'integer', minimum: 1, description: 'Consecutivo visible de la factura para by_serial.' },
                     status: {
                         type: 'string',
                         enum: ['all', 'active', 'disabled', 'blocked', 'reported'],

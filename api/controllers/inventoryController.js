@@ -1,3 +1,4 @@
+import { bindValue, limitClause } from '../services/sqlSafetyService.js';
 import { useDataBase, withTransaction } from "../app.js";
 import { serviceMovementsQuery } from "../services/serviceMovementsQuery.js";
 import { getDocumentPresets } from "../services/presetMovementService.js";
@@ -1359,6 +1360,8 @@ inventoryController.getMovements = (req,res)=>{
     })
     req.on('end',async()=>{
         let info = JSON.parse(data);
+        const values = [];
+        const p = value => bindValue(value, values);
         let sentence = `
             SELECT
                 inventoryMovements.* ,
@@ -1373,13 +1376,13 @@ inventoryController.getMovements = (req,res)=>{
 
             ${info.cellar_name? 'LEFT JOIN cellars ON inventoryMovements.cellar_id = cellars.cellar_id ':''}
 
-            WHERE inventoryMovements.company_id = ? 
-            ${info.store_id != null? ' AND inventoryMovements.store_id = ?':''}
-            ${info.cellar_id != null? ' AND inventoryMovements.cellar_id = ?':''}
-            ${info.product_id != null? 'AND inventoryMovements.product_id = ? ':''}
-            ORDER BY created_at DESC ${info.limit != undefined? 'LIMIT '+info.limit:''};
+            WHERE inventoryMovements.company_id = ${p(info.company_id)} 
+            ${info.store_id != null? ` AND inventoryMovements.store_id = ${p(info.store_id)}`:''}
+            ${info.cellar_id != null? ` AND inventoryMovements.cellar_id = ${p(info.cellar_id)}`:''}
+            ${info.product_id != null? `AND inventoryMovements.product_id = ${p(info.product_id)}`:''}
+            ORDER BY created_at DESC ${limitClause(info.limit, values)};
         `
-        let consulta = await useDataBase(sentence,[info.company_id,info.store_id,info.cellar_id],1);
+        let consulta = await useDataBase(sentence,values,1);
         res.writeHead(200,{'Content-Type':'text/plain'});
         res.end(JSON.stringify(consulta));
     })
@@ -1505,6 +1508,8 @@ inventoryController.getDepartures = (req,res)=>{
     })
     req.on('end',async()=>{
         let info = JSON.parse(data);
+        let values = [];
+        const p = value => bindValue(value, values);
         let sentence = `
         SELECT * FROM (
             SELECT 
@@ -1521,10 +1526,10 @@ inventoryController.getDepartures = (req,res)=>{
                 created_at,
                 'departure' AS type
             FROM departures
-            WHERE company_id = ${info.company_id}
-            ${info.store_id   != null ? `AND store_id = ${info.store_id}` : ''}
-            ${info.cellar_id  != null ? `AND cellar_id = ${info.cellar_id}` : ''}
-            ${info.product_id != null ? `AND product_id = ${info.product_id}` : ''}
+            WHERE company_id = ${p(info.company_id)}
+            ${info.store_id   != null ? `AND store_id = ${p(info.store_id)}` : ''}
+            ${info.cellar_id  != null ? `AND cellar_id = ${p(info.cellar_id)}` : ''}
+            ${info.product_id != null ? `AND product_id = ${p(info.product_id)}` : ''}
 
             UNION ALL
 
@@ -1542,15 +1547,15 @@ inventoryController.getDepartures = (req,res)=>{
                 created_at,
                 'entry' AS type
             FROM entries
-            WHERE company_id = ${info.company_id}
-            ${info.store_id   != null ? `AND store_id = ${info.store_id}` : ''}
-            ${info.cellar_id  != null ? `AND cellar_id = ${info.cellar_id}` : ''}
-            ${info.product_id != null ? `AND product_id = ${info.product_id}` : ''}
+            WHERE company_id = ${p(info.company_id)}
+            ${info.store_id   != null ? `AND store_id = ${p(info.store_id)}` : ''}
+            ${info.cellar_id  != null ? `AND cellar_id = ${p(info.cellar_id)}` : ''}
+            ${info.product_id != null ? `AND product_id = ${p(info.product_id)}` : ''}
         ) AS transactions
         ORDER BY created_at DESC;
     `;
 
-        let consulta = await useDataBase(sentence,[],1);
+        let consulta = await useDataBase(sentence,values,1);
         res.writeHead(200,{'Content-Type':'text/plain'});
         res.end(JSON.stringify(consulta));
     })
@@ -1568,78 +1573,83 @@ inventoryController.getRotation = (req,res)=>{
     })
     req.on('end',async()=>{
         let info = JSON.parse(data);
+        let values = [];
+        const p = value => bindValue(value, values);
         // Calculo Saldo inicial
         let s1 = `
         SELECT
             (
                 SELECT IFNULL(SUM(units), 0)
                 FROM entries
-                WHERE company_id = ${info.company_id}
-                ${info.store_id != null? ` AND store_id = ${info.store_id}`:''}
-                ${info.cellar_id != null? ` AND  cellar_id = ${info.cellar_id}`:''}
-                ${info.product_id != null? ` AND  product_id = ${info.product_id}`:''}
-                AND DATE(created_at) <= '${info.initialDate}'
+                WHERE company_id = ${p(info.company_id)}
+                ${info.store_id != null? ` AND store_id = ${p(info.store_id)}`:''}
+                ${info.cellar_id != null? ` AND  cellar_id = ${p(info.cellar_id)}`:''}
+                ${info.product_id != null? ` AND  product_id = ${p(info.product_id)}`:''}
+                AND DATE(created_at) <= ${p(info.initialDate)}
             ) -
             (
                 SELECT IFNULL(SUM(departure_units), 0)
                 FROM departures
-                WHERE company_id = ${info.company_id}
-                ${info.store_id != null? ` AND store_id = ${info.store_id}`:''}
-                ${info.cellar_id != null? ` AND  cellar_id = ${info.cellar_id}`:''}
-                ${info.product_id != null? ` AND  product_id = ${info.product_id}`:''}
-                AND DATE(created_at) <= '${info.initialDate}'
+                WHERE company_id = ${p(info.company_id)}
+                ${info.store_id != null? ` AND store_id = ${p(info.store_id)}`:''}
+                ${info.cellar_id != null? ` AND  cellar_id = ${p(info.cellar_id)}`:''}
+                ${info.product_id != null? ` AND  product_id = ${p(info.product_id)}`:''}
+                AND DATE(created_at) <= ${p(info.initialDate)}
             ) AS initialStock;`
-        let initialBalance = await useDataBase(s1,[],1);
+        let initialBalance = await useDataBase(s1,values,1);
         
         // Calculo Saldo Final
+        values = [];
         let s2 =`
         SELECT
         (
             SELECT IFNULL(SUM(units), 0)
             FROM entries
-            WHERE company_id = ${info.company_id}
-            ${info.store_id != null? ` AND store_id = ${info.store_id}`:''}
-            ${info.cellar_id != null? ` AND  cellar_id = ${info.cellar_id}`:''}
-            ${info.product_id != null? ` AND  product_id = ${info.product_id}`:''}
-            AND DATE(created_at) <= '${info.finalDate}'
+            WHERE company_id = ${p(info.company_id)}
+            ${info.store_id != null? ` AND store_id = ${p(info.store_id)}`:''}
+            ${info.cellar_id != null? ` AND  cellar_id = ${p(info.cellar_id)}`:''}
+            ${info.product_id != null? ` AND  product_id = ${p(info.product_id)}`:''}
+            AND DATE(created_at) <= ${p(info.finalDate)}
         ) -
         (
             SELECT IFNULL(SUM(departure_units), 0)
             FROM departures
-            WHERE company_id = ${info.company_id}
-            ${info.store_id != null? ` AND store_id = ${info.store_id}`:''}
-            ${info.cellar_id != null? ` AND  cellar_id = ${info.cellar_id}`:''}
-            ${info.product_id != null? ` AND  product_id = ${info.product_id}`:''}
-            AND DATE(created_at) <= '${info.finalDate}'
+            WHERE company_id = ${p(info.company_id)}
+            ${info.store_id != null? ` AND store_id = ${p(info.store_id)}`:''}
+            ${info.cellar_id != null? ` AND  cellar_id = ${p(info.cellar_id)}`:''}
+            ${info.product_id != null? ` AND  product_id = ${p(info.product_id)}`:''}
+            AND DATE(created_at) <= ${p(info.finalDate)}
         ) AS finalStock;`
-        let finalBalance = await useDataBase(s2,[],1);
+        let finalBalance = await useDataBase(s2,values,1);
 
         // Calculo Sumatoria valor y unidades Ventas
+        values = [];
         let sCost = `
             SELECT
                 SUM(departure_units) AS ttlSellunits,
                 SUM(departure_value) AS totalDepartureCost
             FROM 
-            departures WHERE departure_type = 'sell' AND company_id = ${info.company_id} 
-            ${info.store_id != null? `AND store_id = ${info.store_id} `:''}
-            ${info.cellar_id != null? `AND cellar_id = ${info.cellar_id} `:''}
-            ${info.product_id != null? `AND product_id = ${info.product_id} `:''}
-            AND DATE(created_at) BETWEEN '${info.initialDate}' AND '${info.finalDate}' ;  
+            departures WHERE departure_type = 'sell' AND company_id = ${p(info.company_id)} 
+            ${info.store_id != null? `AND store_id = ${p(info.store_id)} `:''}
+            ${info.cellar_id != null? `AND cellar_id = ${p(info.cellar_id)} `:''}
+            ${info.product_id != null? `AND product_id = ${p(info.product_id)} `:''}
+            AND DATE(created_at) BETWEEN ${p(info.initialDate)} AND ${p(info.finalDate)} ;  
         `;
-        let ttlSellunits = await useDataBase(sCost,[],1);
+        let ttlSellunits = await useDataBase(sCost,values,1);
 
          // Calculo Sumatoria Costo entrdas
+        values = [];
         let svalEntries = `
             SELECT
                 SUM(entry_value) AS totalEntriesCost
             FROM entries
-            WHERE company_id = ${info.company_id} 
-            ${info.store_id != null? `AND store_id = ${info.store_id} `:''}
-            ${info.cellar_id != null? `AND cellar_id = ${info.cellar_id} `:''}
-            ${info.product_id != null? `AND product_id = ${info.product_id} `:''}
-            AND DATE(created_at) BETWEEN '${info.initialDate}' AND '${info.finalDate}' ;  
+            WHERE company_id = ${p(info.company_id)} 
+            ${info.store_id != null? `AND store_id = ${p(info.store_id)} `:''}
+            ${info.cellar_id != null? `AND cellar_id = ${p(info.cellar_id)} `:''}
+            ${info.product_id != null? `AND product_id = ${p(info.product_id)} `:''}
+            AND DATE(created_at) BETWEEN ${p(info.initialDate)} AND ${p(info.finalDate)} ;  
         `;
-        let ttlValEntries = await useDataBase(svalEntries,[],1); 
+        let ttlValEntries = await useDataBase(svalEntries,values,1); 
         res.writeHead(200,{'Content-Type':'text/plain'});
         res.end(JSON.stringify([initialBalance[1][0].initialStock,finalBalance[1][0].finalStock,ttlSellunits[1][0].ttlSellunits,ttlSellunits[1][0].totalDepartureCost,ttlValEntries[1][0].totalEntriesCost]));
     })

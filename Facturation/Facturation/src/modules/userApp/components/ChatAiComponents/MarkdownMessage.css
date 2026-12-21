@@ -1,9 +1,9 @@
 @import '../../containers/UserApp.css';
 
 .MarkdownMessage{
-    color: var(--descriptionText);
-    font-size: clamp(2.2px,2.2vh,22px);
-    line-height: 1.6;
+    color: var(--mainText);
+    font-size: inherit;
+    line-height: inherit;
     word-break: break-word;
 }
 

@@ -1,15 +1,11 @@
 import executeControllerRead from './executeControllerRead.js';
 import normalizeControllerRows from './normalizeControllerRows.js';
 import normalizeDocumentStatus from './normalizeDocumentStatus.js';
-
-const positiveInteger = value => Number.isSafeInteger(value) && value > 0 ? value : undefined;
+import { buildBoundedReadFilters, documentSerialFilter, readPositiveSerial } from './boundedReadFilters.js';
 
 export const buildSalesInvoiceControllerPayload = (args = {}, context = {}) => {
     const operation = args.operation || 'list';
-    const requestedId = positiveInteger(args.id);
-    if (operation === 'by_id' && requestedId === undefined) {
-        throw new Error('La operación by_id requiere un ID de factura válido.');
-    }
+    const requestedId = operation === 'by_id' ? readPositiveSerial(args.id, 'id') : undefined;
 
     return {
         company_id: context.companyId,
@@ -17,8 +13,9 @@ export const buildSalesInvoiceControllerPayload = (args = {}, context = {}) => {
         // Nunca se confía en un ID sugerido por el modelo para operaciones
         // generales. Solo by_id habilita intencionalmente este filtro.
         id: operation === 'by_id' ? requestedId : undefined,
+        ownSerial: documentSerialFilter(args),
         status: normalizeDocumentStatus(args.status),
-        limint: operation === 'latest' ? 1 : undefined
+        ...buildBoundedReadFilters(args)
     };
 };
 
@@ -28,7 +25,7 @@ const executeGetFacturationSellInvoices = async ({ arguments: args = {}, context
         processController.getDocuments,
         buildSalesInvoiceControllerPayload(args, context)
     );
-    return { document_type: 'Sell Invoice', ...normalizeControllerRows(result, args.limit) };
+    return { document_type: 'Sell Invoice', ...normalizeControllerRows(result, args.operation === 'latest' ? 1 : args.limit) };
 };
 
 export default executeGetFacturationSellInvoices;

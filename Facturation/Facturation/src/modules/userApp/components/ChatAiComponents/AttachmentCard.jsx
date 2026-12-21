@@ -1,3 +1,7 @@
+import { useAlert } from '../../../../context/context';
+import { PreviewFile } from '../../containers/Preview/PreviewFile';
+import { DocumentPreview } from '../../containers/Alerts/DocumentPreview';
+import { ProcessStatusAlert } from '../../containers/Alerts/ProcessStatusAlert';
 import './AttachmentCard.css';
 
 const KIND_LABEL = {
@@ -6,6 +10,19 @@ const KIND_LABEL = {
     report: 'Informe',
     record: 'Registro'
 };
+
+// DocumentPreview espera doc_id y doc_type; cada categoría de la búsqueda los trae distinto.
+const documentData = (record, docId) => ({ ...record, doc_id: docId, doc_type: record.document_type });
+
+/** Vista que abre la tarjeta, o null si el adjunto no tiene una. */
+function getPreview({ file, kind, type, content }) {
+    if (file) return <PreviewFile localFile={file}/>;
+    if (kind !== 'record' || !content) return null;
+    if (type === 'processes') return <ProcessStatusAlert instance_id={content.id}/>;
+    if (type === 'documents') return <DocumentPreview data={documentData(content, content.id)}/>;
+    if (type === 'electronicDocuments') return <DocumentPreview data={documentData(content, content.doc_id)}/>;
+    return null;
+}
 
 /**
  * Tarjeta de un adjunto del chat. Las imágenes muestran la miniatura real;
@@ -18,6 +35,9 @@ export function AttachmentCard({ attachment, onRemove, onRetry, compact = false 
     const isImage = kind === 'image' && preview;
     const isLoading = status === 'loading';
     const isError = status === 'error';
+    const { popInAlert } = useAlert();
+    const view = !isLoading && !isError ? getPreview(attachment) : null;
+    const openPreview = () => popInAlert(view, { id: `attachmentPreview-${attachment.id}` });
 
     return (
         <div
@@ -42,6 +62,10 @@ export function AttachmentCard({ attachment, onRemove, onRetry, compact = false 
                         <span>{badge || KIND_LABEL[kind] || 'Archivo'}</span>
                     </span>
                 </div>
+            )}
+
+            {view && (
+                <button type="button" className="attachmentOpen" onClick={openPreview} aria-label={`Ver ${title}`}/>
             )}
 
             {isLoading && (

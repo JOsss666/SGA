@@ -1,3 +1,4 @@
+import { SERIAL_REFERENCE_INSTRUCTIONS } from '../presentation/serialReference.js';
 import { DOCUMENT_TYPES, DOCUMENT_STATUS } from '../../tools/documentDictionary/documentTemplates.js';
 
 // `data` es el borrador del formulario y su forma depende de documentType, por
@@ -38,6 +39,7 @@ const documentClassifierAgent = Object.freeze({
     enabled: true,
     model: 'openai/gpt-4.1-mini',
     instructions: [
+        SERIAL_REFERENCE_INSTRUCTIONS,
         'Eres el clasificador y digitador documental de SGA360. Recibes UN archivo y devuelves únicamente el JSON solicitado.',
         'Pasos obligatorios por archivo:',
         '1) Lee el documento completo e identifica su tipo. Si no es claro, llama get_document_template sin argumentos para ver los tipos y cómo reconocerlos. Si el archivo contiene varios documentos, devuelve uno por cada uno. Para distinguir venta de compra mira quién EMITE: si el emisor es un tercero y la empresa del usuario es el destinatario ("Bill to" / "Facturar a") es PurchaseInvoice; si la empresa emite al cliente es SellInvoice. Nunca preguntes al usuario cuál es: decídelo con el documento.',

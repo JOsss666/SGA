@@ -20,7 +20,6 @@ import { PathLocation } from "../../../../Facturation/Facturation/src/modules/us
 import { BoldTitle } from "../../../../Facturation/Facturation/src/modules/userApp/components/BoldTitle";
 import { SearchBar } from "../../../../Facturation/Facturation/src/modules/userApp/components/SearchBar";
 import { RangeDate } from "../../../../Treasury/SGA - Treasuty/src/modules/userApp/components/RangeDate";
-import { ProcessStatusAlert } from "../../../../Facturation/Facturation/src/modules/userApp/containers/Alerts/ProcessStatusAlert";
 import { DescriptionSpan } from "../../../zjSAS.S/src/components/DescriptionSpan";
 
 const exportColumns = [
@@ -52,7 +51,7 @@ const withinCreatedRange = (createdAt, { minDate, maxDate }) => {
     return true;
 };
 
-export function ProcessAdministrationReport({ appInfo, useAlert }) {
+export function ProcessAdministrationReport({ appInfo, useAlert, onOpenProcess }) {
     const { popInAlert, popOutAlert } = useAlert();
     const report = useProcessAdministrationReport(appInfo?.company_id);
 
@@ -99,7 +98,7 @@ export function ProcessAdministrationReport({ appInfo, useAlert }) {
 
     const openProcess = (instanceId) => {
         if (instanceId) {
-            popInAlert(<ProcessStatusAlert instance_id={instanceId} />);
+            onOpenProcess(instanceId);
         }
     };
 

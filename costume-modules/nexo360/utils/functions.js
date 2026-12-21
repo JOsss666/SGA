@@ -10,8 +10,8 @@ import { saveAs } from 'file-saver';
 
 
 
-//export const urlSer = 'http://localhost:3000';
-export const urlSer = 'https://api.sga360.co';
+export const urlSer = 'http://localhost:3000';
+//export const urlSer = 'https://api.sga360.co';
 
 export async function postInfo(route,informacion){
     console.log('Funcion post');

@@ -1,6 +1,7 @@
 export function getAttachmentUrl(file) {
     const url = new URL(file.url);
-    if(!['http:', 'https:'].includes(url.protocol)) {
+    // blob: son los archivos que el propio usuario aún tiene en el navegador.
+    if(!['http:', 'https:', 'blob:'].includes(url.protocol)) {
         throw new Error('El enlace del archivo no es válido.');
     }
     return url.href;

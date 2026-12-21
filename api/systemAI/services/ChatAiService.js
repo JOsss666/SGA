@@ -2,6 +2,7 @@ import { withTransaction } from '../../app.js';
 import SystemAIError from '../core/errors/SystemAIError.js';
 import agentRegistry from '../agents/AgentRegistry.js';
 import systemAIConfig from '../config/systemAIConfig.js';
+import aiProjectService from './aiProjectService.js';
 
 const fail = (message, statusCode = 400, code = 'INVALID_CHAT_REQUEST') => {
     throw new SystemAIError(message, { statusCode, code });
@@ -11,8 +12,18 @@ const id = value => {
     if (!Number.isSafeInteger(result) || result <= 0) fail('Identificador de conversación inválido.');
     return result;
 };
+// El historial anterior sigue disponible aunque aún no se hayan aplicado
+// las columnas de preferencias. Los nombres usados en SQL son constantes.
+const conversationColumns = async client => (await client.query(`SELECT
+    bool_or(attname = 'pinned_at') AS has_pinned,
+    bool_or(attname = 'deleted_at') AS has_deleted,
+    bool_or(attname = 'project_id') AS has_project
+    FROM pg_attribute
+    WHERE attrelid = 'ai.conversations'::regclass AND attnum > 0 AND NOT attisdropped
+        AND attname IN ('pinned_at', 'deleted_at', 'project_id')`)).rows[0];
 const owner = async (client, auth, conversationId, lock = false) => {
-    const result = await client.query(`SELECT * FROM ai.conversations WHERE id = $1 AND company_id = $2 AND user_id = $3 ${lock ? 'FOR UPDATE' : ''}`,
+    const result = await client.query(`SELECT c.* FROM ai.conversations c WHERE c.id = $1 AND c.company_id = $2 AND c.user_id = $3
+        AND to_jsonb(c)->>'deleted_at' IS NULL ${lock ? 'FOR UPDATE' : ''}`,
         [id(conversationId), auth.companyId, auth.userId]);
     if (!result.rowCount) fail('Conversación no encontrada.', 404, 'CHAT_NOT_FOUND');
     return result.rows[0];
@@ -22,14 +33,43 @@ const validTitle = value => {
     return value.trim();
 };
 
+// Compara nombres sin distinguir mayúsculas ni tildes, también en bases con locale C.
+const foldSql = expression => `translate(lower(${expression}),
+    'áàäâéèëêíìïîóòöôúùüûñÁÀÄÂÉÈËÊÍÌÏÎÓÒÖÔÚÙÜÛÑ',
+    'aaaaeeeeiiiioooouuuunaaaaeeeeiiiioooouuuun')`;
+
 const ChatAiService = {
-    async list(auth, status = 'active') {
+    async list(auth, status = 'active', search = '', { projectId, offset = 0 } = {}) {
         if (!['active', 'archived'].includes(status)) fail('Estado de conversación inválido.');
-        return withTransaction(async client => (await client.query(`SELECT id, title, status, last_message_at, created_at, updated_at
-            FROM ai.conversations WHERE company_id = $1 AND user_id = $2 AND status = $3
-            ORDER BY last_message_at DESC NULLS LAST, id DESC LIMIT 100`, [auth.companyId, auth.userId, status])).rows);
+        if (typeof search !== 'string' || search.length > 200) fail('Texto de búsqueda inválido.');
+        if (projectId !== undefined && projectId !== 'none'
+            && (typeof projectId !== 'string' || !/^\d+$/.test(projectId) || !Number.isSafeInteger(Number(projectId)) || Number(projectId) <= 0)) {
+            fail('Proyecto de conversación inválido.');
+        }
+        if ((typeof offset !== 'number' && typeof offset !== 'string') || !/^\d+$/.test(String(offset))
+            || !Number.isSafeInteger(Number(offset)) || Number(offset) > 1000000) fail('Paginación inválida.');
+        const term = search.trim();
+        return withTransaction(async client => {
+            const columns = await conversationColumns(client);
+            const pinned = columns?.has_pinned ? 'c.pinned_at' : 'NULL::timestamptz AS pinned_at';
+            const project = columns?.has_project ? 'c.project_id' : 'NULL::bigint';
+            const visible = columns?.has_deleted ? 'AND c.deleted_at IS NULL' : '';
+            const pinnedOrder = columns?.has_pinned ? 'c.pinned_at DESC NULLS LAST, ' : '';
+            const values = [auth.companyId, auth.userId, status];
+            const parameter = value => { values.push(value); return `$${values.length}`; };
+            const matches = term ? `AND strpos(${foldSql("coalesce(c.title, '')")}, ${foldSql(`${parameter(term)}::text`)}) > 0` : '';
+            const inProject = projectId === undefined ? '' : projectId === 'none'
+                ? (columns?.has_project ? 'AND c.project_id IS NULL' : '')
+                : (columns?.has_project ? `AND c.project_id = ${parameter(projectId)}::bigint` : 'AND false');
+            const pagination = Number(offset) ? `OFFSET ${parameter(Number(offset))}` : '';
+            return (await client.query(`SELECT c.id, c.title, c.status, ${pinned}, ${project} AS project_id,
+                c.last_message_at, c.created_at, c.updated_at
+                FROM ai.conversations c WHERE c.company_id = $1 AND c.user_id = $2 AND c.status = $3 ${visible} ${matches} ${inProject}
+                ORDER BY ${pinnedOrder}c.last_message_at DESC NULLS LAST, c.id DESC LIMIT 100 ${pagination}`, values)).rows;
+        });
     },
-    async create(auth, title = '') {
+    async create(auth, title = '', projectId = null) {
+        if (projectId !== null) return aiProjectService.createConversation(auth, validTitle(title), projectId);
         return withTransaction(async client => (await client.query(`INSERT INTO ai.conversations (company_id, user_id, title)
             VALUES ($1, $2, $3) RETURNING *`, [auth.companyId, auth.userId, validTitle(title)])).rows[0]);
     },
@@ -51,15 +91,34 @@ const ChatAiService = {
     },
     async update(auth, conversationId, changes) {
         if (!changes || typeof changes !== 'object' || Array.isArray(changes)) fail('Datos de conversación inválidos.');
-        if (Object.keys(changes).some(key => !['title', 'status'].includes(key))) fail('Campo de conversación no permitido.');
+        if (Object.keys(changes).some(key => !['title', 'status', 'pinned', 'deleted'].includes(key))) fail('Campo de conversación no permitido.');
         const title = changes.title === undefined ? null : validTitle(changes.title);
         const status = changes.status === undefined ? null : changes.status;
+        const pinned = changes.pinned === undefined ? null : changes.pinned;
+        const deleted = changes.deleted === undefined ? false : changes.deleted;
         if (status !== null && !['active', 'archived'].includes(status)) fail('Estado de conversación inválido.');
-        if (title === null && status === null) fail('No hay cambios que guardar.');
+        if (pinned !== null && typeof pinned !== 'boolean') fail('Estado de fijación inválido.');
+        if (typeof deleted !== 'boolean' || (changes.deleted !== undefined && !deleted)) fail('Estado de eliminación inválido.');
+        if (title !== null && !title) fail('El título no puede estar vacío.');
+        if (deleted && (title !== null || status !== null || pinned !== null)) fail('La eliminación debe solicitarse por separado.');
+        if (title === null && status === null && pinned === null && !deleted) fail('No hay cambios que guardar.');
         return withTransaction(async client => {
             await owner(client, auth, conversationId, true);
-            return (await client.query(`UPDATE ai.conversations SET title = COALESCE($2, title), status = COALESCE($3, status), updated_at = now()
-                WHERE id = $1 RETURNING *`, [id(conversationId), title, status])).rows[0];
+            if (pinned === null && !deleted) {
+                return (await client.query(`UPDATE ai.conversations c SET title = COALESCE($2, title), status = COALESCE($3, status), updated_at = now()
+                    WHERE c.id = $1 AND c.company_id = $4 AND c.user_id = $5
+                        AND to_jsonb(c)->>'deleted_at' IS NULL RETURNING c.*`,
+                [id(conversationId), title, status, auth.companyId, auth.userId])).rows[0];
+            }
+            const columns = await conversationColumns(client);
+            if (!columns?.has_pinned || !columns?.has_deleted) {
+                fail('Para fijar o eliminar conversaciones se requiere la migración de preferencias.', 503, 'CHAT_PREFERENCES_UNAVAILABLE');
+            }
+            return (await client.query(`UPDATE ai.conversations SET title = COALESCE($2, title), status = COALESCE($3, status),
+                pinned_at = CASE WHEN $4::boolean IS NULL THEN pinned_at WHEN $4 THEN COALESCE(pinned_at, now()) ELSE NULL END,
+                deleted_at = CASE WHEN $5::boolean THEN now() ELSE deleted_at END, updated_at = now()
+                WHERE id = $1 AND company_id = $6 AND user_id = $7 AND deleted_at IS NULL RETURNING *`,
+            [id(conversationId), title, status, pinned, deleted, auth.companyId, auth.userId])).rows[0];
         });
     },
     async start(data) {

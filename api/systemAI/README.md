@@ -76,3 +76,43 @@ Las pruebas de este módulo están centralizadas en `../test/systemAI/unit/`.
 4. Sesiones y memoria persistidas en PostgreSQL.
 5. Endpoint de ejecucion con streaming, limites y auditoria.
 6. Evaluaciones y adaptador opcional de OpenAI directo.
+
+## Adjuntos del chat con R2
+
+El chat puede cargar documentos directamente desde el navegador a un bucket
+privado de Cloudflare R2. SGA verifica el objeto y entrega a OpenRouter una URL
+de lectura temporal para PDF e imágenes. Los archivos CSV y Markdown se leen
+como texto. Sin configuración de R2 privado se mantiene la carga multipart.
+
+### Configuración
+
+1. Crea un bucket privado dedicado. Desactiva su acceso público y sus dominios
+   personalizados. El nombre debe ser distinto de `R2_BUCKET`, usado por el
+   almacenamiento existente.
+2. Configura en el backend `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`,
+   `R2_SECRET_ACCESS_KEY` y `R2_CHAT_BUCKET` con credenciales que permitan
+   leer y escribir en ese bucket. Conserva las credenciales en el servidor.
+3. Configura CORS en el bucket para permitir `PUT` desde los orígenes de la
+   interfaz. Por ejemplo, sustituye el origen por el dominio real.
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://tu-interfaz.example"],
+    "AllowedMethods": ["PUT"],
+    "AllowedHeaders": ["Content-Type"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
+
+4. Configura una regla de ciclo de vida para eliminar los objetos del prefijo
+   `chat/` cuando termine el período de retención definido por la organización.
+   Las URLs firmadas son temporales y los objetos permanecen hasta que la regla
+   los elimine.
+
+La URL de carga dura 5 minutos y la de lectura 30 minutos. El servidor verifica
+la compañía, el usuario, el tamaño, el tipo y la firma del archivo. Se admiten
+hasta 10 MB por archivo. Si el navegador no logra cargar a R2, se utiliza la
+carga multipart existente. OpenRouter recibe las URLs firmadas para procesar los
+documentos y debe poder acceder a ellas.

@@ -48,17 +48,6 @@
     color: var(--mainText);
 }
 
-.ChatMessage .messageFooter{
-    display: flex;
-    justify-content: flex-end;
-    margin-top: .6vh;
-}
-
-.ChatMessage .timestamp{
-    font-size: clamp(1.6px,1.3vh,13px);
-    color: var(--descriptionText);
-}
-
 .ChatMessage .reactionBadge{
     position: absolute;
     bottom: -1.6vh;
@@ -78,56 +67,6 @@
     margin: auto;
 }
 
-.ChatMessage .optionsMessage{
-    position: absolute;
-    top: 100%;
-    z-index: 30;
-    width: 90%;
-    left: 5%;
-    padding-top: .5vh;
-    border-radius: 2vh;
-    overflow: hidden;
-    animation-name: appearOptions;
-    animation-duration: .5s;
-    animation-timing-function: ease;
-    animation-fill-mode: both;
-}
-
-.ChatMessage .optionsMessage ul{
-    list-style: none;
-    border-radius: 1vh;
-    overflow: hidden;
-    background-color: #2D2D2D;
-}
-
-.ChatMessage .optionsMessage ul li{
-    display: flex;
-    padding: 1vh;
-    padding-left: 2vh;
-    cursor: pointer;
-    background-color: #2D2D2D;
-    backdrop-filter: blur(1vh);
-    border-bottom: solid .1vh #444;
-    font-size: clamp(2.5px,2.2vh,25px);
-    color: var(--mainText);
-    transition: .3s;
-}
-
-.ChatMessage .optionsMessage ul li:hover{
-    background-color: #3a3a3a;
-    color: var(--mainText);
-    padding-left: 2.5vh;
-}
-
-.ChatMessage .optionsMessage ul li span{
-    font-weight: 400;
-}
-
-.ChatMessage .optionsMessage ul li i{
-    margin: auto;
-    margin-right: 2vh;
-}
-
 @keyframes appearMessageChat {
     0%{
         opacity: 0;
@@ -137,18 +76,6 @@
     100%{
         opacity: 100%;
         top: 0;
-    }
-}
-
-@keyframes appearOptions {
-    0%{
-        opacity: 90%;
-        top: 110%;
-    }
-
-    100%{
-        opacity: 100%;
-        top: 100%;
     }
 }
 
@@ -190,15 +117,123 @@
     color: #E7000B;
 }
 
-.ChatMessage .messageAttachments{
+.ChatMessageGroup{
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .8vh;
+    margin-top: 2.8vh;
+}
+
+.ChatMessageGroup.ownGroup{
+    align-items: flex-end;
+}
+
+/* El margen superior lo pone el grupo; la burbuja queda pegada a sus adjuntos. */
+.ChatMessageGroup .ChatMessage.ChatMessage{
+    margin-top: 0;
+}
+
+.ChatMessageGroup .messageAttachments{
     display: flex;
     flex-wrap: wrap;
     gap: .8vh;
-    margin: 0 0 .8vh;
+    max-width: 80%;
+    margin: 0;
     padding: 0;
     list-style: none;
 }
 
-.OwnMessage .messageAttachments{
+.ChatMessageGroup.ownGroup .messageAttachments{
     justify-content: flex-end;
+}
+
+
+.ChatMessageGroup .messageActions{
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    padding-inline: 1.8vh;
+    color: var(--descriptionText);
+}
+
+.ChatMessageGroup .messageActions .messageCopyControl{
+    position: relative;
+    display: flex;
+}
+
+.ChatMessageGroup .messageActions .messageCopyButton{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--descriptionText);
+    font-size: 16px;
+    cursor: pointer;
+}
+
+.ChatMessageGroup .messageActions .messageCopyButton:hover,
+.ChatMessageGroup .messageActions .messageCopyButton:focus-visible{
+    background-color: var(--iconHover);
+    color: var(--mainText);
+}
+
+.ChatMessageGroup .messageActions .messageCopyButton:focus-visible{
+    outline: 2px solid var(--mainText);
+    outline-offset: 2px;
+}
+
+.ChatMessageGroup .messageActions .messageCopyButton:disabled{
+    opacity: .5;
+    cursor: default;
+}
+
+.ChatMessageGroup .messageActions .messageCopyTooltip{
+    position: absolute;
+    bottom: calc(100% + .4rem);
+    left: 50%;
+    z-index: 4;
+    transform: translateX(-50%);
+    padding: .35rem .75rem;
+    border: 1px solid var(--inputsBorder);
+    border-radius: 1rem;
+    background-color: var(--menuAside);
+    color: var(--mainText);
+    font-size: 13px;
+    white-space: nowrap;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.ChatMessageGroup .messageActions .messageCopyControl:hover .messageCopyTooltip,
+.ChatMessageGroup .messageActions .messageCopyControl:focus-within .messageCopyTooltip{
+    visibility: visible;
+}
+
+.ChatMessageGroup .messageActions .timestamp{
+    font-size: 13px;
+    color: var(--descriptionText);
+}
+
+.ChatMessageGroup .messageActions .messageCopyStatus{
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+@media (pointer: coarse){
+    .ChatMessageGroup .messageActions .messageCopyButton{
+        width: 44px;
+        height: 44px;
+    }
 }
