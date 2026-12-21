@@ -126,102 +126,95 @@ export function FormNewCashRecipt({ InfoParams, reloadFun, process_instance_id, 
     };
 
     const handleUserConfig = async () => {
-        setDisabled(true)
-        setLoading(true)
+        setDisabled(true);
+        setLoading(true);
+
         await getThirdParties(InfoParams?.thirdParty_id, InfoParams?.thirdParty_id ? 1 : undefined);
         await getConcepts();
-        let temInfo = {}
+
+        let temInfo = {};
+
         if (userConfig.access != undefined) {
-            // Filtro para busqueda de tiendas
+            // Filtro para búsqueda de tiendas
             if (!userConfig.access.stores.overAll) {
                 if (userConfig.access.stores.enabled.length > 1) {
-                    // GetStores con filtro
                     await getStores(userConfig.access.stores.enabled);
                 } else {
-                    temInfo.store_id = userConfig.access.stores.enabled[0]
-                    setStore_id(userConfig.access.stores.enabled[0])
+                    temInfo.store_id = userConfig.access.stores.enabled[0];
+                    setStore_id(userConfig.access.stores.enabled[0]);
                 }
             } else {
-                // GetStores sin filtro
                 await getStores();
             }
 
-            // Filtro para busqueda de negocios
+            // Filtro para búsqueda de negocios
             if (!userConfig.access.bussines.overAll) {
                 if (userConfig.access.bussines.enabled.length > 1) {
-                    //GetBussines con filtro
-                    await getBussines(userConfig.access.bussines.enabled)
+                    await getBussines(userConfig.access.bussines.enabled);
                 } else {
-                    temInfo.bussines_id = userConfig.access.bussines.enabled[0]
-                    setBussines_id(userConfig.access.bussines.enabled[0])
+                    await getBussines(userConfig.access.bussines.enabled);
+                    temInfo.bussines_id = userConfig.access.bussines.enabled[0];
+                    setBussines_id(userConfig.access.bussines.enabled[0]);
                 }
             } else {
-                // GetBussines sin filtro
                 await getBussines();
             }
 
-            // overAll → sin filtro (todas las cajas); si no → solo las habilitadas ([] = ninguna)
+            // Cargar las cajas habilitadas
             await getCashBoxes(
                 userConfig.access.sections.cashBoxes.overAll
                     ? undefined
                     : (userConfig?.access?.sections?.cashBoxes?.enabled ?? [])
             );
 
-            // Filtro para busqueda de Centros de costo
+            // Filtro para búsqueda de centros de costo
             if (!userConfig.access.costCenters.overAll) {
                 if (userConfig.access.costCenters.enabled.length > 1) {
-                    //GetCostCenters con filtro
-                    await getCostCenters(userConfig.access.costCenters.enabled)
+                    await getCostCenters(userConfig.access.costCenters.enabled);
                 } else {
-                    temInfo.costCenter_id = userConfig.access.costCenters.enabled[0]
-                    setCostCenter_id(userConfig.access.costCenters.enabled[0])
+                    await getCostCenters(userConfig.access.costCenters.enabled);
+                    temInfo.costCenter_id = userConfig.access.costCenters.enabled[0];
+                    setCostCenter_id(userConfig.access.costCenters.enabled[0]);
                 }
             } else {
-                // GetCostCenterSinFiltro
                 await getCostCenters();
             }
 
-            // Filtro para busqueda de Instancias de Procesos
+            // Filtro para búsqueda de instancias de procesos
             if (!userConfig.access.process_instances.overAll) {
                 if (userConfig.access.process_instances.enabled.length > 1) {
                     await getInstances(userConfig.access.process_instances.enabled, undefined);
                 } else {
-                    temInfo.instance_id = userConfig.access.process_instances.enabled[0]
-                    setInstance_id(userConfig.access.process_instances.enabled[0])
+                    temInfo.instance_id = userConfig.access.process_instances.enabled[0];
+                    setInstance_id(userConfig.access.process_instances.enabled[0]);
                 }
             } else {
-                await getInstances()
+                await getInstances();
             }
-
         }
 
-        if (temInfo != {}) {
-            setInfo(previous => ({ ...previous, ...temInfo }));
-        }
+        setInfo(previous => ({ ...previous, ...temInfo }));
         setLoading(false);
         setDisabled(false);
-    }
+    };
 
     let handleConceptChange = (element) => {
-        if (element.id != undefined) {
+        if (element?.id != undefined) {
             setConcept_id(element.id);
             setIsAdvanceReceipt(element.for_balance === true);
             setDocumentNature(element.for_cashExit ? "CR" : "DB");
             setConcept_account_id(element.account_id);
+
             if (element.for_wallet && !element.for_balance) {
-                setMode('briefcase_payment')
-                getBriefcasesBills();
+                setMode('briefcase_payment');
+                getBriefcasesBills(editMode ? editDocId : undefined, thirdParty_id);
             } else {
-                setMode('process_instance')
+                setMode('process_instance');
                 setBriefCaseBills([]);
             }
-
-            if (element.for_cashExit) {
-                setDocumentNature('CR');
-            }
         }
-    }
-
+    };
+    
     useEffect(() => {
     }, [documentNature])
 
@@ -284,25 +277,27 @@ export function FormNewCashRecipt({ InfoParams, reloadFun, process_instance_id, 
     }
 
     const getCashBoxes = async (allowedCashBoxes) => {
-        let res = await postInfo('/facturation/getCashBoxes', {
-            company_id: appInfo.company_id
-            //user_id:userInfo.user_id
-        })
-        if (res[0]) {
-            let C = [];
-            res[1].forEach(element => {
-                C.push({
-                    text: element.name,
-                    value: element,
-                    allowedCashBoxes: allowedCashBoxes
-                })
-            });
-            if (C.length == 1) {
-                handleCashBoxChange(C[0].value);
-            }
-            setCashBoxes(C);
+        const res = await postInfo("/facturation/getCashBoxes", {
+            company_id: appInfo.company_id,
+            allowedCashBoxes
+        });
+
+        if (!res?.[0]) {
+            setCashBoxes([]);
+            return;
         }
-    }
+
+        const options = (res[1] ?? []).map(box => ({
+            text: box.name,
+            value: box
+        }));
+
+        setCashBoxes(options);
+
+        if (!editMode && options.length === 1) {
+            handleCashBoxChange(options[0].value);
+        }
+    };
 
     const getStores = async (allowedStores) => {
         let res = await postInfo('/getStores', {
@@ -674,35 +669,27 @@ export function FormNewCashRecipt({ InfoParams, reloadFun, process_instance_id, 
     };
 
     const calcTotalFromPayments = () => {
-        let newTTl = 0;
-
-        paymentMethod.forEach((element) => {
-            if (element.value !== "" && element.value !== undefined) {
-                newTTl += parseFloat(element.value) || 0;
-            }
-        });
-
-        if (mode === "briefcase_payment") {
-            setDisabled(false);
-            setDisabledByValue(false);
-        } else if (instance_id !== undefined && !isAdvanceReceipt) {
-            if (newTTl > totalToPay) {
-                setDisabled(true);
-                setDisabledByValue(true);
-            } else {
-                setDisabled(false);
-                setDisabledByValue(false);
-            }
-        }
-
-        if (isAdvanceReceipt) {
-            setDisabledByValue(false);
-            setDisabled(false);
-        }
-
-        setTotal(newTTl);
-        return newTTl;
+        const newTotal = paymentMethod.reduce((sum, method) => sum + (Number(method.value) || 0), 0);
+        setTotal(newTotal);
+        return newTotal;
     };
+
+    useEffect(() => {
+        const paymentTotal = paymentMethod.reduce(
+            (sum, method) => sum + (Number(method.value) || 0),
+            0
+        );
+
+        const requiresLimit =
+            !(editMode && documentNature === "DB") &&
+            mode !== "briefcase_payment" &&
+            instance_id != null &&
+            !isAdvanceReceipt;
+
+        setDisabledByValue(
+            requiresLimit && paymentTotal > Number(totalToPay)
+        );
+    }, [paymentMethod, totalToPay, instance_id, isAdvanceReceipt, mode, editMode, documentNature]);
 
     const updatePaymentValue = (id, key, newValue) => {
         setPaymentMethod(prev =>
@@ -1068,11 +1055,11 @@ export function FormNewCashRecipt({ InfoParams, reloadFun, process_instance_id, 
                     {info.store_id == undefined && (
                         <SearchinList action={setStore_id} title={'Tienda'} placeHolder={'Seleccione la tienda'} list={stores} disabled={disabled} />
                     )}
-                    {info.bussines_id == undefined && (
-                        <SearchinList action={setBussines_id} title={'Negocio'} placeHolder={'Seleccione el negocio'} list={bussines} disabled={disabled} />
+                    {(editMode || info.bussines_id == undefined) && (
+                        <SearchinList action={setBussines_id} value={bussines_id ?? ""} title={'Negocio'} placeHolder={'Seleccione el negocio'} list={bussines} disabled={disabled} />
                     )}
-                    {info.costCenter_id == undefined && (
-                        <SearchinList action={setCostCenter_id} title={'Centro de costo'} placeHolder={'Seleccione el centro de costo'} list={costCenters} disabled={disabled} />
+                    {(editMode || info.costCenter_id == undefined) && (
+                        <SearchinList action={setCostCenter_id} value={costCenter_id ?? ""} title={'Centro de costo'} placeHolder={'Seleccione el centro de costo'} list={costCenters} disabled={disabled} />
                     )}
                     {info.instance_id == undefined && (
                         <SearchinList action={handleSelectInstance} title={'Proceso adjunto'} placeHolder={'Seleccione el proceso (opcional)'} list={instances} disabled={disabled} />
@@ -1084,11 +1071,11 @@ export function FormNewCashRecipt({ InfoParams, reloadFun, process_instance_id, 
                             }} />
                         } />
                     )}
-                    {info.concept_id == undefined && (
-                        <SearchinList action={handleConceptChange} title={'Concepto'} placeHolder={'Seleccione el concepto'} list={concepts} disabled={disabled} />
+                    {(editMode || info.concept_id == undefined) && (
+                        <SearchinList action={handleConceptChange} value={concept_id ?? ""} title={'Concepto'} placeHolder={'Seleccione el concepto'} list={concepts} disabled={disabled} />
                     )}
-                    {info.cashBox_id == undefined && (
-                        <SearchinList action={handleCashBoxChange} title={'Caja'} placeHolder={'Seleccione la caja'} list={cashBoxes} disabled={disabled} />
+                    {(editMode || info.cashBox_id == undefined) && (
+                        <SearchinList action={handleCashBoxChange} value={cashBox_id ?? ""} title={'Caja'} placeHolder={'Seleccione la caja'} list={cashBoxes} disabled={disabled} />
                     )}
                     {mode == 'briefcase_payment' && (
                         <div className="aviableBriefCaseContainer">
@@ -1153,7 +1140,7 @@ export function FormNewCashRecipt({ InfoParams, reloadFun, process_instance_id, 
                     )}
                     <FormInput title={'Descripción'} textArea={true} placeholder={'Descripción'} action={setDescription} disabled={disabled} />
                     <FileInput category="files" action={setAttached} placeholder={'Adjuntar comprobante'} disabled={disabled} setDisabled={setDisabled} multiple={true} />
-                    <FormButton className={disabledByValue ? 'disabledByValueBtn' : ''} text={editMode ? "Guardar cambios" : "Crear recibo de caja"} disabled={disabled || Boolean(advancePayments.error)} loading={loading} />
+                    <FormButton className={disabledByValue ? 'disabledByValueBtn' : ''} text={editMode ? "Guardar cambios" : "Crear recibo de caja"} disabled={disabled || disabledByValue || Boolean(advancePayments.error)} loading={loading} />
                 </form>
             )}
             {loading && (
