@@ -3,7 +3,7 @@ import { companyPrintLogo } from './documentData.js';
 
 const frog = 'https://cdnmain.sga360.co/static/ChatGPT_Image_7_sept_2025_16_39_37_pc79hk.webp';
 const styles = `
-body:has(.si-ticket){box-sizing:border-box;width:72mm;max-width:100%;margin:0 auto;padding:0 2mm}
+body:has(> .si-ticket){box-sizing:border-box;width:72mm;max-width:100%;margin:0;padding:0 2mm}
 .si-ticket{width:100%;max-width:68mm;margin:0 auto;color:#111;font:400 13px/1.42 "Segoe UI",Arial,sans-serif;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .si-ticket *{box-sizing:border-box}
 .si-ticket header,.si-ticket .codeImage,.si-ticket footer{text-align:center;break-inside:avoid}

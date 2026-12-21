@@ -3,7 +3,7 @@ import { companyPrintLogo } from './documentData.js';
 
 const frog = 'https://cdnmain.sga360.co/static/ChatGPT_Image_7_sept_2025_16_39_37_pc79hk.webp';
 const styles = `
-body:has(.co-ticket){box-sizing:border-box;width:72mm;max-width:100%;margin:0 auto;padding:0 2mm}
+body:has(> .co-ticket){box-sizing:border-box;width:72mm;max-width:100%;margin:0;padding:0 2mm}
 .co-ticket{width:100%;max-width:68mm;margin:0 auto;color:#111;font:400 13px/1.42 "Segoe UI",Arial,sans-serif;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .co-ticket *{box-sizing:border-box}
 .co-ticket header,.co-ticket section,.co-ticket footer{text-align:center;break-inside:avoid}
@@ -39,6 +39,21 @@ body:has(.co-ticket){box-sizing:border-box;width:72mm;max-width:100%;margin:0 au
 .co-ticket footer{padding:3mm 0 1mm;font-size:12px}
 .co-ticket footer img{width:17mm;height:17mm;object-fit:contain;margin:1mm auto;filter:grayscale(1)}
 .co-ticket footer b{display:block;font-size:18px}
+
+/* Copia del cliente: reservar espacio para el cierre en rollos de 297 mm. */
+.co-ticket.customer{line-height:1.25}
+.co-ticket.customer .logo{height:14mm;margin-bottom:1mm}
+.co-ticket.customer .placeholder{line-height:14mm}
+.co-ticket.customer .details,.co-ticket.customer .date{margin:1mm 0}
+.co-ticket.customer .notes,.co-ticket.customer .total{padding:1.5mm 0}
+.co-ticket.customer .sum{line-height:1.4;padding:1mm 0}
+.co-ticket.customer section{padding:1mm 0 2mm}
+.co-ticket.customer section img{width:32mm;height:32mm}
+.co-ticket.customer section b,.co-ticket.customer .top .caption{margin:.5mm 0}
+.co-ticket.customer .closing{break-inside:avoid;page-break-inside:avoid}
+.co-ticket.customer footer{padding:2mm 0 1mm}
+.co-ticket.customer footer img{width:14mm;height:14mm;margin:.5mm auto}
+.co-ticket.customer footer b{font-size:16px}
 `;
 
 export async function clientOrder({ company, order, showBarcode, placeholder = false }, version) {
@@ -68,7 +83,7 @@ export async function clientOrder({ company, order, showBarcode, placeholder = f
     }).join('');
     const totals = (order.subtotal != null ? `<div class="pair"><span>SubTotal</span><b>${amount(order.subtotal)}</b></div>` : '') +
         (order.taxBases || []).map(t => `<div class="pair"><span>Base IVA ${text(t.rate)}%</span><b>${amount(t.base)}</b></div>`).join('');
-    return `<article class="co-ticket"><style>${styles}</style>
+    return `<article class="co-ticket${showBarcode ? '' : ' customer'}"><style>${styles}</style>
         <header>${logo}${text(company.legal_name)}
         ${company.company_mail ? `<div><span>${text(company.company_mail)}</span></div>` : ''}
         ${company.phone ? `<div>Tel: ${text(company.phone)}</div>` : ''}</header>
@@ -81,10 +96,13 @@ export async function clientOrder({ company, order, showBarcode, placeholder = f
         ${totals ? `<div class="sum">${totals}</div>` : ''}
         <div class="pair total"><b>Total:</b><b>${amount(order.total)}</b></div>
         ${order.description ? `<div class="notes"><b>Observaciones:</b> ${text(order.description)}</div>` : ''}
-        ${processQR}${v2 ? '' : documentQR}
+        ${v2 ? '' : processQR}
+        ${showBarcode ? '' : '<div class="closing">'}
+        ${v2 ? processQR : documentQR}
         ${showBarcode && hasProcess ? `<section class="bars">${barcode('1026n'+order.instance_id)}</section>` : ''}
         <footer>Documento emitido desde<img src="${frog}" alt="Sapo SGA"><b>SGA 360</b>
         ERP y desarrollos de software<br>Tel: +57 321 311 344<br>institutional@sga360.co</footer>
+        ${showBarcode ? '' : '</div>'}
     </article>`;
 }
 

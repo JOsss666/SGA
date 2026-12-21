@@ -55,7 +55,7 @@ test('El recibo usa la jerarquía visual de la orden y el concepto del documento
     data.company.phone = '123456';
     data.receipt.concept_name = 'Ingreso de caja';
     const html = await renderTemplate({ ...job, data });
-    assert.match(html, /body:has\(\.receipt\)\{[^}]*width:72mm;[^}]*padding:0 2mm/);
+    assert.match(html, /body:has\(> \.receipt\)\{[^}]*width:72mm;[^}]*margin:0;padding:0 2mm/);
     assert.match(html, /\.receipt\{[^}]*max-width:68mm;[^}]*font:400 /);
     assert.match(html, /\.receipt \.title\{text-align:left/);
     assert.match(html, /\.receipt \.title b\{font-size:18px;font-weight:800/);

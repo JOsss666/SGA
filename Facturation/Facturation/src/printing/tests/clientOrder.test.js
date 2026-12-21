@@ -36,7 +36,7 @@ test('La orden activa usa negritas explícitas y trunca las celdas largas', asyn
         company: { company_key: 'demo', time_zone: 'America/Bogota' },
         order: { ...order, instance_id: 123, description: 'Observación' }
     } });
-    assert.match(html, /body:has\(\.co-ticket\)\{[^}]*width:72mm;[^}]*padding:0 2mm/);
+    assert.match(html, /body:has\(> \.co-ticket\)\{[^}]*width:72mm;[^}]*margin:0;padding:0 2mm/);
     assert.match(html, /\.co-ticket\{[^}]*max-width:68mm;margin:0 auto;[^}]*font:400 /);
     assert.match(html, /\.co-ticket \.title\{text-align:left/);
     assert.match(html, /\.co-ticket \.title b\{font-size:18px;font-weight:800/);
@@ -75,7 +75,11 @@ for (const template of ['clientOrderV1','clientOrderV2']) {
         assert.match(html,/21-Dic-2026.*2:30pm/);
         assert.match(html,/A &amp; B/);
         assert.match(html,/<footer>.*Sapo SGA.*SGA 360/);
-        assert.doesNotMatch(await render({instance_id:123},false),/<svg/);
+        const customer = await render({instance_id:123},false);
+        assert.doesNotMatch(customer,/<svg/);
+        assert.match(customer, /class="co-ticket customer"/);
+        assert.match(customer, /<div class="closing">\s*<section[^>]*>[\s\S]*?<footer>[\s\S]*?Sapo SGA[\s\S]*?<\/footer>\s*<\/div>/);
+        assert.doesNotMatch(html, /class="closing"|class="co-ticket customer"/);
         assert.doesNotMatch(await render({}),/<svg|estado de tu pedido|Base IVA|undefined/);
     });
 }

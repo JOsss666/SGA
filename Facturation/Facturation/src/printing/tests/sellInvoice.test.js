@@ -27,6 +27,7 @@ test('Factura electrónica conserva jerarquía, datos y orden de códigos', asyn
     assert.equal(data.invoice.instance_id, 45);
     assert.equal(data.invoice.instanceOwnSerial, 8);
     const html = await renderTemplate({ template: 'sellInvoice', data });
+    assert.match(html, /body:has\(> \.si-ticket\)\{[^}]*width:72mm;[^}]*margin:0;padding:0 2mm/);
     assert.match(html, /src="https:\/\/example.com\/logo.png"/);
     assert.match(html, /ventas@example.com/);
     assert.match(html, /<span>21-Dic-2026<\/span><span>11:30pm<\/span>/);
