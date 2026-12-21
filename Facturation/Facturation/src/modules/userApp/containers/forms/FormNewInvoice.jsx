@@ -1016,10 +1016,30 @@ export function FormNewInvoice({ InfoParams, reloadFun, process_instance_id, cli
                 }))
             );
 
-            const savedItems = specialConfig.invoice_items;
+            let savedItems = specialConfig.invoice_items;
+            let legacyMovements = [];
 
             if (!Array.isArray(savedItems) || savedItems.length === 0) {
-                throw new Error("La factura no tiene ítems guardados para editar.");
+                const movementsRes = await postInfo("/getServiceMovements", {
+                    company_id: appInfo.company_id,
+                    doc_id: editDocId,
+                });
+
+                legacyMovements = movementsRes?.[0] ? movementsRes[1] ?? [] : [];
+
+                if (legacyMovements.length === 0) {
+                    throw new Error("No se encontraron líneas guardadas en esta factura.");
+                }
+
+                savedItems = legacyMovements.map(movement => ({
+                    legacy_movement_id: movement.id,
+                    source_doc_id: null,
+                    source_movement_id: null,
+                    service_id: movement.service_id,
+                    units: movement.units,
+                    unit_value: movement.unit_value,
+                    description: movement.description ?? "",
+                }));
             }
 
             const sourceIds = [
@@ -1073,14 +1093,16 @@ export function FormNewInvoice({ InfoParams, reloadFun, process_instance_id, cli
             const sourceMovements = movementsRes[1] ?? [];
             const thirdParty = thirdPartyRes[1]?.[0];
 
-            const catalogRes = manualServiceIds.length
-                ? await postInfo("/inventory/getComercialProducts", {
-                    company_id: appInfo.company_id,
-                    list_id: thirdParty?.thirdPartyPricesList_id ?? undefined,
-                    allowedItems: manualServiceIds,
-                    type: "service",
-                })
-                : [true, []];
+            const catalogRes = legacyMovements.length
+                ? [true, []]
+                : manualServiceIds.length
+                    ? await postInfo("/inventory/getComercialProducts", {
+                        company_id: appInfo.company_id,
+                        list_id: thirdParty?.thirdPartyPricesList_id ?? undefined,
+                        allowedItems: manualServiceIds,
+                        type: "service",
+                    })
+                    : [true, []];
 
             if (!catalogRes?.[0]) {
                 throw new Error("No se pudieron cargar los productos de la factura.");
@@ -1089,17 +1111,16 @@ export function FormNewInvoice({ InfoParams, reloadFun, process_instance_id, cli
             const catalog = catalogRes[1] ?? [];
 
             const buildInvoiceItem = (savedItem) => {
-                const original =
-                    savedItem.source_doc_id != null
+                const original = savedItem.legacy_movement_id != null
+                    ? legacyMovements.find(
+                        movement => String(movement.id) === String(savedItem.legacy_movement_id)
+                    )
+                    : savedItem.source_doc_id != null
                         ? sourceMovements.find(
-                            (movement) =>
-                                String(movement.id) ===
-                                String(savedItem.source_movement_id)
+                            movement => String(movement.id) === String(savedItem.source_movement_id)
                         )
                         : catalog.find(
-                            (product) =>
-                                String(product.product_id) ===
-                                String(savedItem.service_id)
+                            product => String(product.product_id) === String(savedItem.service_id)
                         );
 
                 if (!original) {
@@ -1413,8 +1434,7 @@ export function FormNewInvoice({ InfoParams, reloadFun, process_instance_id, cli
                         block.docInfo?.id != null
                             ? String(block.docInfo.id)
                             : null,
-                    source_movement_id:
-                        item.id != null ? String(item.id) : null,
+                    source_movement_id: block.docInfo?.id != null && item.id != null ? String(item.id) : null,
                     service_id: item.service_id ?? item.product_id,
                     units: Number(item.units),
                     unit_value: Number(item.unit_value),

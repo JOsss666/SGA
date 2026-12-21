@@ -831,9 +831,38 @@ export function FormNewFacturationOrder({
         }
     };
 
-    const updateClientOrder = async () => {
+    const handleUpdate = async () => {
+        if (!editDocId || !itemBlocks.length) {
+            addNotification?.({
+                type: "error",
+                title: "Faltan datos",
+                description: "La orden debe conservar al menos un ítem.",
+            });
+            return;
+        }
+
+        const items = itemBlocks.flatMap(block =>
+            block.items.map(item => ({
+                id: item.id,
+                source_doc_id: block.docInfo.id,
+                source_movement_id: item.source_movement_id,
+                units: Number(item.units),
+                unit_value: Number(item.unit_value),
+                description: item.facturation_description ?? item.description ?? "",
+            }))
+        );
+
+        if (!items.length) {
+            addNotification?.({
+                type: "error",
+                title: "Faltan ítems",
+                description: "La orden debe conservar al menos un ítem.",
+            });
+            return;
+        }
+
+        setCreating(true);
         setDisabled(true);
-        setLoading(true);
 
         try {
             const response = await postInfo("/documents/edit", {
@@ -841,33 +870,23 @@ export function FormNewFacturationOrder({
                 user_id: userInfo.user_id,
                 doc_id: editDocId,
                 changes: {
-                    description,
-                    attached: normalizeAttached(attached),
-                    items: productsServices.map((item) => ({
-                        id: item.movementId ?? null,
-                        service_id: item.product_id ?? item.id,
-                        units: Number(item.units),
-                        unit_value: Number(item.unit_value),
-                        description: item.description ?? "",
-                    })),
+                    description: info.description ?? "",
+                    source_doc_ids: itemBlocks.map(block => String(block.docInfo.id)),
+                    items,
                 },
             });
 
             if (response?.status !== "OK") {
-                throw new Error(
-                    response?.message ??
-                    "El servidor no confirmó la actualización."
-                );
+                throw new Error(response?.message || "No se pudo actualizar la orden.");
             }
 
-            addNotification({
+            addNotification?.({
                 type: "aproved",
-                title: "Orden actualizada",
-                description: `La orden de cliente #${editDocId} se actualizó correctamente.`,
+                title: "Orden de facturación actualizada",
+                description: "Se guardaron los cambios.",
             });
 
             window.dispatchEvent(new Event("sga:documents-updated"));
-
             popOutAlert();
             reloadFun?.();
         } catch (error) {
@@ -875,14 +894,14 @@ export function FormNewFacturationOrder({
                 popOutAlert();
             }
 
-            addNotification({
+            addNotification?.({
                 type: "error",
-                title: "No se pudo actualizar la orden",
-                description: error?.message ?? "Intenta nuevamente.",
+                title: "No se pudo actualizar la orden de facturación",
+                description: error?.message || "Intenta nuevamente.",
             });
         } finally {
+            setCreating(false);
             setDisabled(false);
-            setLoading(false);
         }
     };
     useEffect(() => {
