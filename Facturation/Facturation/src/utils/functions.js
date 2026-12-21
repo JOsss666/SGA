@@ -1,7 +1,7 @@
 import { printTemplate, printCreatedDocument, clientOrderTemplate } from '../printing/index.js';
 import { sellInvoiceData } from '../printing/sellInvoice.js';
 import { cashReceiptData, clientOrderData } from '../printing/documentData.js';
-import { resolveClientOrderConcept } from '../printing/clientOrderConcept.js';
+import { resolveDocumentConcept } from '../printing/clientOrderConcept.js';
 
 import { urlSer } from "../App";
 import Papa from 'papaparse';
@@ -1053,12 +1053,30 @@ export function getTextFromValue(value,list) {
 
 export { printTemplate, printCreatedDocument };
 
-export function printCashRecipt(info, appInfo, barCode) {
-    return printTemplate('cashReceipt', cashReceiptData(info, appInfo, barCode));
+export async function printCashRecipt(info, appInfo, barCode) {
+    const conceptName = Object.hasOwn(info, 'concept_name')
+        ? info.concept_name : await getDocumentPrintConcept(info, appInfo.company_id);
+    const process = info.instance_id && !Object.hasOwn(info, 'processCode')
+        ? await getDocumentPrintProcess(info.instance_id, appInfo.company_id).catch(() => null) : null;
+    return printTemplate('cashReceipt', cashReceiptData({
+        ...info, concept_name: conceptName, processCode: info.processCode ?? process?.code,
+        instanceOwnSerial: info.instanceOwnSerial ?? process?.serial
+    }, appInfo, barCode));
+}
+
+export function getDocumentPrintConcept(info, companyId) {
+    return resolveDocumentConcept(info, companyId, postInfo);
+}
+
+export async function getDocumentPrintProcess(instanceId, companyId) {
+    if (instanceId == null || instanceId === '') return null;
+    const response = await postInfo('/process/getProcessInstances', { company_id: companyId, id: instanceId });
+    const instance = response?.[0] ? response[1]?.[0] : null;
+    return instance ? { code: instance.process_code, serial: instance.ownSerial } : null;
 }
 
 export function getClientOrderConcept(info, companyId) {
-    return resolveClientOrderConcept(info, companyId, postInfo);
+    return getDocumentPrintConcept(info, companyId);
 }
 
 export async function printClientOrder(info, appInfo, barCode) {
@@ -1067,8 +1085,21 @@ export async function printClientOrder(info, appInfo, barCode) {
     return printTemplate(clientOrderTemplate, clientOrderData({ ...info, concept_name: conceptName }, appInfo, barCode));
 }
 
-export function printSellInvoice(info, appInfo, barCode) {
-    return printTemplate('sellInvoice', sellInvoiceData(info, appInfo, barCode));
+export async function printSellInvoice(info, appInfo, barCode) {
+    const doc = info.docInfo;
+    const instanceId = doc.instance_id?.id ?? doc.instance_id;
+    const conceptName = Object.hasOwn(doc, 'concept_name')
+        ? doc.concept_name : await getDocumentPrintConcept(doc, appInfo.company_id);
+    const process = instanceId && !Object.hasOwn(doc, 'processCode')
+        ? await getDocumentPrintProcess(instanceId, appInfo.company_id).catch(() => null) : null;
+    return printTemplate('sellInvoice', sellInvoiceData({
+        ...info,
+        docInfo: {
+            ...doc, concept_name: conceptName, instance_id: instanceId,
+            processCode: doc.processCode ?? process?.code,
+            instanceOwnSerial: doc.instanceOwnSerial ?? doc.instance_id?.ownSerial ?? process?.serial
+        }
+    }, appInfo, barCode));
 }
 
 export async function scanDevices() {

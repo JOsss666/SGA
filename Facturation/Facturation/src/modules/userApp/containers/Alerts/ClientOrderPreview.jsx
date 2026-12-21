@@ -12,7 +12,7 @@ import { PrintTemplatePreview } from '../../components/printTemplatePreview';
 
 function ClientOrderLoading({ label }) {
     return (
-        <div className="clientOrderLoading" role="status" aria-label={label}>
+        <div className="documentLoading" role="status" aria-label={label}>
             <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
         </div>
     );

@@ -6,13 +6,13 @@ export function companyPrintLogo(company) {
 }
 
 export function cashReceiptData(info, appInfo, showBarcode) {
-    const { company_key, legal_name, time_zone } = appInfo;
-    const { doc_id, doc_type, ownSerial, instance_id, instanceOwnSerial,
-        thirdParty_name, description, total, paymentMethod, concept, created_at, business_time_zone } = info;
+    const { company_key, legal_name, company_mail, phone, time_zone } = appInfo;
+    const { doc_id, doc_type, ownSerial, instance_id, instanceOwnSerial, processCode,
+        thirdParty_name, description, total, paymentMethod, concept, concept_name, created_at, business_time_zone } = info;
     return {
-        company: { company_key, legal_name, logo: companyPrintLogo(appInfo), time_zone },
-        receipt: { doc_id, doc_type, ownSerial, instance_id, instanceOwnSerial,
-            thirdParty_name, description, total, concept, created_at, business_time_zone,
+        company: { company_key, legal_name, company_mail, phone, logo: companyPrintLogo(appInfo), time_zone },
+        receipt: { doc_id, doc_type, ownSerial, instance_id, instanceOwnSerial, processCode,
+            thirdParty_name, description, total, concept, concept_name, created_at, business_time_zone,
             paymentMethod: paymentMethod.map(({ name, value }) => ({ name, value })) },
         showBarcode: Boolean(showBarcode)
     };

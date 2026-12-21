@@ -24,14 +24,19 @@ test('Recibo sin orden, con datos escapados y QR', async () => {
     assert.doesNotMatch(html, /undefined|<script>|<svg/);
 });
 
-test('Orden con segundo QR y CODE128', async () => {
+test('Recibo con QR de proceso antes del documento y CODE128 opcional', async () => {
     const data = structuredClone(job.data);
     data.receipt.instance_id = 22;
+    data.receipt.processCode = 'COBRO';
+    data.receipt.instanceOwnSerial = 17;
     data.showBarcode = true;
     const html = await renderTemplate({ ...job, data });
     assert.equal(html.match(/data:image\/png/g).length, 2);
     assert.match(html, /<svg[^>]+><rect/);
-    assert.match(html, /Orden de trabajo #22/);
+    assert.match(html, /COBRO #17/);
+    assert.ok(html.indexOf('COBRO #17') < html.indexOf('Recibo de caja #5'));
+    assert.ok(html.indexOf('Recibo de caja #5') < html.indexOf('<svg'));
+    assert.match(html, /<div class="caption">Escanea este QR/);
 });
 
 test('Reimpresión conserva la fecha comercial y el logo de la empresa', async () => {
@@ -40,12 +45,28 @@ test('Reimpresión conserva la fecha comercial y el logo de la empresa', async (
     data.company.logo = 'https://example.com/logo.png';
     data.receipt.created_at = '2026-12-22T04:30:00Z';
     const html = await renderTemplate({ ...job, data });
-    assert.match(html, /Fecha del documento/);
-    const expectedDate = new Intl.DateTimeFormat('es-CO', {
-        dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Bogota'
-    }).format(new Date(data.receipt.created_at));
-    assert.ok(html.includes(expectedDate));
+    assert.match(html, /<span>21-Dic-2026<\/span><span>11:30pm<\/span>/);
     assert.match(html, /src="https:\/\/example.com\/logo.png"/);
+});
+
+test('El recibo usa la jerarquía visual de la orden y el concepto del documento', async () => {
+    const data = structuredClone(job.data);
+    data.company.company_mail = 'correo@example.com';
+    data.company.phone = '123456';
+    data.receipt.concept_name = 'Ingreso de caja';
+    const html = await renderTemplate({ ...job, data });
+    assert.match(html, /body:has\(\.receipt\)\{[^}]*width:72mm;[^}]*padding:0 2mm/);
+    assert.match(html, /\.receipt\{[^}]*max-width:68mm;[^}]*font:400 /);
+    assert.match(html, /\.receipt \.title\{text-align:left/);
+    assert.match(html, /\.receipt \.title b\{font-size:18px;font-weight:800/);
+    assert.match(html, /<div class="title"><b>RECIBO DE CAJA #5<\/b><\/div>/);
+    assert.match(html, /Concepto: Ingreso de caja[\s\S]*Tercero: Cliente/);
+    assert.match(html, /<th><b>Método de pago<\/b><\/th><th><b>Valor<\/b><\/th>/);
+    assert.match(html, /white-space:nowrap;overflow:hidden;text-overflow:ellipsis/);
+    assert.match(html, /<div class="notes"><b>Observaciones:<\/b> &lt;script&gt;/);
+    assert.match(html, /correo@example.com/);
+    assert.match(html, /Tel: 123456/);
+    assert.match(html, /<b>SGA 360<\/b>/);
 });
 
 test('Rechaza plantillas desconocidas y datos incompletos', async () => {

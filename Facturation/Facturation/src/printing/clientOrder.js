@@ -1,4 +1,4 @@
-import { text, amount, qr, barcode } from './helpers.js';
+import { text, amount, qr, barcode, ticketDate } from './helpers.js';
 import { companyPrintLogo } from './documentData.js';
 
 const frog = 'https://cdnmain.sga360.co/static/ChatGPT_Image_7_sept_2025_16_39_37_pc79hk.webp';
@@ -41,17 +41,6 @@ body:has(.co-ticket){box-sizing:border-box;width:72mm;max-width:100%;margin:0 au
 .co-ticket footer b{display:block;font-size:18px}
 `;
 
-function timestamp(value, timeZone) {
-    const d = value ? new Date(value) : new Date();
-    if (!Number.isFinite(d.getTime())) throw new Error('Fecha de orden inválida');
-    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
-        ...(timeZone ? { timeZone } : {}), day:'2-digit',month:'numeric',year:'numeric',
-        hour:'numeric',minute:'2-digit',hour12:true
-    }).formatToParts(d).map(p => [p.type,p.value]));
-    const month = 'Ene Feb Mar Abr May Jun Jul Ago Sep Oct Nov Dic'.split(' ')[parts.month-1];
-    return `<span>${parts.day}-${month}-${parts.year}</span><span>${parts.hour}:${parts.minute}${parts.dayPeriod.toLowerCase()}</span>`;
-}
-
 export async function clientOrder({ company, order, showBarcode, placeholder = false }, version) {
     if (!company?.company_key || !order?.doc_id || !Array.isArray(order.services))
         throw new Error('Orden de cliente incompleta');
@@ -60,7 +49,7 @@ export async function clientOrder({ company, order, showBarcode, placeholder = f
     const concept = order.concept_name || '—';
     const link = (type,id) => qr(`https://facturation.sga360.co/preview/${type}/${encodeURIComponent(company.company_key)}/${encodeURIComponent(id)}`);
     const hasProcess = order.instance_id != null && order.instance_id !== '';
-    const date = timestamp(order.created_at, order.business_time_zone ?? company.time_zone);
+    const date = ticketDate(order.created_at, order.business_time_zone ?? company.time_zone);
     const logoSource = companyPrintLogo(company);
     const logo = logoSource
         ? `<img class="logo" src="${text(logoSource)}" alt="Logo de empresa">`

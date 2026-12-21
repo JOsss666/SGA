@@ -5,7 +5,7 @@ import { SellInvoiceDesign } from "../SellInvoiceDesing";
 import { PreviewDocument } from "../../Preview/PreviewDocument";
 import { AccountPannel } from "./AccountPannel";
 import { InvoiceVisualRepresentation } from "./InvoiceVisualRepresentation";
-import { CashReceiptDesign } from "../CashReceiptDesign";
+import { CashReciptDesign } from "../CashReciptDesign";
 import { CashReceiptRepresentation } from "./CashReceiptRepresentation";
 import { AccountingAdjustmentDesign } from "../AccountingAdjustmentDesign";
 import { PurchaseInvoiceDesign } from "../PurchaseInvoiceDesign";
@@ -22,7 +22,7 @@ export function DocumentRender({ id, docType }) {
             case "Client Order":
                 return <ClientOrderPreview doc_id={id} />;
             case "Cash Recipt":
-                return <CashReceiptDesign id={id} />;
+                return <CashReciptDesign doc_id={id} />;
             case "Accounting Adjustment":
                 return <AccountingAdjustmentDesign id={id} />;
             case "Purchase Invoice":
