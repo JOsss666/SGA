@@ -10,6 +10,14 @@ import { clientOrderData } from '../../../../printing/documentData.js';
 import { clientOrderTemplate } from '../../../../printing/index.js';
 import { PrintTemplatePreview } from '../../components/printTemplatePreview';
 
+function ClientOrderLoading({ label }) {
+    return (
+        <div className="clientOrderLoading" role="status" aria-label={label}>
+            <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
+        </div>
+    );
+}
+
 export function ClientOrderPreview({doc_id}){
 
     // requirements
@@ -184,12 +192,12 @@ export function ClientOrderPreview({doc_id}){
     const previewReady = docInfo.id != null && previewState?.id === docInfo.id && !previewState?.error;
     const retryPreview = () => { setPreviewState(null); setDocInfo(previous => ({ ...previous })); };
 
-    if(loading && doc_id)return <div className="ClientOrderPreview_loading" role="status">Cargando orden de cliente…</div>;
+    if(loading && doc_id)return <ClientOrderLoading label="Cargando orden de cliente" />;
     if(stage == 0)return(
         doc_id ? <div className="ClientOrderPreview_loading" role="alert">{loadError || 'No fue posible abrir la orden de cliente.'}</div> :
         <div className="SelectCashRecipt">
             <BoldTitle text={'Seleccione orden de cliente a imprimir'} />
-            {loading && <p role="status">Cargando órdenes…</p>}
+            {loading && <ClientOrderLoading label="Cargando órdenes" />}
             <SearchinList title={'Proceso adjunto'} placeHolder={'(Opcional)'} action={handleSelectinstance} list={instances} disabled={disabled}/>
             <SearchinList title={'Orden de cliente'} placeHolder={'Seleccione la orden de cliente a imprimir'} action={handleSelectDoc} list={clientOrders} disabled={disabled}/>
         </div>
