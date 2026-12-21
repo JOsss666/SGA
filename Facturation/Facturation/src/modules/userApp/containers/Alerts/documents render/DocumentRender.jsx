@@ -5,7 +5,6 @@ import { SellInvoiceDesign } from "../SellInvoiceDesing";
 import { PreviewDocument } from "../../Preview/PreviewDocument";
 import { AccountPannel } from "./AccountPannel";
 import { InvoiceVisualRepresentation } from "./InvoiceVisualRepresentation";
-import { ClientOrderDesign } from "../ClientOrderDesign";
 import { CashReceiptDesign } from "../CashReceiptDesign";
 import { CashReceiptRepresentation } from "./CashReceiptRepresentation";
 import { AccountingAdjustmentDesign } from "../AccountingAdjustmentDesign";
@@ -21,7 +20,7 @@ export function DocumentRender({ id, docType }) {
     const renderDocumentDesign = () => {
         switch (docType) {
             case "Client Order":
-                return <ClientOrderDesign id={id} />;
+                return <ClientOrderPreview doc_id={id} />;
             case "Cash Recipt":
                 return <CashReceiptDesign id={id} />;
             case "Accounting Adjustment":

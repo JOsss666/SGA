@@ -1,4 +1,5 @@
 import { text, amount, qr, barcode } from './helpers.js';
+import { companyPrintLogo } from './documentData.js';
 
 export async function cashReceipt({ company, receipt, showBarcode, logo }) {
     if (!company?.company_key || !receipt?.doc_id || !Array.isArray(receipt.paymentMethod))
@@ -8,13 +9,21 @@ export async function cashReceipt({ company, receipt, showBarcode, logo }) {
     const hasProcess = processId != null && processId !== '';
     const payments = receipt.paymentMethod.map(p =>
         `<tr><td>${text(p.name)}</td><td>${amount(p.value)}</td></tr>`).join('');
-    const image = logo && /^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(logo)
-        ? `<img alt="Logo" style="max-width:36mm" src="${text(logo)}">` : '';
+    const logoSource = companyPrintLogo({ logo }) || companyPrintLogo(company);
+    const image = logoSource
+        ? `<img class="logo" alt="Logo de empresa" src="${text(logoSource)}">` : '';
+    const date = receipt.created_at ? new Date(receipt.created_at) : new Date();
+    const timeZone = receipt.business_time_zone ?? company.time_zone;
+    const dateLabel = Number.isFinite(date.getTime())
+        ? new Intl.DateTimeFormat('es-CO', {
+            dateStyle: 'medium', timeStyle: 'short', ...(timeZone ? { timeZone } : {})
+        }).format(date) : '';
 
     return `<article class="receipt">
         <style>
             .receipt { font:12px sans-serif; width:68mm; overflow-wrap:anywhere; }
             .receipt header, .receipt footer { text-align:center; }
+            .receipt .logo { display:block; width:100%; height:19mm; object-fit:contain; margin:1mm auto 2mm; }
             .receipt h1 { font-size:16px; margin:2mm 0; }
             .receipt table { width:100%; border-block:1px dashed; padding:2mm 0; }
             .receipt td:last-child { text-align:right; white-space:nowrap; }
@@ -26,7 +35,7 @@ export async function cashReceipt({ company, receipt, showBarcode, logo }) {
         </header>
         <p>Concepto: ${text(receipt.concept ?? 'Servicio de impresión digital')}</p>
         <p>Tercero: ${text(receipt.thirdParty_name)}</p>
-        <p>Fecha de generación: ${new Date().toLocaleString('es-CO')}</p>
+        <p>${receipt.created_at ? 'Fecha del documento' : 'Fecha de generación'}: ${text(dateLabel)}</p>
         <table><tbody>${payments}</tbody>
             <tfoot><tr><td>TOTAL</td><td><strong>${amount(receipt.total)}</strong></td></tr></tfoot>
         </table>

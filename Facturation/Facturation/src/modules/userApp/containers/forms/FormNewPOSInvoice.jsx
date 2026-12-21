@@ -14,7 +14,7 @@ import './FormNewCashRecipt.css'
 import './FormNewPOSInvoice.css'
 import { FileInput } from "../../components/FileInput";
 import { LoadingSpace } from "../LoadingSpace";
-import { getNumberingRangesElectronicInvoices, moneyFormat, newElectronicInvoide, postInfo, printCashRecipt, printSellInvoice } from "../../../../utils/functions";
+import { getNumberingRangesElectronicInvoices, moneyFormat, newElectronicInvoide, postInfo, printCashRecipt, printSellInvoice, printCreatedDocument } from "../../../../utils/functions";
 import { NewElementSelect } from "../../components/NewElementSelect";
 import { FormNewThirdParties } from "./FormNewThirdParties";
 import { ProcessStatusAlert } from "../Alerts/ProcessStatusAlert";
@@ -1332,7 +1332,7 @@ const handleEditItemDetail = (blockIndex, itemIndex, key, value) => {
 
             // Printintg Document Control
             if(isElectron){
-                await printPhisicalInvoice(res, e_info);
+                await printCreatedDocument(() => printPhisicalInvoice(res, e_info), addNotification);
             }
 
 

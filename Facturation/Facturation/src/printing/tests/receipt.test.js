@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { renderTemplate, printTemplate } from '../index.js';
+import { renderTemplate, printTemplate, printCreatedDocument } from '../index.js';
 
 const job = {
     template: 'cashReceipt',
@@ -34,6 +34,20 @@ test('Orden con segundo QR y CODE128', async () => {
     assert.match(html, /Orden de trabajo #22/);
 });
 
+test('Reimpresión conserva la fecha comercial y el logo de la empresa', async () => {
+    const data = structuredClone(job.data);
+    data.company.time_zone = 'America/Bogota';
+    data.company.logo = 'https://example.com/logo.png';
+    data.receipt.created_at = '2026-12-22T04:30:00Z';
+    const html = await renderTemplate({ ...job, data });
+    assert.match(html, /Fecha del documento/);
+    const expectedDate = new Intl.DateTimeFormat('es-CO', {
+        dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Bogota'
+    }).format(new Date(data.receipt.created_at));
+    assert.ok(html.includes(expectedDate));
+    assert.match(html, /src="https:\/\/example.com\/logo.png"/);
+});
+
 test('Rechaza plantillas desconocidas y datos incompletos', async () => {
     await assert.rejects(renderTemplate({ ...job, template: '../archivo' }), /desconocida/);
     await assert.rejects(renderTemplate({ ...job, data: {} }), /Faltan/);
@@ -64,4 +78,18 @@ test('Facturación entrega HTML a Electron y no duplica trabajos', async t => {
     assert.equal(sent.length, 1);
     assert.equal(sent[0][0], 'print-receipt');
     assert.match(sent[0][1], /Empresa &amp; Co/);
+});
+
+test('Un fallo de impresión no interrumpe el flujo de un documento creado', async () => {
+    const notices = [];
+    let attempts = 0;
+    const printed = await printCreatedDocument(async () => {
+        attempts++;
+        throw new Error('No hay impresora POS disponible');
+    }, notice => notices.push(notice));
+    assert.equal(printed, false);
+    assert.equal(attempts, 1);
+    assert.equal(notices.length, 1);
+    assert.match(notices[0].description, /El documento se creó/);
+    assert.equal(await printCreatedDocument(async () => {}, () => assert.fail()), true);
 });

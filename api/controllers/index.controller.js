@@ -1854,9 +1854,21 @@ controller.getTransactions = (req,res)=>{
             res.end(JSON.stringify({error:'ID de transacción inválido.'}));
             return;
         }
+        if (info.doc_id != null && !positiveSerial(info.doc_id)) {
+            res.writeHead(400, {'Content-Type':'application/json'});
+            res.end(JSON.stringify({error:'ID de documento inválido.'}));
+            return;
+        }
         const values = [info.company_id];
-        const idFilter = info.id == null ? '' : 'AND "Ecosystem".transactions.id = $2';
-        if (info.id != null) values.push(positiveSerial(info.id));
+        const filters = [];
+        if (info.id != null) {
+            values.push(positiveSerial(info.id));
+            filters.push(`AND "Ecosystem".transactions.id = $${values.length}`);
+        }
+        if (info.doc_id != null) {
+            values.push(positiveSerial(info.doc_id));
+            filters.push(`AND "Ecosystem".transactions.doc_id = $${values.length}`);
+        }
         let sentence = `
             SELECT
                 "Ecosystem".transactions.*,
@@ -1883,6 +1895,7 @@ controller.getTransactions = (req,res)=>{
                 "Ecosystem".concepts
             ON
                 "Ecosystem".transactions.concept_id = "Ecosystem".concepts.id
+                AND "Ecosystem".transactions.company_id = "Ecosystem".concepts.company_id
             LEFT JOIN
                 "Ecosystem".thirdparties
             ON
@@ -1897,7 +1910,7 @@ controller.getTransactions = (req,res)=>{
                 "Ecosystem".transactions."costCenter_id" = "Ecosystem"."costCenters".id
             WHERE
                 "Ecosystem".transactions.company_id = $1
-                ${idFilter}
+                ${filters.join('\n')}
             ORDER BY "Ecosystem".transactions.created_at DESC;
         `;
         let consulta = await useDataBase(sentence,values,1);

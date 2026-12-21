@@ -1,15 +1,13 @@
 import { useEffect, useState, useMemo } from 'react';
-import { isElectron, urlSer } from '../../../../App';
+import { isElectron } from '../../../../App';
 import { useAppInfo } from '../../../../context/context';
-import './CashReciptDesign.css'
-import { QRCodeSVG } from 'qrcode.react';
+import './CashReciptDesign.css';
 import { BoldTitle } from '../../components/BoldTitle';
-import { moneyFormat, postInfo } from '../../../../utils/functions';
+import { postInfo, printCashRecipt } from '../../../../utils/functions';
 import { SearchinList } from '../../components/SearchInList';
 import { ButtonMenu } from '../../components/ButtonMenu';
-import { printCashRecipt } from '../../../../utils/functions';
-import JsBarcode from 'jsbarcode';
-import { useRef } from 'react';
+import { cashReceiptData } from '../../../../printing/documentData.js';
+import { PrintTemplatePreview } from '../../components/printTemplatePreview';
 
 export function CashReciptDesign(){
 
@@ -27,16 +25,15 @@ export function CashReciptDesign(){
     const [thirdPartyInfo,setThirdPartyInfo] = useState({});
 
     // Control
-    const barcodeRef = useRef();
+    const [previewState,setPreviewState] = useState(null);
     const [stage,setStage] = useState(0);
     const [loading,setLoading] = useState(false);
     const [disabled,setDisabled] = useState(false);
-    const [barcodeBase64, setBarcodeBase64] = useState(null);
 
 
     // Getters of info
 
-    const getInstances = async(allowedInstances,allowedTypes)=>{
+    const getInstances = async()=>{
         let res = await postInfo('/process/getProcessInstances',{
             company_id:appInfo.company_id,
             status:['active']
@@ -77,7 +74,7 @@ export function CashReciptDesign(){
                 })
             });
             if(C.length == 1){
-                handleSelectDoc(C[0])
+                handleSelectDoc(C[0].value)
             }
             setCashRecipts(C)
         }else(
@@ -85,33 +82,6 @@ export function CashReciptDesign(){
         )
         setLoading(false)
         setDisabled(false)
-    }
-
-    const getAttachedTransactions = async()=>{
-        setLoading(true);
-        let res = await postInfo('/facturation/getTransactionsOfCashRecord',{
-            company_id:appInfo.company_id,
-            doc_id:docInfo.id
-        })
-        console.log(res);
-        if(res[0]){
-            let C = [];
-            res[1].forEach(element => {
-                C.push({
-                    name:element.payment_name,
-                    value:element.total
-                })
-            });
-            setPaymentMethods(C);
-        }
-        setLoading(false);
-    }
-
-    const getThirdParties = async()=>{
-            let res = await postInfo('/getThirdParties',{company_id:appInfo.company_id, id:docInfo.thirdParty_id});
-            if(res[0]){
-                setThirdPartyInfo(res[1][0]);
-            }
     }
 
     // Functions
@@ -126,6 +96,7 @@ export function CashReciptDesign(){
     const handleSelectDoc = (element)=>{
         console.log(element)
         if(element.id == undefined) return;
+        setPreviewState(null);
         setDocInfo(element);
         setInstaceId(element.instance_id)
         setInstanceOwnSerial(element.instanceOwnSerial)
@@ -134,49 +105,52 @@ export function CashReciptDesign(){
 
     useEffect(()=>{
         console.log(instance_id)
-        if(instance_id == undefined && instance_id != '') return;
+        if(stage === 1 || instance_id == null || instance_id === '') return;
         getAttachedDocuments();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     },[instance_id])
 
     useEffect(()=>{
         getInstances();
         getAttachedDocuments();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     },[])
 
 
-    useEffect(()=>{
-        console.log(docInfo)
-        if(docInfo.id == undefined) return;
-        getAttachedTransactions();
-        getThirdParties()
-    },[docInfo])
-
     useEffect(() => {
-        if (!instance_id) return;
-        if (stage !== 1) return;
-        if (!barcodeRef.current) return;
-
-        // Limpia SVG anterior
-        barcodeRef.current.innerHTML = '';
-
-        JsBarcode(barcodeRef.current, `1026n${instance_id}`, {
-            format: "CODE128",
-            width: 2,
-            height: 60,
-            displayValue: false,
-            margin: 0
+        if (docInfo.id == null) return;
+        let active = true;
+        Promise.all([
+            postInfo('/facturation/getTransactionsOfCashRecord', { company_id: appInfo.company_id, doc_id: docInfo.id }),
+            docInfo.thirdParty_id == null ? Promise.resolve([true, []])
+                : postInfo('/getThirdParties', { company_id: appInfo.company_id, id: docInfo.thirdParty_id })
+        ]).then(([transactions, thirdParties]) => {
+            if (!active) return;
+            if (!transactions?.[0] || !thirdParties?.[0]) throw new Error('No se pudieron cargar los datos del recibo.');
+            setPaymentMethods((transactions[1] ?? []).map(element => ({ name: element.payment_name, value: element.total })));
+            setThirdPartyInfo(thirdParties[1]?.[0] ?? {});
+            setPreviewState({ id: docInfo.id });
+        }).catch(error => {
+            if (active) setPreviewState({ id: docInfo.id, error: error.message || 'No se pudo cargar el recibo.' });
         });
+        return () => { active = false; };
+    }, [docInfo, appInfo.company_id]);
 
-    }, [instance_id, stage]);
+    const receiptInfo = useMemo(() => ({
+        doc_id: docInfo.id, created_at: docInfo.created_at, business_time_zone: docInfo.business_time_zone,
+        doc_type: docInfo.document_type, instance_id, instanceOwnSerial,
+        thirdParty_name: thirdPartyInfo?.names ?? docInfo.thirdParty_name,
+        description: docInfo.description, ownSerial: docInfo.ownSerial, total, paymentMethod: paymentMethods
+    }), [docInfo, instance_id, instanceOwnSerial, thirdPartyInfo, total, paymentMethods]);
+    const previewData = useMemo(() => cashReceiptData(receiptInfo, appInfo, false), [receiptInfo, appInfo]);
+    const previewReady = docInfo.id != null && previewState?.id === docInfo.id && !previewState?.error;
 
-
-    const qrUrl = `https://facturation.sga360.co/preview/Document/${appInfo.company_key}/${docInfo.id}`;
-    const qrUrlProcess = `https://facturation.sga360.co/preview/Process/${appInfo.company_key}/${instance_id}`;
     if(stage == 0)return(
         <div className="SelectCashRecipt">
-            <BoldTitle text={'Seleccione recibo a imprimir'} />  
-            <SearchinList title={'Proceso adjunto'} placeHolder={'(Opcional)'} action={handleSelectinstance} list={instances}/>
-            <SearchinList title={'Recibo de caja'} placeHolder={'Seleccione el recibo de caja a imprimir'} action={handleSelectDoc} list={cashRecipts}/>
+            <BoldTitle text={'Seleccione recibo a imprimir'} />
+            {loading && <p role="status">Cargando recibos…</p>}
+            <SearchinList title={'Proceso adjunto'} placeHolder={'(Opcional)'} action={handleSelectinstance} list={instances} disabled={disabled}/>
+            <SearchinList title={'Recibo de caja'} placeHolder={'Seleccione el recibo de caja a imprimir'} action={handleSelectDoc} list={cashRecipts} disabled={disabled}/>
         </div>
     )
     if(stage == 1)return(
@@ -186,203 +160,17 @@ export function CashReciptDesign(){
         }}><i className="fa-solid fa-arrow-left"/>Volver</span>
         <div className="CashReciptDesign_suitElectronOptions">
             {isElectron && (
-                <ButtonMenu title={"Imprimir"} noRotate={true} onClick={async()=>{
-                    await printCashRecipt({
-                        // FormInfo
-                        doc_id:docInfo.id,
-                        doc_type:docInfo.document_type,
-                        instance_id,
-                        thirdParty_name:thirdPartyInfo.names,
-                        description:docInfo.description,
-                        ownSerial:docInfo.ownSerial,
-                        total,
-                        paymentMethod:paymentMethods,
-                        instanceOwnSerial
-                    },appInfo,true)
-                    await printCashRecipt({
-                        // FormInfo
-                        doc_id:docInfo.id,
-                        doc_type:docInfo.document_type,
-                        instance_id,
-                        instanceOwnSerial,
-                        thirdParty_name:thirdPartyInfo.names,
-                        description:docInfo.description,
-                        ownSerial:docInfo.ownSerial,
-                        total,
-                        paymentMethod:paymentMethods,
-                        instanceOwnSerial
-                    },appInfo,false)
-                }} children={
-                    <i className="fa-solid fa-print"/>
-                }/>
+                <ButtonMenu title="Imprimir" noRotate disabled={!previewReady} onClick={async () => {
+                    await printCashRecipt(receiptInfo, appInfo, true);
+                    await printCashRecipt(receiptInfo, appInfo, false);
+                }}><i className="fa-solid fa-print"/></ButtonMenu>
             )}
-            <ButtonMenu title={"Compartir"} noRotate={true} children={
-                <i className="fa-solid fa-arrow-up-from-bracket"/>
-            }/>
-            <ButtonMenu title={"Descargar"} noRotate={true} children={
-                <i className="fa-solid fa-download"/>
-            }/>
+            <ButtonMenu title="Compartir" noRotate><i className="fa-solid fa-arrow-up-from-bracket"/></ButtonMenu>
+            <ButtonMenu title="Descargar" noRotate><i className="fa-solid fa-download"/></ButtonMenu>
         </div>
-        <div className="CashReciptDesign" style={{
-            width:"72mm",
-            display:"flex",
-            flexDirection:'column',
-            boxSizing: "border-box",
-            padding:"2mm",
-            fontFamily:"sans-serif"
-        }}>
-            <div style={{ 
-                display: "flex", 
-                justifyContent: "center", 
-                marginBottom: "4mm",
-                padding: "2mm"
-            }}>
-                <QRCodeSVG 
-                    value={qrUrl} 
-                    size={128} // Tamaño en píxeles para el renderizado
-                    level={"M"} // Nivel de corrección de errores (M es ideal para térmicas)
-                    includeMargin={false}
-                    imageSettings={{
-                        src: "", // Puedes poner un logo aquí, pero en térmicas no se recomienda
-                        excavate: true,
-                    }}
-                />
-            </div>
-            <h1 style={{fontSize:"16px"}}>{appInfo.legal_name}</h1>
-            <h3 style={{
-                fontSize:"14px",
-                fontFamily:"monospace"
-            }}>Recibo de caja #{docInfo.ownSerial}</h3>
-            <span style={{margin:"2mm 0",width:"100%",borderBottom:"dashed .5mm #000"}}></span>
-            <span style={{fontSize:"12px"}}>Concepto: Servicio de impresión digital</span>
-            <span style={{fontSize:"12px"}}>Tercero: {thirdPartyInfo.names}</span>
-            <span style={{margin:"2mm 0",width:"100%",borderBottom:"dashed .5mm #000"}}></span>
-            <div style={{
-                display:"flex",
-                flexDirection:"column",
-                padding:"1mm",
-                gap:"1mm"
-            }}>
-                {paymentMethods.map((element,index)=>(
-                    <div key={index} style={{display:"flex",fontSize:"12px"}}>
-                        <span>{element.name}:</span>
-                        <strong style={{margin:"auto",marginRight:"0"}}>{moneyFormat(element.value)}</strong>
-                    </div>
-                ))}
-            </div>
-            <span style={{margin:"4mm 0",width:"100%",borderBottom:"dashed .5mm #000"}}></span>
-            <div style={{display:"flex",fontSize:"12px"}}>
-            <span>TOTAL:</span>
-                <strong style={{margin:"auto",marginRight:"0"}}>{moneyFormat(total)}</strong>
-            </div>
-            <span style={{marginTop:"8mm",width:"100%",borderBottom:"solid .2mm #000"}}></span>
-            <div style={{ 
-                display: "flex",
-                flexDirection:"column",
-                justifyContent: "center", 
-                marginBottom: "4mm",
-                padding: "4mm 2mm"
-            }}>
-                <QRCodeSVG 
-                    value={qrUrlProcess}
-                    size={128} // Tamaño en píxeles para el renderizado
-                    level={"M"} // Nivel de corrección de errores (M es ideal para térmicas)
-                    includeMargin={false}
-                    imageSettings={{
-                        src: "", // Puedes poner un logo aquí, pero en térmicas no se recomienda
-                        excavate: true,
-                    }}
-                    style={{
-                        margin:"2mm auto"
-                    }}
-                />
-                <h3 style={{
-                    fontSize:"14px",
-                    fontFamily:"monospace",
-                    textAlign:"center",
-                    marginTop:"2mm"
-                }}>Orden de trabajo #{instanceOwnSerial}</h3>
-            </div>
-            <div style={{ margin: "0 auto", textAlign: "center" }}>
-                <svg ref={barcodeRef} style={{
-                    width:'50mm',
-                    height:'40mm'
-                }}></svg>
-            </div>
-            <div
-                style={{
-                    width: "100%",
-                    padding: "4mm",
-                    boxSizing: "border-box",
-                    borderRadius:'4mm',
-                    outline:'solid .5mm #ddd',
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "4mm",
-                }}
-                >
-                <div
-                    style={{
-                    width: "22mm",
-                    display: "flex",
-                    alignItems: "flex-end",
-                    justifyContent: "center",
-                    }}
-                >
-                    <img
-                    src="https://cdnmain.sga360.co/static/ChatGPT_Image_7_sept_2025_16_39_37_pc79hk.webp"
-                    alt="SGA"
-                    style={{
-                        width: "100%",
-                        height: "25mm",
-                        display: "block",
-                        objectFit:'cover',
-                    }}
-                    />
-                </div>
-
-                <div
-                    style={{
-                    flex: 1,
-                    display: "flex",
-                    flexDirection: "column",
-                    justifyContent: "center",
-                    }}
-                >
-                    <span
-                    style={{
-                        fontSize: "16px",
-                        fontWeight: "bold",
-                        lineHeight: 1.1,
-                    }}
-                    >
-                    SGA 360°
-                    </span>
-
-                    <span
-                    style={{
-                        fontSize: "13px",
-                        marginTop: "1mm",
-                    }}
-                    >
-                    SGA Desarrollos.
-                    </span>
-
-                    <span
-                    style={{
-                        fontSize: "12px",
-                        marginTop: "2mm",
-                    }}
-                    >
-                    Tel: 321 4221021
-                    </span>
-
-                    <span style={{ fontSize: "12px" }}>
-                    www.sga360.co
-                    </span>
-                </div>
-                </div>
-        </div>
+        <PrintTemplatePreview template="cashReceipt" data={previewData} ready={previewReady}
+            error={previewState?.id === docInfo.id ? previewState?.error : undefined} hasBarcode={Boolean(instance_id)}
+            onRetry={() => { setPreviewState(null); setDocInfo(previous => ({ ...previous })); }} />
         </>
     )
 }

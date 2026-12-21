@@ -6,7 +6,7 @@ import { SearchinList } from "../../components/SearchInList";
 import { FormButton } from "../../components/FormButton";
 import { LoadingSpace } from "../LoadingSpace";
 import './FormNewClientOrder.css'
-import { postInfo, printClientOrder } from "../../../../utils/functions";
+import { postInfo, printClientOrder, printCreatedDocument } from "../../../../utils/functions";
 import { ProcessStatusAlert } from "../Alerts/ProcessStatusAlert";
 import { FileInput } from "../../components/FileInput";
 import { NewElementSelect } from "../../components/NewElementSelect";
@@ -347,8 +347,10 @@ export function FormNewClientOrder({params,reloadFun,canRepeatServices}){
                 services:productsServices,
                 ownSerial:res.ownSerial
             }
-            await printClientOrder(prevInfo,appInfo,true);
-            await printClientOrder(prevInfo,appInfo,false);
+            await printCreatedDocument(async () => {
+                await printClientOrder(prevInfo,appInfo,true);
+                await printClientOrder(prevInfo,appInfo,false);
+            }, addNotification);
         }
         
         if(instance_id != undefined){
