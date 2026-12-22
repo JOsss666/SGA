@@ -28,7 +28,9 @@ export function ChatAiOption({
     expanded,
     disabled = false,
     options = [],
-    onSelect
+    onSelect,
+    triggerOnly = false,
+    triggerIcon = 'fa-solid fa-ellipsis'
 }) {
     const [open, setOpen] = useState(false);
     const [path, setPath] = useState([]);
@@ -188,8 +190,8 @@ export function ChatAiOption({
     };
 
     return (
-        <div ref={rootRef} className={`ChatAiOption ${active ? 'activeChatAiOption' : ''} ${disabled ? 'disabledChatAiOption' : ''}`}>
-            <button
+        <div ref={rootRef} className={`ChatAiOption ${active ? 'activeChatAiOption' : ''} ${disabled ? 'disabledChatAiOption' : ''} ${triggerOnly ? 'triggerOnlyChatAiOption' : ''}`}>
+            {!triggerOnly && <button
                 type="button"
                 className="ChatAiOptionMain"
                 onClick={() => { if (visible) closeMenu(); action?.(); }}
@@ -200,7 +202,7 @@ export function ChatAiOption({
             >
                 {children}
                 <span className="ChatAiOptionLabel">{label}</span>
-            </button>
+            </button>}
             {hasOptions && (
                 <button
                     ref={triggerRef}
@@ -223,7 +225,7 @@ export function ChatAiOption({
                         }
                     }}
                 >
-                    <i className="fa-solid fa-ellipsis" aria-hidden="true"/>
+                    <i className={triggerIcon} aria-hidden="true"/>
                 </button>
             )}
             {visible && typeof document !== 'undefined' && createPortal(

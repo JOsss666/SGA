@@ -296,18 +296,49 @@ facturationController.getCashBoxes = (req,res)=>{
             ? `WHERE ${whereClauses.join(" AND ")}`
             : "";
 
+        // opening_time se guarda en hora local de la compañía; closing_time y updated_at en UTC.
+        // En turnos cerrados antes de registrar la hora de cierre, closing_time quedó igual a
+        // created_at: se usa updated_at como aproximación y se marca como estimada.
+        const timeZone = companyTimeZoneSql('$1');
         let sentence = `
             SELECT DISTINCT ON ("Treasury".cash_boxes.id)
                 "Treasury".cash_boxes.*,
                 "Facturation".register_shifts.id AS shift_id,
                 "Facturation".register_shifts.status AS shift_status,
-                "Facturation".register_shifts.opening_time
+                "Facturation".register_shifts.opening_time,
+                to_char("Facturation".register_shifts.opening_time, 'YYYY-MM-DD"T"HH24:MI:SS') AS opening_time_local,
+                CASE WHEN "Facturation".register_shifts.status = 'closed' THEN to_char(
+                    (CASE WHEN "Facturation".register_shifts.closing_time > "Facturation".register_shifts.created_at
+                        THEN "Facturation".register_shifts.closing_time
+                        ELSE "Facturation".register_shifts.updated_at
+                    END AT TIME ZONE 'UTC') AT TIME ZONE (${timeZone}),
+                    'YYYY-MM-DD"T"HH24:MI:SS') END AS closing_time_local,
+                COALESCE("Facturation".register_shifts.status = 'closed'
+                    AND "Facturation".register_shifts.closing_time <= "Facturation".register_shifts.created_at, false) AS closing_time_estimated,
+                ${timeZone} AS business_time_zone,
+                "Facturation".register_shifts."initialBalance",
+                "Facturation".register_shifts."expectedBalance",
+                "Facturation".register_shifts.actual_balance,
+                "Facturation".register_shifts.diference,
+                "Facturation".register_shifts."expectedBalance" - "Facturation".register_shifts."initialBalance" AS collected_value,
+                shift_user.user_name AS responsable,
+                shift_user.img AS user_img,
+                (SELECT NULLIF(COUNT(*), 0) FROM "Facturation".register_shifts history
+                    WHERE history.company_id = $1 AND history."cashBox_id" = "Treasury".cash_boxes.id) AS shift_number
             FROM 
                 "Treasury".cash_boxes
             LEFT JOIN
                 "Facturation".register_shifts
             ON
                 "Facturation".register_shifts."cashBox_id" = "Treasury".cash_boxes.id
+                AND "Facturation".register_shifts.company_id = "Treasury".cash_boxes.company_id
+            LEFT JOIN LATERAL (
+                SELECT u.user_name, u.img
+                FROM "Ecosystem".users u
+                WHERE u.user_id = "Facturation".register_shifts.user_id
+                ORDER BY (u.company_id = "Facturation".register_shifts.company_id) DESC
+                LIMIT 1
+            ) shift_user ON TRUE
             ${whereQuery}
             ORDER BY 
                 "Treasury".cash_boxes.id, 
@@ -482,6 +513,8 @@ facturationController.closeCashRegister = (req,res)=>{
                 UPDATE
                     "Facturation".register_shifts
                 SET
+                    closing_time = CASE WHEN status = 'open'
+                        THEN (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') ELSE closing_time END,
                     status = 'closed'
                 WHERE
                     company_id = $1 AND id = $2
@@ -940,53 +973,82 @@ facturationController.getMonthlySalesReport = async (req, res) => {
 };
 
 
-facturationController.getBriefcaseBills = (req,res)=>{
-    let data = '';
-    req.on('data',chunk=>{
+facturationController.getBriefcaseBills = (req, res) => {
+    let data = "";
+
+    req.on("data", (chunk) => {
         data += chunk;
-    })
-    req.on('end',async()=>{
-        let info = JSON.parse(data);
-        let sentence = `
-            SELECT
-                "Treasury".accounts_receivable.*,
-                "Ecosystem".docs_instances.instance_id,
-                "Ecosystem".docs_instances.doc_id,
-                "Process".process_instance.process_id, 
-                "Process".processes.code AS process_code
-            FROM
-                "Treasury".accounts_receivable
-            LEFT JOIN
-                "Ecosystem".docs_instances
-            ON
-                "Treasury".accounts_receivable.document_id = "Ecosystem".docs_instances.doc_id
-            LEFT JOIN
-                "Process".process_instance
-            ON
-                "Ecosystem".docs_instances.instance_id = "Process".process_instance.id
-            LEFT JOIN
-                "Process".processes
-            ON
-                "Process".process_instance.process_id = "Process".processes.id
-            WHERE
-                "Treasury".accounts_receivable.company_id = $1 
-                AND "Treasury".accounts_receivable."thirdParty_id" = $2
-                AND pending_amount > 0
-            ORDER BY "Treasury".accounts_receivable.created_at DESC
-            ;
-        `;
-        let consulta = await useDataBase(sentence,[
-            info.company_id,
-            info.thirdParty_id
-        ],1)
-        res.writeHead(200,{'Content-Type':'text/plain'})
-        res.end(JSON.stringify(consulta));
-    })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
-        res.end(JSON.stringify(err));
-    })
-}
+    });
+
+    req.on("end", async () => {
+        try {
+            const info = JSON.parse(data);
+
+            const sentence = `
+                SELECT
+                    ar.*,
+                    "Ecosystem".docs_instances.instance_id,
+                    "Ecosystem".docs_instances.doc_id,
+                    "Process".process_instance.process_id,
+                    "Process".processes.code AS process_code,
+                    COALESCE(receipt_allocation.paid_value, 0) AS receipt_paid_value,
+                    COALESCE(ar.pending_amount, 0)
+                        + COALESCE(receipt_allocation.paid_value, 0)
+                        AS editable_pending_amount
+                FROM "Treasury".accounts_receivable ar
+                LEFT JOIN "Ecosystem".docs_instances
+                  ON ar.document_id = "Ecosystem".docs_instances.doc_id
+                LEFT JOIN "Process".process_instance
+                  ON "Ecosystem".docs_instances.instance_id =
+                     "Process".process_instance.id
+                LEFT JOIN "Process".processes
+                  ON "Process".process_instance.process_id =
+                     "Process".processes.id
+                LEFT JOIN LATERAL (
+                    SELECT SUM((allocation.value->>'paid_value')::numeric) AS paid_value
+                    FROM "Ecosystem".documents receipt
+                    CROSS JOIN LATERAL jsonb_array_elements(
+                        COALESCE(
+                            receipt."specialConfig"->'portfolio_allocations',
+                            '[]'::jsonb
+                        )
+                    ) AS allocation(value)
+                    WHERE receipt.company_id = ar.company_id
+                      AND receipt.id = $3
+                      AND allocation.value->>'receivable_id' = ar.id::text
+                ) receipt_allocation ON TRUE
+                WHERE ar.company_id = $1
+                  AND ar."thirdParty_id" = $2
+                  AND (
+                      ar.pending_amount > 0
+                      OR COALESCE(receipt_allocation.paid_value, 0) > 0
+                  )
+                ORDER BY ar.created_at DESC;
+            `;
+
+            const consulta = await useDataBase(
+                sentence,
+                [
+                    info.company_id,
+                    info.thirdParty_id,
+                    info.creation_document_id ?? null,
+                ],
+                1
+            );
+
+            res.writeHead(200, { "Content-Type": "text/plain" });
+            res.end(JSON.stringify(consulta));
+        } catch (error) {
+            res.writeHead(500, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ error: error.message }));
+        }
+    });
+
+    req.on("error", (error) => {
+        res.writeHead(500, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: error.message }));
+    });
+};
 
 
 facturationController.updatePaymentDocument = (req,res)=>{

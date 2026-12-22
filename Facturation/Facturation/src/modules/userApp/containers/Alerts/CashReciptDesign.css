@@ -44,6 +44,20 @@
     background-color: var(--menuAsidecle);
 }
 
+.documentLoading{
+    display: flex;
+    justify-content: center;
+    align-self: center;
+    color: var(--sectionTitle);
+    font-size: 1.25rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .documentLoading .fa-spin {
+        animation: none;
+    }
+}
+
 @media (max-width:500px) {
     .CashReciptDesign{
         padding: 2vh 10vw !important; 

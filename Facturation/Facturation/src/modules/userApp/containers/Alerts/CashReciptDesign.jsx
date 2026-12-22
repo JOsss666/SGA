@@ -1,17 +1,15 @@
 import { useEffect, useState, useMemo } from 'react';
-import { isElectron, urlSer } from '../../../../App';
+import { isElectron } from '../../../../App';
 import { useAppInfo } from '../../../../context/context';
-import './CashReciptDesign.css'
-import { QRCodeSVG } from 'qrcode.react';
+import './CashReciptDesign.css';
 import { BoldTitle } from '../../components/BoldTitle';
-import { moneyFormat, postInfo } from '../../../../utils/functions';
+import { postInfo, printCashRecipt, getDocumentPrintConcept, getDocumentPrintProcess } from '../../../../utils/functions';
 import { SearchinList } from '../../components/SearchInList';
 import { ButtonMenu } from '../../components/ButtonMenu';
-import { printCashRecipt } from '../../../../utils/functions';
-import JsBarcode from 'jsbarcode';
-import { useRef } from 'react';
+import { cashReceiptData } from '../../../../printing/documentData.js';
+import { PrintTemplatePreview } from '../../components/printTemplatePreview';
 
-export function CashReciptDesign(){
+export function CashReciptDesign({doc_id}){
 
     // requirements
     const {appInfo} = useAppInfo();
@@ -22,21 +20,23 @@ export function CashReciptDesign(){
     const [docInfo,setDocInfo] = useState({});
     const [paymentMethods,setPaymentMethods] = useState([]);
     const total = useMemo(() => {
-        return paymentMethods.reduce((acc, el) => acc + parseFloat(el.value || 0), 0);
-    }, [paymentMethods]);
+        return paymentMethods.length
+            ? paymentMethods.reduce((acc, el) => acc + Number(el.value || 0), 0)
+            : Number(docInfo.total ?? 0);
+    }, [paymentMethods, docInfo.total]);
     const [thirdPartyInfo,setThirdPartyInfo] = useState({});
 
     // Control
-    const barcodeRef = useRef();
+    const [previewState,setPreviewState] = useState(null);
     const [stage,setStage] = useState(0);
     const [loading,setLoading] = useState(false);
+    const [loadError,setLoadError] = useState('');
     const [disabled,setDisabled] = useState(false);
-    const [barcodeBase64, setBarcodeBase64] = useState(null);
 
 
     // Getters of info
 
-    const getInstances = async(allowedInstances,allowedTypes)=>{
+    const getInstances = async()=>{
         let res = await postInfo('/process/getProcessInstances',{
             company_id:appInfo.company_id,
             status:['active']
@@ -77,7 +77,7 @@ export function CashReciptDesign(){
                 })
             });
             if(C.length == 1){
-                handleSelectDoc(C[0])
+                handleSelectDoc(C[0].value)
             }
             setCashRecipts(C)
         }else(
@@ -85,33 +85,6 @@ export function CashReciptDesign(){
         )
         setLoading(false)
         setDisabled(false)
-    }
-
-    const getAttachedTransactions = async()=>{
-        setLoading(true);
-        let res = await postInfo('/facturation/getTransactionsOfCashRecord',{
-            company_id:appInfo.company_id,
-            doc_id:docInfo.id
-        })
-        console.log(res);
-        if(res[0]){
-            let C = [];
-            res[1].forEach(element => {
-                C.push({
-                    name:element.payment_name,
-                    value:element.total
-                })
-            });
-            setPaymentMethods(C);
-        }
-        setLoading(false);
-    }
-
-    const getThirdParties = async()=>{
-            let res = await postInfo('/getThirdParties',{company_id:appInfo.company_id, id:docInfo.thirdParty_id});
-            if(res[0]){
-                setThirdPartyInfo(res[1][0]);
-            }
     }
 
     // Functions
@@ -126,6 +99,7 @@ export function CashReciptDesign(){
     const handleSelectDoc = (element)=>{
         console.log(element)
         if(element.id == undefined) return;
+        setPreviewState(null);
         setDocInfo(element);
         setInstaceId(element.instance_id)
         setInstanceOwnSerial(element.instanceOwnSerial)
@@ -134,255 +108,105 @@ export function CashReciptDesign(){
 
     useEffect(()=>{
         console.log(instance_id)
-        if(instance_id == undefined && instance_id != '') return;
+        if(doc_id || stage === 1 || instance_id == null || instance_id === '') return;
         getAttachedDocuments();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     },[instance_id])
 
     useEffect(()=>{
+        if(doc_id){
+            let active = true;
+            setLoading(true);
+            setLoadError('');
+            postInfo('/getDocuments', {
+                company_id: appInfo.company_id, id: doc_id, allowedTypes: ['Cash Recipt']
+            }).then(res => {
+                if(!active) return;
+                if(res?.[0] && res[1]?.[0]) handleSelectDoc(res[1][0]);
+                else setLoadError('No se encontró el recibo de caja seleccionado.');
+            }).catch(() => {
+                if(active) setLoadError('No fue posible cargar el recibo de caja.');
+            }).finally(() => { if(active) setLoading(false); });
+            return () => { active = false; };
+        }
         getInstances();
         getAttachedDocuments();
-    },[])
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    },[doc_id, appInfo.company_id])
 
-
-    useEffect(()=>{
-        console.log(docInfo)
-        if(docInfo.id == undefined) return;
-        getAttachedTransactions();
-        getThirdParties()
-    },[docInfo])
 
     useEffect(() => {
-        if (!instance_id) return;
-        if (stage !== 1) return;
-        if (!barcodeRef.current) return;
-
-        // Limpia SVG anterior
-        barcodeRef.current.innerHTML = '';
-
-        JsBarcode(barcodeRef.current, `1026n${instance_id}`, {
-            format: "CODE128",
-            width: 2,
-            height: 60,
-            displayValue: false,
-            margin: 0
+        if (docInfo.id == null) return;
+        let active = true;
+        Promise.all([
+            postInfo('/getTransactionDetails', { company_id: appInfo.company_id, doc_id: docInfo.id }),
+            docInfo.thirdParty_id == null ? Promise.resolve([true, []])
+                : postInfo('/getThirdParties', { company_id: appInfo.company_id, id: docInfo.thirdParty_id }),
+            getDocumentPrintConcept(docInfo, appInfo.company_id)
+                .then(name => ({ name })).catch(() => ({ error: true })),
+            getDocumentPrintProcess(docInfo.instance_id, appInfo.company_id).catch(() => null)
+        ]).then(([transactions, thirdParties, concept, process]) => {
+            if (!active) return;
+            const emptyTransactions = transactions?.[0] === false && Array.isArray(transactions[1]) && !transactions[1].length;
+            if ((!transactions?.[0] && !emptyTransactions) || !Array.isArray(transactions[1]) || !thirdParties?.[0])
+                throw new Error('No se pudieron cargar los datos del recibo.');
+            setPaymentMethods(transactions[1].filter(element => String(element.type).toLowerCase() === 'payment')
+                .map(element => ({ name: element.payment_name, value: element.total })));
+            setThirdPartyInfo(thirdParties[1]?.[0] ?? {});
+            setPreviewState({ id: docInfo.id, conceptName: concept.name, conceptError: concept.error, process });
+        }).catch(error => {
+            if (active) setPreviewState({ id: docInfo.id, error: error.message || 'No se pudo cargar el recibo.' });
         });
+        return () => { active = false; };
+    }, [docInfo, appInfo.company_id]);
 
-    }, [instance_id, stage]);
+    const receiptInfo = useMemo(() => ({
+        doc_id: docInfo.id, created_at: docInfo.created_at, business_time_zone: docInfo.business_time_zone,
+        doc_type: docInfo.document_type, instance_id,
+        instanceOwnSerial: instanceOwnSerial ?? previewState?.process?.serial,
+        processCode: previewState?.process?.code ?? null,
+        thirdParty_name: thirdPartyInfo?.names ?? docInfo.thirdParty_name,
+        concept_name: previewState && previewState.id === docInfo.id ? previewState.conceptName : null,
+        description: docInfo.description, ownSerial: docInfo.ownSerial, total, paymentMethod: paymentMethods
+    }), [docInfo, instance_id, instanceOwnSerial, thirdPartyInfo, previewState, total, paymentMethods]);
+    const previewData = useMemo(() => cashReceiptData(receiptInfo, appInfo, false), [receiptInfo, appInfo]);
+    const previewReady = docInfo.id != null && previewState?.id === docInfo.id && !previewState?.error;
 
-
-    const qrUrl = `https://facturation.sga360.co/preview/Document/${appInfo.company_key}/${docInfo.id}`;
-    const qrUrlProcess = `https://facturation.sga360.co/preview/Process/${appInfo.company_key}/${instance_id}`;
+    if(loading && doc_id)return (
+        <div className="documentLoading" role="status" aria-label="Cargando recibo de caja">
+            <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
+        </div>
+    );
     if(stage == 0)return(
+        doc_id ? <div role="alert">{loadError || 'No fue posible abrir el recibo de caja.'}</div> :
         <div className="SelectCashRecipt">
-            <BoldTitle text={'Seleccione recibo a imprimir'} />  
-            <SearchinList title={'Proceso adjunto'} placeHolder={'(Opcional)'} action={handleSelectinstance} list={instances}/>
-            <SearchinList title={'Recibo de caja'} placeHolder={'Seleccione el recibo de caja a imprimir'} action={handleSelectDoc} list={cashRecipts}/>
+            <BoldTitle text={'Seleccione recibo a imprimir'} />
+            {loading && <div className="documentLoading" role="status" aria-label="Cargando recibos">
+                <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
+            </div>}
+            <SearchinList title={'Proceso adjunto'} placeHolder={'(Opcional)'} action={handleSelectinstance} list={instances} disabled={disabled}/>
+            <SearchinList title={'Recibo de caja'} placeHolder={'Seleccione el recibo de caja a imprimir'} action={handleSelectDoc} list={cashRecipts} disabled={disabled}/>
         </div>
     )
     if(stage == 1)return(
         <>
-        <span className='CashReciptDesign_goBackBtn' onClick={()=>{
+        {!doc_id && <span className='CashReciptDesign_goBackBtn' onClick={()=>{
             setStage(0);
-        }}><i className="fa-solid fa-arrow-left"/>Volver</span>
+        }}><i className="fa-solid fa-arrow-left"/>Volver</span>}
         <div className="CashReciptDesign_suitElectronOptions">
             {isElectron && (
-                <ButtonMenu title={"Imprimir"} noRotate={true} onClick={async()=>{
-                    await printCashRecipt({
-                        // FormInfo
-                        doc_id:docInfo.id,
-                        doc_type:docInfo.document_type,
-                        instance_id,
-                        thirdParty_name:thirdPartyInfo.names,
-                        description:docInfo.description,
-                        ownSerial:docInfo.ownSerial,
-                        total,
-                        paymentMethod:paymentMethods,
-                        instanceOwnSerial
-                    },appInfo,true)
-                    await printCashRecipt({
-                        // FormInfo
-                        doc_id:docInfo.id,
-                        doc_type:docInfo.document_type,
-                        instance_id,
-                        instanceOwnSerial,
-                        thirdParty_name:thirdPartyInfo.names,
-                        description:docInfo.description,
-                        ownSerial:docInfo.ownSerial,
-                        total,
-                        paymentMethod:paymentMethods,
-                        instanceOwnSerial
-                    },appInfo,false)
-                }} children={
-                    <i className="fa-solid fa-print"/>
-                }/>
+                <ButtonMenu title="Imprimir" noRotate disabled={!previewReady || Boolean(previewState?.conceptError)} onClick={async () => {
+                    await printCashRecipt(receiptInfo, appInfo, true);
+                    await printCashRecipt(receiptInfo, appInfo, false);
+                }}><i className="fa-solid fa-print"/></ButtonMenu>
             )}
-            <ButtonMenu title={"Compartir"} noRotate={true} children={
-                <i className="fa-solid fa-arrow-up-from-bracket"/>
-            }/>
-            <ButtonMenu title={"Descargar"} noRotate={true} children={
-                <i className="fa-solid fa-download"/>
-            }/>
+            <ButtonMenu title="Compartir" noRotate><i className="fa-solid fa-arrow-up-from-bracket"/></ButtonMenu>
+            <ButtonMenu title="Descargar" noRotate><i className="fa-solid fa-download"/></ButtonMenu>
         </div>
-        <div className="CashReciptDesign" style={{
-            width:"72mm",
-            display:"flex",
-            flexDirection:'column',
-            boxSizing: "border-box",
-            padding:"2mm",
-            fontFamily:"sans-serif"
-        }}>
-            <div style={{ 
-                display: "flex", 
-                justifyContent: "center", 
-                marginBottom: "4mm",
-                padding: "2mm"
-            }}>
-                <QRCodeSVG 
-                    value={qrUrl} 
-                    size={128} // Tamaño en píxeles para el renderizado
-                    level={"M"} // Nivel de corrección de errores (M es ideal para térmicas)
-                    includeMargin={false}
-                    imageSettings={{
-                        src: "", // Puedes poner un logo aquí, pero en térmicas no se recomienda
-                        excavate: true,
-                    }}
-                />
-            </div>
-            <h1 style={{fontSize:"16px"}}>{appInfo.legal_name}</h1>
-            <h3 style={{
-                fontSize:"14px",
-                fontFamily:"monospace"
-            }}>Recibo de caja #{docInfo.ownSerial}</h3>
-            <span style={{margin:"2mm 0",width:"100%",borderBottom:"dashed .5mm #000"}}></span>
-            <span style={{fontSize:"12px"}}>Concepto: Servicio de impresión digital</span>
-            <span style={{fontSize:"12px"}}>Tercero: {thirdPartyInfo.names}</span>
-            <span style={{margin:"2mm 0",width:"100%",borderBottom:"dashed .5mm #000"}}></span>
-            <div style={{
-                display:"flex",
-                flexDirection:"column",
-                padding:"1mm",
-                gap:"1mm"
-            }}>
-                {paymentMethods.map((element,index)=>(
-                    <div key={index} style={{display:"flex",fontSize:"12px"}}>
-                        <span>{element.name}:</span>
-                        <strong style={{margin:"auto",marginRight:"0"}}>{moneyFormat(element.value)}</strong>
-                    </div>
-                ))}
-            </div>
-            <span style={{margin:"4mm 0",width:"100%",borderBottom:"dashed .5mm #000"}}></span>
-            <div style={{display:"flex",fontSize:"12px"}}>
-            <span>TOTAL:</span>
-                <strong style={{margin:"auto",marginRight:"0"}}>{moneyFormat(total)}</strong>
-            </div>
-            <span style={{marginTop:"8mm",width:"100%",borderBottom:"solid .2mm #000"}}></span>
-            <div style={{ 
-                display: "flex",
-                flexDirection:"column",
-                justifyContent: "center", 
-                marginBottom: "4mm",
-                padding: "4mm 2mm"
-            }}>
-                <QRCodeSVG 
-                    value={qrUrlProcess}
-                    size={128} // Tamaño en píxeles para el renderizado
-                    level={"M"} // Nivel de corrección de errores (M es ideal para térmicas)
-                    includeMargin={false}
-                    imageSettings={{
-                        src: "", // Puedes poner un logo aquí, pero en térmicas no se recomienda
-                        excavate: true,
-                    }}
-                    style={{
-                        margin:"2mm auto"
-                    }}
-                />
-                <h3 style={{
-                    fontSize:"14px",
-                    fontFamily:"monospace",
-                    textAlign:"center",
-                    marginTop:"2mm"
-                }}>Orden de trabajo #{instanceOwnSerial}</h3>
-            </div>
-            <div style={{ margin: "0 auto", textAlign: "center" }}>
-                <svg ref={barcodeRef} style={{
-                    width:'50mm',
-                    height:'40mm'
-                }}></svg>
-            </div>
-            <div
-                style={{
-                    width: "100%",
-                    padding: "4mm",
-                    boxSizing: "border-box",
-                    borderRadius:'4mm',
-                    outline:'solid .5mm #ddd',
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "4mm",
-                }}
-                >
-                <div
-                    style={{
-                    width: "22mm",
-                    display: "flex",
-                    alignItems: "flex-end",
-                    justifyContent: "center",
-                    }}
-                >
-                    <img
-                    src="https://cdnmain.sga360.co/static/ChatGPT_Image_7_sept_2025_16_39_37_pc79hk.webp"
-                    alt="SGA"
-                    style={{
-                        width: "100%",
-                        height: "25mm",
-                        display: "block",
-                        objectFit:'cover',
-                    }}
-                    />
-                </div>
-
-                <div
-                    style={{
-                    flex: 1,
-                    display: "flex",
-                    flexDirection: "column",
-                    justifyContent: "center",
-                    }}
-                >
-                    <span
-                    style={{
-                        fontSize: "16px",
-                        fontWeight: "bold",
-                        lineHeight: 1.1,
-                    }}
-                    >
-                    SGA 360°
-                    </span>
-
-                    <span
-                    style={{
-                        fontSize: "13px",
-                        marginTop: "1mm",
-                    }}
-                    >
-                    SGA Desarrollos.
-                    </span>
-
-                    <span
-                    style={{
-                        fontSize: "12px",
-                        marginTop: "2mm",
-                    }}
-                    >
-                    Tel: 321 4221021
-                    </span>
-
-                    <span style={{ fontSize: "12px" }}>
-                    www.sga360.co
-                    </span>
-                </div>
-                </div>
-        </div>
+        <PrintTemplatePreview template="cashReceipt" data={previewData} ready={previewReady}
+            error={previewState?.id === docInfo.id ? previewState?.error : undefined} hasBarcode={Boolean(instance_id)}
+            notice={previewState?.conceptError ? 'No se pudo cargar el concepto. Reintenta antes de imprimir.' : undefined}
+            onRetry={() => { setPreviewState(null); setDocInfo(previous => ({ ...previous })); }} />
         </>
     )
 }

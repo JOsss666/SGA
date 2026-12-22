@@ -1,0 +1,106 @@
+.CashBoxCard{
+    position: relative;
+    display: flex;
+    width: 34vh;
+    max-width: 100%;
+    border: .1vh solid var(--inputsBorder);
+    border-radius: 1.8vh;
+    background-color: var(--bg);
+    color: var(--mainText);
+    transition: border-color .2s ease, background-color .2s ease;
+    transition: .3s;
+}
+
+.CashBoxCard:hover{
+    transform: scale(.95);
+}
+
+.CashBoxCard .openCard{
+    position: absolute;
+    inset: 0;
+    border: none;
+    border-radius: inherit;
+    background: transparent;
+    cursor: pointer;
+}
+
+.CashBoxCard .openCard:focus-visible{
+    outline: .25vh solid var(--chatAccent);
+    outline-offset: .2vh;
+}
+
+.CashBoxCard .contentCard{
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    gap: 1.2vh;
+    padding: 2vh;
+    pointer-events: none;
+    margin-top: 1vh;
+}
+
+.CashBoxCard h4{
+    margin: 0;
+    padding-right: 6vh;
+    overflow: hidden;
+    font-size: clamp(16px,2.8vh,26px);
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin-left: 1vh;
+}
+
+.CashBoxCard strong{
+    font-size: clamp(2.5px,2.5vh,25px);
+    font-weight: 500;
+    overflow-wrap: anywhere;
+    margin-left: 1vh;
+    margin-bottom: 1vh;
+}
+
+.CashBoxCard .statusTags{
+    display: flex;
+    min-width: 0;
+    gap: 1vh;
+}
+
+.CashBoxCard .statusTags .TagIndicator{
+    padding: .8vh 1.6vh;
+    border-radius: 999px;
+}
+
+.CashBoxCard .statusTags .TagIndicator:last-child{
+    min-width: 0;
+}
+
+.CashBoxCard .statusTags .TagIndicator h5{
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* El menú es el de ChatAiOption; aquí solo se ubica su botón en la esquina. */
+.CashBoxCard .ChatAiOption.triggerOnlyChatAiOption{
+    position: absolute;
+    top: 1.6vh;
+    right: 1.6vh;
+    width: auto;
+    min-height: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+}
+
+.CashBoxCard .ChatAiOption.triggerOnlyChatAiOption .ChatAiOptionTrigger{
+    position: static;
+    transform: none;
+    background: var(--tagNeutralBg);
+    color: var(--tagNeutralText);
+}
+
+@media (prefers-reduced-motion: reduce){
+    .CashBoxCard{
+        transition: none;
+    }
+}

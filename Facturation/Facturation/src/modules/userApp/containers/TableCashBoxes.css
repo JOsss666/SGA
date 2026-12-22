@@ -1,0 +1,6 @@
+.TableCashBoxes{
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 1vh 2vh;
+}

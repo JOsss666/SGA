@@ -40,6 +40,16 @@ test('la consulta de una transacción localizada limita por compañía e ID', as
         assert.deepEqual(queries[1].values, [7, 42, 101]);
         assert.equal((await invoke(controller.getTransactions, { company_id: 7, id: 'bad' })).status, 400);
         assert.equal(queries.length, 2);
+        await invoke(controller.getTransactions, { company_id: 7, doc_id: 90 });
+        assert.match(queries[2].sql, /transactions\.doc_id = \$2/);
+        assert.match(queries[2].sql, /concepts\.name AS concept_name/);
+        assert.match(queries[2].sql, /transactions\.company_id = "Ecosystem"\.concepts\.company_id/);
+        assert.deepEqual(queries[2].values, [7, 90]);
+        await invoke(controller.getTransactions, { company_id: 7, id: 42, doc_id: 90 });
+        assert.match(queries[3].sql, /transactions\.doc_id = \$3/);
+        assert.deepEqual(queries[3].values, [7, 42, 90]);
+        assert.equal((await invoke(controller.getTransactions, { company_id: 7, doc_id: 'bad' })).status, 400);
+        assert.equal(queries.length, 4);
     } finally {
         mock.restoreAll();
     }
