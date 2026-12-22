@@ -4,7 +4,7 @@ import { postInfo, parseSettlementReportByPeriodToXlsx } from "../../../../utils
 import { BoldTitle } from "../../components/BoldTitle";
 import { ButtonMenu } from "../../components/ButtonMenu";
 import { DescriptionSpan } from "../../components/DescriptionSpan";
-import { FormInput } from "../../components/FormInput";
+import { RangeDate } from "../../components/RangeDate";
 import { PathLocation } from "../../components/PathLocation";
 import { SearchBar } from "../../components/SearchBar";
 import "./ReportDocuments.css";
@@ -24,7 +24,7 @@ const columnsOp = [
 ];
 
 // Constante: si el arreglo cambia en cada render, la tabla entra en un bucle de actualizaciones.
-const singleBoxColumns = columnsOp.filter((column) => column !== 'Caja');
+const singleBoxColumns = ['No. turno', ...columnsOp.filter((column) => column !== 'Caja')];
 
 // Con cashBoxId el informe queda limitado a esa caja y se muestra dentro de su detalle.
 export function CashBoxesCloseReport({ cashBoxId, cashBoxName } = {}) {
@@ -86,6 +86,7 @@ export function CashBoxesCloseReport({ cashBoxId, cashBoxName } = {}) {
     const fileName = embedded ? `Informe_Cierres_${cashBoxName}` : 'Informe_Cierres_Caja';
 
     const columnMap = {
+        "No. turno": "shift_number",
         "Responsable": "responsable",
         "Caja": "cashBox_name",
         "Saldo inicial": "initialBalance",
@@ -144,13 +145,14 @@ export function CashBoxesCloseReport({ cashBoxId, cashBoxName } = {}) {
         </div>}
         <div className="settingsReport">
             <SearchBar placeholder={"Buscar"} action={setSearchValue}/>
-            <div className="rangeInput">
-            <FormInput type={"date"} title={"Fecha Inicial"} action={setStartDate} />
-            <span>-</span>
-            <FormInput type={"date"} title={"Fecha Final"} action={setEndDate} />
-            </div>
-            <ButtonMenu title={"Mas Ajustes"} children={<i className="fa-solid fa-sliders" />} noRotate={true} />
-            <ButtonMenu title={"Agregar a favoritos"} children={<i className="fa-regular fa-star" />} noRotate={true} />
+            <RangeDate
+                label="Rango de cierres"
+                value={{ from: startDate, to: endDate }}
+                updateRange={({ minDate, maxDate }) => {
+                    setStartDate(minDate);
+                    setEndDate(maxDate);
+                }}
+            />
             <AiButton attached={visibleRows} sugerence={[
                 {text:'¿Que representa este informe?',context:`Procesos - Informe `},
                 {text:'Realiza un analisis de este informe',context:`Procesos - Informe - `},

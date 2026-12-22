@@ -397,6 +397,10 @@ facturationController.getRegisterShift = (req,res)=>{
                 "Facturation".register_shifts.status, 
                 "Facturation".register_shifts.opening_time, 
                 "Facturation".register_shifts.closing_time, 
+                (SELECT COUNT(*) FROM "Facturation".register_shifts history
+                    WHERE history.company_id = "Facturation".register_shifts.company_id
+                        AND history."cashBox_id" = "Facturation".register_shifts."cashBox_id"
+                        AND history.id <= "Facturation".register_shifts.id) AS shift_number,
                 ${shiftLocalTimeColumns(companyTimeZoneSql('$1'))},
                 to_char("Facturation".register_shifts.opening_time, 'YYYY-MM-DD') AS business_date,
                 ${companyTimeZoneSql('$1')} AS business_time_zone,
