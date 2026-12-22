@@ -12,7 +12,7 @@ function fixture({ document, actor = true, transactions = [{ id: 501 }] } = {}) 
                 return { rows: document === null ? [] : [{ id: 90, document_type: 'Sell Invoice', status: 'pending', ...document }] };
             }
             if (sql.includes('UPDATE "Ecosystem".transactions')) return { rows: transactions };
-            if (sql.includes('RETURNING id, description')) return { rows: [{ id: 90, description: 'nota', attached: '[]', status: 'active' }] };
+            if (/RETURNING\s+id,\s+description/.test(sql)) return { rows: [{ id: 90, description: 'nota', attached: '[]', status: 'active' }] };
             return { rows: [] };
         }
     };
@@ -78,14 +78,16 @@ test('rechaza documento ajeno a la compañía, usuario inactivo e identificadore
 
 test('editar solo cambia descripción y adjuntos y valida su forma', async () => {
     const service = createDocumentActionsService();
-    const { client, queries } = fixture();
+    // Las facturas de venta se recalculan completas; la edición simple aplica a órdenes de cliente.
+    const order = { document_type: 'Client Order', status: 'active' };
+    const { client, queries } = fixture({ document: order });
     const result = await service.edit(client, { ...input, changes: { description: 'nota', attached: [{ id: 1, url: 'u' }] } });
     assert.equal(result.ledgerChanged, false);
-    const update = queries.find(({ sql }) => sql.includes('RETURNING id, description'));
+    const update = queries.find(({ sql }) => /RETURNING\s+id,\s+description/.test(sql));
     assert.deepEqual(update.values, ['7', '90', 'nota', '[{"id":1,"url":"u"}]']);
     for (const changes of [{}, { amount: 5 }, { description: 5 }, { attached: 'x' }, { description: 'x'.repeat(2001) }]) {
-        const f = fixture();
+        const f = fixture({ document: order });
         await assert.rejects(service.edit(f.client, { ...input, changes }), { statusCode: 400 });
-        assert.deepEqual(f.queries, []);
+        assert.deepEqual(f.writes(), []);
     }
 });

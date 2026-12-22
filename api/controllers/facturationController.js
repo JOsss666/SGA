@@ -940,53 +940,82 @@ facturationController.getMonthlySalesReport = async (req, res) => {
 };
 
 
-facturationController.getBriefcaseBills = (req,res)=>{
-    let data = '';
-    req.on('data',chunk=>{
+facturationController.getBriefcaseBills = (req, res) => {
+    let data = "";
+
+    req.on("data", (chunk) => {
         data += chunk;
-    })
-    req.on('end',async()=>{
-        let info = JSON.parse(data);
-        let sentence = `
-            SELECT
-                "Treasury".accounts_receivable.*,
-                "Ecosystem".docs_instances.instance_id,
-                "Ecosystem".docs_instances.doc_id,
-                "Process".process_instance.process_id, 
-                "Process".processes.code AS process_code
-            FROM
-                "Treasury".accounts_receivable
-            LEFT JOIN
-                "Ecosystem".docs_instances
-            ON
-                "Treasury".accounts_receivable.document_id = "Ecosystem".docs_instances.doc_id
-            LEFT JOIN
-                "Process".process_instance
-            ON
-                "Ecosystem".docs_instances.instance_id = "Process".process_instance.id
-            LEFT JOIN
-                "Process".processes
-            ON
-                "Process".process_instance.process_id = "Process".processes.id
-            WHERE
-                "Treasury".accounts_receivable.company_id = $1 
-                AND "Treasury".accounts_receivable."thirdParty_id" = $2
-                AND pending_amount > 0
-            ORDER BY "Treasury".accounts_receivable.created_at DESC
-            ;
-        `;
-        let consulta = await useDataBase(sentence,[
-            info.company_id,
-            info.thirdParty_id
-        ],1)
-        res.writeHead(200,{'Content-Type':'text/plain'})
-        res.end(JSON.stringify(consulta));
-    })
-    req.on('error',(err)=>{
-        res.writeHead(500,{'Content-Type':'text/plain'})
-        res.end(JSON.stringify(err));
-    })
-}
+    });
+
+    req.on("end", async () => {
+        try {
+            const info = JSON.parse(data);
+
+            const sentence = `
+                SELECT
+                    ar.*,
+                    "Ecosystem".docs_instances.instance_id,
+                    "Ecosystem".docs_instances.doc_id,
+                    "Process".process_instance.process_id,
+                    "Process".processes.code AS process_code,
+                    COALESCE(receipt_allocation.paid_value, 0) AS receipt_paid_value,
+                    COALESCE(ar.pending_amount, 0)
+                        + COALESCE(receipt_allocation.paid_value, 0)
+                        AS editable_pending_amount
+                FROM "Treasury".accounts_receivable ar
+                LEFT JOIN "Ecosystem".docs_instances
+                  ON ar.document_id = "Ecosystem".docs_instances.doc_id
+                LEFT JOIN "Process".process_instance
+                  ON "Ecosystem".docs_instances.instance_id =
+                     "Process".process_instance.id
+                LEFT JOIN "Process".processes
+                  ON "Process".process_instance.process_id =
+                     "Process".processes.id
+                LEFT JOIN LATERAL (
+                    SELECT SUM((allocation.value->>'paid_value')::numeric) AS paid_value
+                    FROM "Ecosystem".documents receipt
+                    CROSS JOIN LATERAL jsonb_array_elements(
+                        COALESCE(
+                            receipt."specialConfig"->'portfolio_allocations',
+                            '[]'::jsonb
+                        )
+                    ) AS allocation(value)
+                    WHERE receipt.company_id = ar.company_id
+                      AND receipt.id = $3
+                      AND allocation.value->>'receivable_id' = ar.id::text
+                ) receipt_allocation ON TRUE
+                WHERE ar.company_id = $1
+                  AND ar."thirdParty_id" = $2
+                  AND (
+                      ar.pending_amount > 0
+                      OR COALESCE(receipt_allocation.paid_value, 0) > 0
+                  )
+                ORDER BY ar.created_at DESC;
+            `;
+
+            const consulta = await useDataBase(
+                sentence,
+                [
+                    info.company_id,
+                    info.thirdParty_id,
+                    info.creation_document_id ?? null,
+                ],
+                1
+            );
+
+            res.writeHead(200, { "Content-Type": "text/plain" });
+            res.end(JSON.stringify(consulta));
+        } catch (error) {
+            res.writeHead(500, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ error: error.message }));
+        }
+    });
+
+    req.on("error", (error) => {
+        res.writeHead(500, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: error.message }));
+    });
+};
 
 
 facturationController.updatePaymentDocument = (req,res)=>{

@@ -15,6 +15,9 @@ function fixture({ sources, services, instances, inherited = [] } = {}) {
             if (sql.includes('FROM "Ecosystem".documents') && sql.includes('document_type = $2')) {
                 return { rows: sources ?? [{ id: 11, thirdParty_id: 5, status: 'active' }, { id: 12, thirdParty_id: 5, status: 'active' }] };
             }
+            if (sql.includes('SELECT id, doc_id, service_id')) {
+                return { rows: [{ id: 101, doc_id: 11, service_id: 1 }, { id: 102, doc_id: 12, service_id: 2 }] };
+            }
             if (sql.includes('"products&services"')) {
                 return { rows: services ?? [{ id: 1, rate: '19' }, { id: 2, rate: null }] };
             }
@@ -23,6 +26,7 @@ function fixture({ sources, services, instances, inherited = [] } = {}) {
                 const known = instances ?? [{ id: 70, step_id: 3 }, { id: 71, step_id: 8 }];
                 return { rows: known.filter(row => values[1].includes(String(row.id))) };
             }
+            if (sql.includes('INSERT INTO "Inventory".services_movement')) return { rows: [{ id: 500 }] };
             if (sql.includes('INSERT INTO "Ecosystem".documents(')) return { rows: [{ id: 900, ownSerial: 4 }] };
             return { rows: [] };
         }
@@ -40,8 +44,8 @@ const baseInfo = (overrides = {}) => ({
     source_doc_ids: [11, 12],
     instances: [{ id: 70 }],
     items: [
-        { service_id: 1, units: 2, unit_value: 119, facturation_description: 'Servicio ajustado' },
-        { service_id: 2, units: 1, unit_value: 50.5, description: 'Sin impuesto' }
+        { source_doc_id: 11, source_movement_id: 101, service_id: 1, units: 2, unit_value: 119, facturation_description: 'Servicio ajustado' },
+        { source_doc_id: 12, source_movement_id: 102, service_id: 2, units: 1, unit_value: 50.5, description: 'Sin impuesto' }
     ],
     ...overrides
 });
@@ -126,8 +130,8 @@ test('valida la solicitud: ítems, cantidades enteras y órdenes de origen', asy
     const { client } = fixture();
     await assert.rejects(registerFacturationOrder(client, baseInfo({ items: [] })), /al menos un ítem/);
     await assert.rejects(registerFacturationOrder(client, baseInfo({ source_doc_ids: [] })), /al menos una orden de cliente/);
-    await assert.rejects(registerFacturationOrder(client, baseInfo({ items: [{ service_id: 1, units: 1.5, unit_value: 10 }] })), /cantidad entera/);
-    await assert.rejects(registerFacturationOrder(client, baseInfo({ items: [{ service_id: 1, units: 1, unit_value: -1 }] })), /valor unitario/);
+    await assert.rejects(registerFacturationOrder(client, baseInfo({ items: [{ source_doc_id: 11, source_movement_id: 101, service_id: 1, units: 1.5, unit_value: 10 }] })), /cantidad entera/);
+    await assert.rejects(registerFacturationOrder(client, baseInfo({ items: [{ source_doc_id: 11, source_movement_id: 101, service_id: 1, units: 1, unit_value: -1 }] })), /valor unitario/);
     await assert.rejects(registerFacturationOrder(client, baseInfo({ store_id: undefined })), /tienda/);
     await assert.rejects(registerFacturationOrder(client, baseInfo({ source_doc_ids: ['x'] })), /no son válidos/);
 });

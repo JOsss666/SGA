@@ -2013,7 +2013,9 @@ controller.getTransactionDetails = (req,res)=>{
                 "Ecosystem".documents."ownSerial",
                 "Ecosystem".payment_methods.name AS payment_name,
                 "Ecosystem".thirdparties.names AS thirdParty_name,
-                "Ecosystem".thirdparties.img AS thirdParty_img
+                "Ecosystem".thirdparties.img AS thirdParty_img,
+                settlement."cashBox_id" AS "cashBox_id",
+                settlement.shift_id AS shift_id
             FROM
                 "Ecosystem".transaction_detail
             LEFT JOIN
@@ -2032,6 +2034,15 @@ controller.getTransactionDetails = (req,res)=>{
                 "Ecosystem".transactions
             ON
                 "Ecosystem".transaction_detail.transaction_id = "Ecosystem".transactions.id
+            -- LIMIT 1: una línea contable nunca debe repetirse por tener varios cuadres de turno.
+            LEFT JOIN LATERAL (
+                SELECT ssd."cashBox_id", ssd.shift_id
+                FROM "Facturation".shift_settlement_details ssd
+                WHERE ssd."transactionDetail_id" = "Ecosystem".transaction_detail.id
+                  AND ssd.company_id = "Ecosystem".transaction_detail.company_id
+                ORDER BY ssd.id DESC
+                LIMIT 1
+            ) settlement ON TRUE
             LEFT JOIN
                 "Ecosystem".documents
             ON
