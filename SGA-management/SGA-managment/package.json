@@ -27,11 +27,13 @@
     "papaparse": "^5.5.3",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "react-markdown": "^10.1.0",
     "react-pdf": "^10.2.0",
     "react-router-dom": "^7.4.0",
     "react-virtualized-auto-sizer": "^1.0.26",
     "react-window": "^2.2.1",
     "recharts": "^3.2.1",
+    "remark-gfm": "^4.0.1",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {

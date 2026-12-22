@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import './FormInput.css'
 import { moneyFormat } from '../../../utils/functions';
 
-export function FormInput({action,title,defaultValue,placeholder,children,type,disabled,textArea,value,moneyF,min,max,required,step,onSubmit}){
+export function FormInput({action,title,defaultValue,placeholder,children,type,disabled,textArea,value,moneyF,min,max,required,step,onSubmit,maxLength}){
 
     const inRef = useRef();
     const moneyFspan = useRef();
@@ -28,7 +28,7 @@ export function FormInput({action,title,defaultValue,placeholder,children,type,d
                     }} ref={moneyFspan} className='moneFHolder'>$ {moneyFormat(JSON.parse(inRef.current!= undefined? inRef.current.value != ""?inRef.current.value:0:0))}</span>
                 )}
                 {!textArea && (
-                    <input
+                    <input maxLength={maxLength}
                         required={required != undefined? required:true}
                         step={step}
                         min={min}
@@ -44,7 +44,7 @@ export function FormInput({action,title,defaultValue,placeholder,children,type,d
                     />
                 )}
                 {textArea && (
-                    <textarea
+                    <textarea maxLength={maxLength}
                         value={value !== undefined ? value : undefined}
                         defaultValue={value === undefined ? defaultValue : undefined}
                         onChange={(event)=>action?.(event.target.value)}

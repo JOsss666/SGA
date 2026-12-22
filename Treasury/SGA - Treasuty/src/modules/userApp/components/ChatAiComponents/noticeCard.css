@@ -1,0 +1,43 @@
+.noticeCard {
+    box-sizing: border-box;
+    display: flex;
+    flex: 1 1 42vh;
+    align-items: flex-start;
+    gap: 1.2vh;
+    min-width: 0;
+    max-width: min(68vh, 90vw);
+    padding: 1.6vh;
+    border: .1vh solid var(--tagInfoText);
+    border-radius: 1.5vh;
+    background: var(--tagInfoBg);
+    color: var(--tagInfoText);
+    font-size: clamp(1.7vh, 2.5vw, 2vh);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.noticeCard .fa-solid {
+    margin-top: .3vh;
+}
+
+.noticeCard p {
+    margin: .5vh 0 0;
+}
+
+.noticeCard.noticeCardSuccess {
+    border-color: var(--tagGreenText);
+    background: var(--tagGreenBg);
+    color: var(--tagGreenText);
+}
+
+.noticeCard.noticeCardWarning {
+    border-color: var(--tagAmberText);
+    background: var(--tagAmberBg);
+    color: var(--tagAmberText);
+}
+
+.noticeCard.noticeCardError {
+    border-color: var(--tagRedText);
+    background: var(--tagRedBg);
+    color: var(--tagRedText);
+}

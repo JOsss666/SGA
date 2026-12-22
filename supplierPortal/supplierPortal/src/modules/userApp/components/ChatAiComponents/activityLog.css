@@ -1,0 +1,112 @@
+@import '../../containers/UserApp.css';
+
+.activityLog{
+    display: flex;
+    flex-direction: column;
+    gap: .8vh;
+    width: fit-content;
+    margin-bottom: 1vh;
+    color: var(--descriptionText);
+    font-size: clamp(12px,1.8vh,18px);
+}
+
+.activityLog .activityLogHeader,
+.activityLog .activityLogRow{
+    display: flex;
+    align-items: center;
+    gap: 1vh;
+    width: 100%;
+    min-width: 0;
+    padding: .5vh 1vh;
+    border: none;
+    border-radius: .8vh;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+}
+
+.activityLog button{
+    cursor: pointer;
+}
+
+.activityLog button:disabled{
+    cursor: default;
+}
+
+.activityLog button:not(:disabled):hover{
+    background-color: var(--cardHover);
+    color: var(--mainText);
+}
+
+.activityLog button:focus-visible{
+    outline: solid .2vh var(--chatAccent);
+}
+
+/* El nombre ocupa una línea; el detalle completo se ve al abrir la fila. */
+.activityLog .activityLogText{
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.activityLog .activityLogChevron{
+    font-size: .75em;
+}
+
+.activityLog .activityLogList{
+    display: flex;
+    flex-direction: column;
+    gap: .5vh;
+    margin-left: 2vh;
+    padding-left: 1vh;
+    border-left: solid .1vh var(--inputsBorder);
+    list-style: none;
+}
+
+.activityLog .activityLogStep,
+.activityLog .activityLogTask{
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.activityLog .activityLogStep.running > .activityLogRow,
+.activityLog .activityLogTask.running > .activityLogRow{
+    color: var(--chatAccent);
+}
+
+.activityLog .activityLogStep.failed > .activityLogRow > i:first-child,
+.activityLog .activityLogTask.failed > .activityLogRow > i:first-child{
+    color: var(--tagRedText);
+}
+
+.activityLog .activityLogRow:hover{
+    color: var(--mainText);
+    background-color: var(--cardHover);
+}
+
+.activityLog .activityLogDetails{
+    display: flex;
+    flex-direction: column;
+    gap: .3vh;
+    margin-top: 1vh;
+    margin-left: 3.5vh;
+    overflow-wrap: anywhere;
+}
+
+.activityLog .activityLogDetails div{
+    display: flex;
+    gap: .8vh;
+}
+
+.activityLog .activityLogDetails dt{
+    font-weight: 600;
+}
+
+.activityLog .activityLogDetails dd{
+    min-width: 0;
+    margin: 0;
+}

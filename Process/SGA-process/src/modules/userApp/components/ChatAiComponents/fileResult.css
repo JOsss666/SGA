@@ -1,0 +1,79 @@
+.fileResult {
+    box-sizing: border-box;
+    display: flex;
+    flex: 1 1 42vh;
+    flex-direction: column;
+    gap: 1.4vh;
+    min-width: 0;
+    max-width: min(68vh, 90vw);
+    padding: 1.8vh;
+    border: .1vh solid var(--inputsBorder);
+    border-radius: 1.8vh;
+    background: var(--menuAside);
+    color: var(--mainText);
+    font-size: clamp(1.7vh, 2.5vw, 2vh);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.fileResult .fileResultHeader,
+.fileResult .fileResultActions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1vh;
+}
+
+.fileResult .fileResultIcon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 4.5vh;
+    height: 4.5vh;
+    border-radius: 1vh;
+    background: var(--tagBlueBg);
+    color: var(--tagBlueText);
+}
+
+.fileResult .fileResultText {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.fileResult .fileResultText span,
+.fileResult .fileResultText small {
+    color: var(--tagNeutralText);
+}
+
+.fileResult .fileResultText small {
+    font-size: 1.7vh;
+}
+
+.fileResult .fileResultText .fileResultError {
+    color: var(--tagRedText);
+}
+
+.fileResult .fileResultActions button {
+    display: inline-flex;
+    align-items: center;
+    gap: .8vh;
+    min-height: 4.5vh;
+    padding: .8vh 1.4vh;
+    border: .1vh solid var(--inputsBorder);
+    border-radius: 2.5vh;
+    background: var(--cardHover);
+    color: var(--mainText);
+    font: inherit;
+    cursor: pointer;
+}
+
+.fileResult .fileResultActions button:hover {
+    border-color: var(--chatAccent);
+}
+
+.fileResult .fileResultActions button:focus-visible {
+    outline: .2vh solid var(--chatAccent);
+    outline-offset: .3vh;
+}

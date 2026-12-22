@@ -1,0 +1,72 @@
+.taskProgress {
+    box-sizing: border-box;
+    display: flex;
+    flex: 1 1 48vh;
+    flex-direction: column;
+    gap: 1.4vh;
+    min-width: 0;
+    max-width: min(68vh, 90vw);
+    padding: 2vh;
+    border: .1vh solid var(--inputsBorder);
+    border-radius: 1.8vh;
+    background: var(--menuAside);
+    color: var(--mainText);
+    font-size: clamp(1.7vh, 2.5vw, 2vh);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.taskProgress .taskProgressHeader,
+.taskProgress .taskProgressStep {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1vh;
+}
+
+.taskProgress .taskProgressHeader {
+    justify-content: space-between;
+}
+
+.taskProgress .taskProgressHeader span,
+.taskProgress .taskProgressState,
+.taskProgress .taskProgressStep small {
+    color: var(--tagNeutralText);
+    font-size: 1.7vh;
+}
+
+.taskProgress .taskProgressSteps {
+    display: flex;
+    flex-direction: column;
+    gap: .8vh;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.taskProgress .taskProgressStep {
+    padding: 1vh;
+    border-radius: 1vh;
+    background: var(--cardHover);
+}
+
+.taskProgress .taskProgressStep div {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.taskProgress .taskProgressStep i {
+    color: var(--tagNeutralText);
+}
+
+.taskProgress .taskProgressStepRunning i,
+.taskProgress .taskProgressStepDone i {
+    color: var(--chatAccent);
+}
+
+.taskProgress .taskProgressStepFailed i,
+.taskProgress .taskProgressStepFailed .taskProgressState {
+    color: var(--tagRedText);
+}

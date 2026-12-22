@@ -11,6 +11,8 @@ export async function postInfo(route,informacion){
         console.log(urlSer+route)
         fetch(urlSer + route ,{
             method: 'POST',
+            // Guarda y envía la cookie de sesión que exigen las rutas del chat IA.
+            credentials: 'include',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify(informacion)
         })
@@ -239,33 +241,50 @@ export async function uploadFileInChunks(file,setAdvancePercent){
 
 export async function getAttached(type,attached,paramsDB) {
 
-    const dictionatyRoutes = {
-        'reportOPS':'/process/getOp',
-        'reportOCS':'/process/getDocuments',
-        'reportDCS':'/process/getDocuments',
-        'reportFVS':'/process/getDocuments',
-        'reportCIS':'/process/getDocuments'
-    }
-    
-    async function getFromDataBase(){
-        let typeDoc = (attached.split('report')[1]).substring(0,2);
-        paramsDB.type = typeDoc
-        let res = await postInfo(dictionatyRoutes[attached],paramsDB);
-        if(res[0]){
-            return({
-                [attached]:res[1]
-            })
-        }
+    const reportSources = {
+        reportOPS:{path:'/process/getOp', params:{type:'OP'}},
+        reportOCS:{path:'/process/getDocuments', params:{type:'OC'}},
+        reportDCS:{path:'/process/getDocuments', params:{type:'DC'}},
+        reportFVS:{path:'/process/getDocuments', params:{type:'FV'}},
+        reportCIS:{path:'/process/getDocuments', params:{type:'CI'}},
+        reportTRS:{path:'/process/getDocuments', params:{type:'TR'}},
+        reportBalance:{path:'/contability/contabiltyController', params:{allAccounts:true}},
+        reportKardex:{path:'/inventory/getKardex'},
+        reportProcesses:{path:'/process/getProcessInstances', params:{status:['active','pending']}},
+        reportEficiency:{path:'/process/getEficincyUsers'},
+        reportBriefCases:{path:'/getThirdParties', params:{comercialInfo:true}},
+        reportCashBoxesClose:{path:'/facturation/getRegisterShift'},
+        reportProcessInstanceHistorial:{path:'/process/getInstanceHistorial'},
+        reportZjClicks:{path:'/zj852/getHistorialClicksControl'},
+        reportZjServices:{path:'/zj852/getServiceMovements'},
+        reportZjClicksAudit:{path:'/zj852/getAuditClicksReport'},
+        // Mes en curso, igual que el periodo por defecto de SalesReport.
+        reportSales:{path:'/facturation/getMonthlySalesReport', params:()=>{
+            const today = new Date();
+            const end = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+            return {start_date:`${end.slice(0, 7)}-01`, end_date:end};
+        }},
+        // Este endpoint responde {status, summary} en lugar de [ok, data].
+        reportAdvances:{path:'/treasury/getCompanyAdvances', normalize:response => (
+            response?.status === 'OK' ? [true, response.summary] : [false]
+        )}
+    };
+
+    if (type !== 'report' && type !== 'analytics') return undefined;
+
+    const source = reportSources[attached];
+    if (!source) throw new Error('El informe seleccionado no está disponible para adjuntar.');
+
+    const rawResponse = await postInfo(source.path, {
+        ...paramsDB,
+        ...(typeof source.params === 'function' ? source.params() : source.params)
+    });
+    const response = source.normalize ? source.normalize(rawResponse) : rawResponse;
+    if (!response?.[0]) {
+        throw new Error('No se pudo cargar el informe seleccionado.');
     }
 
-    switch (type){
-        case 'report':
-            return(await getFromDataBase())
-        case 'analytics':
-            return(await getFromDataBase())
-        case 'report':
-            return(await getFromDataBase())
-    }
+    return {[attached]:response[1]};
 
 }
 
@@ -357,3 +376,66 @@ export const arrayToTree = (flatArray, rootIdValue = null) => {
 
     return tree;
 };
+
+export const formatDate = (date,noHour)=>{
+        if(date != undefined){
+            let x = date.split('T');
+            let newDate = `${x[0]}`;
+            if(!noHour){
+                newDate += ` ${x[1].substring(0,5)}`
+            }
+            return newDate;
+        }
+        return `--/--/--`
+    }
+
+export const documentTypeNames = {
+    "Sell Invoice": "Factura de Venta",
+    "Institutional Sell Invoice": "Factura de venta institucional",
+    "Purchase Invoice": "Factura de Compra",
+    "Cash Recipt": "Recibo de Caja",
+    "Exit Recipt": "Recibo de Egreso",
+    "Accounting Recipt": "Comprobante Contable",
+    "Debit Note": "Nota Débito",
+    "Credit Note": "Nota Crédito",
+    "Beginning Balance": "Saldo Inicial",
+    "Price Recipt": "Recibo de Precio",
+    "Sales Order": "Orden de Venta",
+    "Product Shipment": "Envío de Producto",
+    "Sales Returns": "Devolución de Venta",
+    "Inventory Booking": "Registro de Inventario",
+    "Inventory Transfer": "Transferencia de Inventario",
+    "Inventory Entry": "Entrada de Inventario",
+    "Inventory Out": "Salida de Inventario",
+    "Inventory Return": "Devolución de Inventario",
+    "Inventory Donation": "Donación de Inventario",
+    "Inventory Loss": "Pérdida de Inventario",
+    "Inventory Consume": "Consumo de Inventario",
+    "Production Order": "Orden de Producción",
+    "Client Order": "Orden de Cliente",
+    "Purchase Document": "Documento de Compra",
+    "Transaction": "Transacción",
+    "Portfolio Adjustment": "Ajuste de Cartera",
+    "Bank Deposit": "Depósito Bancario",
+    "Purchase Order": "Orden de Compra",
+    "Sales Quotation": "Cotización de Venta",
+    "Inventory Adjustment": "Ajuste de Inventario",
+    "Cost Transfer": "Transferencia de Costos",
+    "Payroll Voucher": "Comprobante de Nómina",
+    "Payroll Provision": "Provisión de Nómina",
+    "Payroll Adjustment": "Ajuste de Nómina",
+    "Amortization": "Amortización",
+    "Depreciation": "Depreciación",
+    "NIIF Adjustment": "Ajuste NIIF",
+    "Equivalent Purchase Document": "Documento Equivalente de Compra",
+    "Machine use": "Uso de Máquina",
+    "ThirdParty Delegation": "Delegación a Tercero",
+    "JSON Parametrization": "Documento Parametrizado"
+};
+
+// Devuelve el nombre legible de un tipo de documento. Para JSON Parametrization
+// prefiere el nombre de la plantilla (name) si está disponible.
+export function documentTypeName(docType, name) {
+    if (docType === 'JSON Parametrization' && name) return name;
+    return documentTypeNames[docType] ?? docType ?? '';
+}

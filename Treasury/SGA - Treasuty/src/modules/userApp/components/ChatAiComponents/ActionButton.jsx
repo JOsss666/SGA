@@ -18,7 +18,7 @@ export function ActionButton({ action, params }) {
     const context = {
         // Mismo destino que el menú lateral de la app.
         navigate: section => navigate(
-            `/SGA_treasury/${routeParams.company_key}/${routeParams.user_key}/${section}`
+            `/SGA_management/${routeParams.company_key}/${routeParams.user_key}/${section}`
         ),
         fillPrompt: chatActions.fillPrompt ?? (() => {})
     };
