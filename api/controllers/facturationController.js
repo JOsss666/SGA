@@ -296,18 +296,49 @@ facturationController.getCashBoxes = (req,res)=>{
             ? `WHERE ${whereClauses.join(" AND ")}`
             : "";
 
+        // opening_time se guarda en hora local de la compañía; closing_time y updated_at en UTC.
+        // En turnos cerrados antes de registrar la hora de cierre, closing_time quedó igual a
+        // created_at: se usa updated_at como aproximación y se marca como estimada.
+        const timeZone = companyTimeZoneSql('$1');
         let sentence = `
             SELECT DISTINCT ON ("Treasury".cash_boxes.id)
                 "Treasury".cash_boxes.*,
                 "Facturation".register_shifts.id AS shift_id,
                 "Facturation".register_shifts.status AS shift_status,
-                "Facturation".register_shifts.opening_time
+                "Facturation".register_shifts.opening_time,
+                to_char("Facturation".register_shifts.opening_time, 'YYYY-MM-DD"T"HH24:MI:SS') AS opening_time_local,
+                CASE WHEN "Facturation".register_shifts.status = 'closed' THEN to_char(
+                    (CASE WHEN "Facturation".register_shifts.closing_time > "Facturation".register_shifts.created_at
+                        THEN "Facturation".register_shifts.closing_time
+                        ELSE "Facturation".register_shifts.updated_at
+                    END AT TIME ZONE 'UTC') AT TIME ZONE (${timeZone}),
+                    'YYYY-MM-DD"T"HH24:MI:SS') END AS closing_time_local,
+                COALESCE("Facturation".register_shifts.status = 'closed'
+                    AND "Facturation".register_shifts.closing_time <= "Facturation".register_shifts.created_at, false) AS closing_time_estimated,
+                ${timeZone} AS business_time_zone,
+                "Facturation".register_shifts."initialBalance",
+                "Facturation".register_shifts."expectedBalance",
+                "Facturation".register_shifts.actual_balance,
+                "Facturation".register_shifts.diference,
+                "Facturation".register_shifts."expectedBalance" - "Facturation".register_shifts."initialBalance" AS collected_value,
+                shift_user.user_name AS responsable,
+                shift_user.img AS user_img,
+                (SELECT NULLIF(COUNT(*), 0) FROM "Facturation".register_shifts history
+                    WHERE history.company_id = $1 AND history."cashBox_id" = "Treasury".cash_boxes.id) AS shift_number
             FROM 
                 "Treasury".cash_boxes
             LEFT JOIN
                 "Facturation".register_shifts
             ON
                 "Facturation".register_shifts."cashBox_id" = "Treasury".cash_boxes.id
+                AND "Facturation".register_shifts.company_id = "Treasury".cash_boxes.company_id
+            LEFT JOIN LATERAL (
+                SELECT u.user_name, u.img
+                FROM "Ecosystem".users u
+                WHERE u.user_id = "Facturation".register_shifts.user_id
+                ORDER BY (u.company_id = "Facturation".register_shifts.company_id) DESC
+                LIMIT 1
+            ) shift_user ON TRUE
             ${whereQuery}
             ORDER BY 
                 "Treasury".cash_boxes.id, 
@@ -482,6 +513,8 @@ facturationController.closeCashRegister = (req,res)=>{
                 UPDATE
                     "Facturation".register_shifts
                 SET
+                    closing_time = CASE WHEN status = 'open'
+                        THEN (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') ELSE closing_time END,
                     status = 'closed'
                 WHERE
                     company_id = $1 AND id = $2
