@@ -10,7 +10,7 @@ import { SearchinList } from "../../components/SearchInList";
 import { FormButton } from "../../components/FormButton";
 import { LoadingSpace } from "../LoadingSpace";
 import "./FormNewClientOrder.css";
-import { postInfo, printClientOrder } from "../../../../utils/functions";
+import { postInfo, printClientOrder, printCreatedDocument } from "../../../../utils/functions";
 import { ProcessStatusAlert } from "../Alerts/ProcessStatusAlert";
 import { FileInput } from "../../components/FileInput";
 import { NewElementSelect } from "../../components/NewElementSelect";
@@ -453,8 +453,10 @@ export function FormNewClientOrder({
                     ownSerial: response.ownSerial,
                 };
 
-                await printClientOrder(printInfo, appInfo, true);
-                await printClientOrder(printInfo, appInfo, false);
+                await printCreatedDocument(async () => {
+                    await printClientOrder(printInfo, appInfo, true);
+                    await printClientOrder(printInfo, appInfo, false);
+                }, addNotification);
             }
 
             if (instance_id !== undefined) {

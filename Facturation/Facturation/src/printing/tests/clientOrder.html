@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Órdenes de cliente · SGA 360</title>
+<style>
+body{margin:0;background:#edf0f3;color:#1d3445;font:15px system-ui}
+main{width:min(94%,740px);margin:auto;padding:25px 0}
+h1{font-size:22px;margin:0 0 6px}
+nav,.options{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
+a,button{font:inherit;color:inherit;background:white;border:1px solid #bbc6cc;border-radius:7px;padding:7px 13px;text-decoration:none;cursor:pointer}
+a[aria-current=true]{color:white;background:#154b53}
+#tickets{display:flex;gap:24px;flex-wrap:wrap;justify-content:center;align-items:flex-start}
+.paper{width:80mm;box-sizing:border-box;background:white;padding:5mm 6mm;box-shadow:0 4px 16px #1232}
+h2{font-size:14px}
+@media print{body{background:white}main{padding:0;width:auto;margin:0}.controls,h2{display:none}.paper{width:72mm;padding:0 2mm;box-shadow:none}#tickets{display:block}.sheet+.sheet{break-before:page}@page{margin:0}}
+</style>
+<main>
+<div class="controls">
+<h1>Orden de cliente · 80 mm</h1>
+Datos de prueba · El diseño activo en SGA se conserva.
+<nav><a href="#v1">V1 · QR al final</a><a href="#v2">V2 · QR arriba</a><a href="#ambas">Comparar</a></nav>
+<div class="options"><label><input type="checkbox" id="process" checked> Con proceso</label>
+<label><input type="checkbox" id="internal" checked> Copia interna</label>
+<button id="print">Imprimir vista</button></div></div>
+<div id="tickets" aria-live="polite"></div></main>
+<script type="module">
+import { renderTemplate } from '../index.js';
+const $ = id => document.getElementById(id);
+let run=0;
+async function preview(){
+    const current=++run;
+    const tab=['#v1','#v2','#ambas'].includes(location.hash)?location.hash:'#ambas';
+    document.querySelectorAll('nav a').forEach(a=>a.setAttribute('aria-current',String(a.hash===tab)));
+    const data={
+        company:{company_key:'demo',legal_name:'Legal name empresa',company_mail:'correo@gmail.com',phone:'+57 300 000 0000'},
+        order:{doc_id:2122,ownSerial:2122,created_at:'2026-12-21T14:30:00-05:00',
+            concept:'El concepto seleccionado',thirdParty_name:'Nombre del tercero',
+            description:'Esta sería la descripción hecha para el documento.',
+            services:[{units:1,name:'Transferencia B…',value:220000},{units:1,name:'Transferencia B…',value:220000}],
+            subtotal:440000,taxBases:[{rate:19,base:440000}],total:440000,
+            ...($('process').checked?{instance_id:123,instanceOwnSerial:123,processCode:'ProcessCode'}:{})},
+        showBarcode:$('internal').checked,placeholder:true
+    };
+    try{
+        const blocks=await Promise.all(['V1','V2'].filter(v=>tab==='#ambas'||tab==='#'+v.toLowerCase()).map(async v=>
+            '<div class="sheet"><h2>'+v+'</h2><div class="paper">'+await renderTemplate({template:'clientOrder'+v,data})+'</div></div>'));
+        if(current===run) $('tickets').innerHTML=blocks.join('');
+    }catch(e){$('tickets').textContent=e.message;}
+}
+window.onhashchange=preview;
+$('internal').onchange=$('process').onchange=preview;
+$('print').onclick=()=>window.print();
+preview();
+</script>
+</html>

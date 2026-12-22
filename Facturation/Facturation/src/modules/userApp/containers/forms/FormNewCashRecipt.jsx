@@ -9,7 +9,7 @@ import { FormButton } from "../../components/FormButton";
 import './FormNewCashRecipt.css'
 import { FileInput } from "../../components/FileInput";
 import { LoadingSpace } from "../LoadingSpace";
-import { newElectronicInvoide, postInfo, printCashRecipt } from "../../../../utils/functions";
+import { newElectronicInvoide, postInfo, printCashRecipt, printCreatedDocument } from "../../../../utils/functions";
 import { NewElementSelect } from "../../components/NewElementSelect";
 import { FormNewThirdParties } from "./FormNewThirdParties";
 import { ProcessStatusAlert } from "../Alerts/ProcessStatusAlert";
@@ -909,9 +909,11 @@ export function FormNewCashRecipt({ InfoParams, reloadFun, process_instance_id, 
             cashReceiptPayload["doc_id"] = res.id
             cashReceiptPayload['instance_id'] = instance_id;
             cashReceiptPayload["ownSerial"] = res.ownSerial;
-            if (isElectron) {
-                await printCashRecipt(cashReceiptPayload, appInfo, true);
-                await printCashRecipt(cashReceiptPayload, appInfo, false);
+            if(isElectron){
+                await printCreatedDocument(async () => {
+                    await printCashRecipt(cashReceiptPayload,appInfo,true);
+                    await printCashRecipt(cashReceiptPayload,appInfo,false);
+                }, addNotification);
             }
         } else {
             addNotification({

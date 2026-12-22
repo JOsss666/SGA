@@ -14,7 +14,7 @@ import './FormNewCashRecipt.css'
 import './FormNewInvoice.css'
 import { FileInput } from "../../components/FileInput";
 import { LoadingSpace } from "../LoadingSpace";
-import { getNumberingRangesElectronicInvoices, moneyFormat, newElectronicInvoide, postInfo, printCashRecipt, printSellInvoice } from "../../../../utils/functions";
+import { getNumberingRangesElectronicInvoices, moneyFormat, newElectronicInvoide, postInfo, printCashRecipt, printSellInvoice, printCreatedDocument } from "../../../../utils/functions";
 import { NewElementSelect } from "../../components/NewElementSelect";
 import { FormNewThirdParties } from "./FormNewThirdParties";
 import { ProcessStatusAlert } from "../Alerts/ProcessStatusAlert";
@@ -1038,6 +1038,9 @@ export function FormNewInvoice({ InfoParams, reloadFun, process_instance_id, cli
                 }))
             );
 
+            // El campo está oculto al editar: se conserva para no sobrescribirlo vacío.
+            set_eInvoiceDescription(specialConfig.invoice_customer_description ?? "");
+
             // edit_items conserva el detalle; las facturas anteriores solo tienen invoice_items.
             let savedItems = specialConfig.edit_items ?? specialConfig.invoice_items;
             let legacyMovements = [];
@@ -1459,10 +1462,40 @@ export function FormNewInvoice({ InfoParams, reloadFun, process_instance_id, cli
                         : null,
                 paid_value: Number(bill.paid_value),
             })),
+            invoice_customer_description: e_invoiceDescription
         },
         user_id: userInfo.user_id,
         transactionDetails: buildTransactionDetails(),
     });
+
+    const printPhisicalInvoice = async(docResult, electronInfo)=>{
+        let infoToPrtint = {
+            docInfo:{
+                doc_id:docResult.id,
+                doc_type:FormInfo.doc_type,
+                instance_id:selectedInstances[0] ?? undefined,
+                description:FormInfo.description,
+                customerDescription:e_invoiceDescription,
+                concept_id:FormInfo.concept_id,
+                ownSerial: docResult.ownSerial,
+                total,
+                paymentMethod,
+                instanceOwnSerial:selectedInstances[0]?.ownSerial ?? undefined 
+            },
+            thirdPartyInfo:{
+                thirdParty_name:thirdPartyInfo.names
+            },
+            total,
+            paymentMethods:paymentMethod,
+            electronInfo,
+            totalTaxes,
+            taxes,
+            attachedItems: isSingleItemMode ? [singleItem]
+                : (isPresetMode ? itemBlocks.flatMap(getBlockLines) : attachedItems)
+        }
+        await printSellInvoice(infoToPrtint,appInfo,true);
+        await printSellInvoice(infoToPrtint,appInfo,false);
+    }
 
     // Creation Function
 
@@ -1630,8 +1663,8 @@ export function FormNewInvoice({ InfoParams, reloadFun, process_instance_id, cli
             }
 
             // Printintg Document Control
-            if (isElectron) {
-                await printPhisicalInvoice(res, e_info);
+            if(isElectron){
+                await printCreatedDocument(() => printPhisicalInvoice(res, e_info), addNotification);
             }
 
 
@@ -1789,8 +1822,11 @@ export function FormNewInvoice({ InfoParams, reloadFun, process_instance_id, cli
         }
         return ({
             id: res.sga_id.id,
-            code: res.data.bill.cufe,
-            url: res.data.bill.public_url
+            number:res.data.bill.number,
+            code:res.data.bill.cufe,
+            url: res.data.bill.public_url,
+            qr:res.data.bill.qr,
+            qr_image:res.data.bill.qr_image
         })
     }
 

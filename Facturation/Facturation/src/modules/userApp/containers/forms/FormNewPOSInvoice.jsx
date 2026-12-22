@@ -14,7 +14,7 @@ import './FormNewCashRecipt.css'
 import './FormNewPOSInvoice.css'
 import { FileInput } from "../../components/FileInput";
 import { LoadingSpace } from "../LoadingSpace";
-import { getNumberingRangesElectronicInvoices, moneyFormat, newElectronicInvoide, postInfo, printCashRecipt, printSellInvoice } from "../../../../utils/functions";
+import { getNumberingRangesElectronicInvoices, moneyFormat, newElectronicInvoide, postInfo, printCashRecipt, printSellInvoice, printCreatedDocument } from "../../../../utils/functions";
 import { NewElementSelect } from "../../components/NewElementSelect";
 import { FormNewThirdParties } from "./FormNewThirdParties";
 import { ProcessStatusAlert } from "../Alerts/ProcessStatusAlert";
@@ -1209,7 +1209,8 @@ const handleEditItemDetail = (blockIndex, itemIndex, key, value) => {
         ...FormInfo,
         specialConfig: {
             ...(FormInfo.specialConfig ?? {}),
-            invoice_items: buildInvoiceItemSnapshot()
+            invoice_items: buildInvoiceItemSnapshot(),
+            invoice_customer_description: e_invoiceDescription
         },
         user_id:userInfo.user_id,
         transactionDetails:buildTransactionDetails()
@@ -1222,6 +1223,8 @@ const handleEditItemDetail = (blockIndex, itemIndex, key, value) => {
                 doc_type:FormInfo.doc_type,
                 instance_id:selectedInstances[0] ?? undefined,
                 description:FormInfo.description,
+                customerDescription:e_invoiceDescription,
+                concept_id:FormInfo.concept_id,
                 ownSerial: docResult.ownSerial,
                 total,
                 paymentMethod,
@@ -1332,7 +1335,7 @@ const handleEditItemDetail = (blockIndex, itemIndex, key, value) => {
 
             // Printintg Document Control
             if(isElectron){
-                await printPhisicalInvoice(res, e_info);
+                await printCreatedDocument(() => printPhisicalInvoice(res, e_info), addNotification);
             }
 
 
@@ -1490,8 +1493,11 @@ const handleEditItemDetail = (blockIndex, itemIndex, key, value) => {
         }
         return({
             id: res.sga_id.id,
+            number:res.data.bill.number,
             code:res.data.bill.cufe,
-            url: res.data.bill.public_url
+            url: res.data.bill.public_url,
+            qr:res.data.bill.qr,
+            qr_image:res.data.bill.qr_image
         })
     }
 
