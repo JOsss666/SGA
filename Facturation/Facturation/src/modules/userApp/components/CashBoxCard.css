@@ -11,9 +11,7 @@
     transition: .3s;
 }
 
-.CashBoxCard:hover{
-    transform: scale(.95);
-}
+
 
 .CashBoxCard .openCard{
     position: absolute;

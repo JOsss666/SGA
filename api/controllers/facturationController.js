@@ -254,6 +254,20 @@ facturationController.newNote = (req,res)=>{
 }
 
 
+// opening_time se guarda en hora local de la compañía; closing_time y updated_at en UTC.
+// En turnos cerrados antes de registrar la hora de cierre, closing_time quedó igual a
+// created_at: se usa updated_at como aproximación y se marca como estimada.
+const shiftLocalTimeColumns = (timeZone) => `
+                to_char("Facturation".register_shifts.opening_time, 'YYYY-MM-DD"T"HH24:MI:SS') AS opening_time_local,
+                CASE WHEN "Facturation".register_shifts.status = 'closed' THEN to_char(
+                    (CASE WHEN "Facturation".register_shifts.closing_time > "Facturation".register_shifts.created_at
+                        THEN "Facturation".register_shifts.closing_time
+                        ELSE "Facturation".register_shifts.updated_at
+                    END AT TIME ZONE 'UTC') AT TIME ZONE (${timeZone}),
+                    'YYYY-MM-DD"T"HH24:MI:SS') END AS closing_time_local,
+                COALESCE("Facturation".register_shifts.status = 'closed'
+                    AND "Facturation".register_shifts.closing_time <= "Facturation".register_shifts.created_at, false) AS closing_time_estimated`;
+
 facturationController.getCashBoxes = (req,res)=>{
     let data = '';
     req.on('data',chunk=>{
@@ -296,9 +310,6 @@ facturationController.getCashBoxes = (req,res)=>{
             ? `WHERE ${whereClauses.join(" AND ")}`
             : "";
 
-        // opening_time se guarda en hora local de la compañía; closing_time y updated_at en UTC.
-        // En turnos cerrados antes de registrar la hora de cierre, closing_time quedó igual a
-        // created_at: se usa updated_at como aproximación y se marca como estimada.
         const timeZone = companyTimeZoneSql('$1');
         let sentence = `
             SELECT DISTINCT ON ("Treasury".cash_boxes.id)
@@ -306,15 +317,7 @@ facturationController.getCashBoxes = (req,res)=>{
                 "Facturation".register_shifts.id AS shift_id,
                 "Facturation".register_shifts.status AS shift_status,
                 "Facturation".register_shifts.opening_time,
-                to_char("Facturation".register_shifts.opening_time, 'YYYY-MM-DD"T"HH24:MI:SS') AS opening_time_local,
-                CASE WHEN "Facturation".register_shifts.status = 'closed' THEN to_char(
-                    (CASE WHEN "Facturation".register_shifts.closing_time > "Facturation".register_shifts.created_at
-                        THEN "Facturation".register_shifts.closing_time
-                        ELSE "Facturation".register_shifts.updated_at
-                    END AT TIME ZONE 'UTC') AT TIME ZONE (${timeZone}),
-                    'YYYY-MM-DD"T"HH24:MI:SS') END AS closing_time_local,
-                COALESCE("Facturation".register_shifts.status = 'closed'
-                    AND "Facturation".register_shifts.closing_time <= "Facturation".register_shifts.created_at, false) AS closing_time_estimated,
+                ${shiftLocalTimeColumns(timeZone)},
                 ${timeZone} AS business_time_zone,
                 "Facturation".register_shifts."initialBalance",
                 "Facturation".register_shifts."expectedBalance",
@@ -394,6 +397,9 @@ facturationController.getRegisterShift = (req,res)=>{
                 "Facturation".register_shifts.status, 
                 "Facturation".register_shifts.opening_time, 
                 "Facturation".register_shifts.closing_time, 
+                ${shiftLocalTimeColumns(companyTimeZoneSql('$1'))},
+                to_char("Facturation".register_shifts.opening_time, 'YYYY-MM-DD') AS business_date,
+                ${companyTimeZoneSql('$1')} AS business_time_zone,
                 "Facturation".register_shifts.created_at,
                 "Facturation".register_shifts.updated_at, 
                 "Facturation".register_shifts."cashBox_id",

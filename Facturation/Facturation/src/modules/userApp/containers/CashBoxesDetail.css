@@ -2,14 +2,31 @@
 .CashBoxesDeetail{
     display: flex;
     flex-direction: column;
+    box-sizing: border-box;
+    height: 100%;
+    overflow-y: auto;
     padding: 2vh;
     padding-left: 4vh;
 }
 
 .CashBoxesDeetailC{
     display: flex;
+    flex: 1;
     flex-direction: column;
     width: 100%;
+    min-height: 0;
+}
+
+/* El informe ocupa el alto que sobra y deja 2vh al final de la pantalla. */
+.CashBoxesDeetail .ReportDocument{
+    flex: 1;
+    min-height: 0;
+}
+
+.CashBoxesDeetail .ReportDocument .SpaceReport{
+    flex: 1;
+    height: auto;
+    min-height: 30vh;
 }
 
 .CashBoxesDeetailC .headS{
@@ -21,56 +38,107 @@
 .CashBoxesDeetailC .optionsCashBox{
     display: flex;
     flex-wrap: wrap;
+    align-items: stretch;
     width: 100%;
     gap: 2vh;
-    margin-top: 4vh;
+    margin: 3vh 0;
 }
 
 .CashBoxesDeetail .CashBoxOption{
-    height: 45vh;
-    width: 23%;
-    background-color: var(--menuAside);
-    border-radius: 2vh;
-    outline: solid .1vh var(--inputsBorder);
-    cursor: pointer;
-    transition: .3s ease;
-    padding: 1vh;
     display: flex;
-    flex-direction: column;
-}
-
-.CashBoxesDeetail .CashBoxOption:hover{
-    transform: scale(0.975);
-    background-color: var(--cardHover);
-}
-
-.CashBoxesDeetail .CashBoxOption .lastInstanceInfo{
-    display: flex;
-    flex-direction: column;
-    gap: .5vh;
-}
-
-.CashBoxesDeetail .CashBoxOption .lastInstanceInfo h5{
-    margin: 1vh;
-    font-size: clamp(2.2px,2.5vh,25px);
+    flex: 1 1 26vh;
+    min-width: 0;
+    min-height: 16vh;
+    padding: 2vh;
+    border: .1vh solid var(--inputsBorder);
+    border-radius: 1.8vh;
+    background-color: var(--inputsBg);
     color: var(--mainText);
+}
+
+.CashBoxesDeetail .CashBoxOption.lastShift{
+    flex: 1.5 1 38vh;
+    flex-direction: column;
+    gap: 1.2vh;
+}
+
+.CashBoxesDeetail .lastShiftHead{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1vh;
+}
+
+.CashBoxesDeetail .lastShiftHead h5{
+    margin: 0;
+    font-size: clamp(2px,2vh,20px);
+}
+
+.CashBoxesDeetail .lastShiftHead .TitleCard{
+    font-weight: 700;
+    font-size: clamp(3px,3vh,30px);
+}
+
+.CashBoxesDeetail .lastShift dl{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.2vh 2vh;
+    margin: 0;
+}
+
+.CashBoxesDeetail .lastShift dl div{
+    flex: 1 1 40%;
+    min-width: 0;
+}
+
+.CashBoxesDeetail .lastShift dt{
+    color: var(--descriptionText);
+    font-size: clamp(12px,1.6vh,16px);
+}
+
+.CashBoxesDeetail .lastShift dd{
+    margin: 0;
+    overflow: hidden;
+    font-size: clamp(14px,1.9vh,19px);
     font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.CashBoxesDeetail .CashBoxOption.cashAction{
+    align-items: center;
+    gap: 1.5vh;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color .2s ease;
+}
+
+.CashBoxesDeetail .CashBoxOption.cashAction:hover:not(:disabled){
+    border-color: var(--chatAccent);
+}
+
+.CashBoxesDeetail .CashBoxOption.cashAction:focus-visible{
+    outline: .25vh solid var(--chatAccent);
+    outline-offset: .2vh;
+}
+
+.CashBoxesDeetail .CashBoxOption.cashAction:disabled{
+    cursor: not-allowed;
+    opacity: .55;
 }
 
 .CashBoxesDeetail .CashBoxOption img{
-    width: 80%;
-    margin: auto;
-    margin-bottom: 2vh;
+    width: 45%;
+    max-width: 14vh;
+    flex-shrink: 0;
 }
 
-.CashBoxesDeetail .CashBoxOption .ttlImg{
-    margin: auto;
-    margin-top: 0;
-    text-align: center;
-    font-size: clamp(2.5px,3vh,30px);
-    padding: 0 2vh;
-    font-weight: 600;
+.CashBoxesDeetail .CashBoxOption strong{
+    min-width: 0;
     color: var(--mainText);
+    font-size: clamp(16px,2.4vh,24px);
+    font-weight: 600;
 }
 
 .CashBoxesDeetail .LoadingSpace{
@@ -87,4 +155,9 @@
 .CashBoxesDeetail .CashBoxesDeetailC .DisabledCashCard:hover{
     transform: scale(1.0);
     background-color: var(--menuAside);
+}
+@media (prefers-reduced-motion: reduce){
+    .CashBoxesDeetail .CashBoxOption.cashAction{
+        transition: none;
+    }
 }

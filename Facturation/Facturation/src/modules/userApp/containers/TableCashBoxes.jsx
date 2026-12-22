@@ -3,7 +3,7 @@ import { UserCard } from '../components/UserCard';
 import { moneyFormat } from '../../../utils/functions';
 import { UniversalTable } from './universalTable';
 
-const columns = [
+const baseColumns = [
     { key: 'shift_number', label: 'No. turno' },
     { key: 'name', label: 'Caja', minWidth: '12rem' },
     { key: 'status_label', label: 'Estado' },
@@ -19,6 +19,16 @@ const columns = [
     { key: 'description', label: 'Descripción', minWidth: '14rem' }
 ];
 
+// Ancho mínimo para que el título se lea completo junto a los botones de orden y filtro.
+// Usa vh/rem (no ch) para que cabecera y filas midan lo mismo.
+const columns = baseColumns.map((column) => ({
+    ...column,
+    minWidth: `max(${column.minWidth ?? '8rem'}, calc(${(column.label.length * 1.1 + 6).toFixed(1)}vh + 3rem))`
+}));
+
+// La tabla universal no suma los minWidth: sin esto las filas quedarían cortadas al desplazar.
+const tableWidth = `calc(${columns.map((column) => column.minWidth).join(' + ')})`;
+
 const renderMoney = ({ value }) => <span>{value == null ? '—' : moneyFormat(value)}</span>;
 
 const renderers = {
@@ -33,7 +43,7 @@ const renderers = {
 
 export function TableCashBoxes({ rows, searchValue, loading, onRowClick }) {
     return (
-        <div className="TableCashBoxes sgaTreasury">
+        <div className="TableCashBoxes sgaTreasury" style={{ '--cashTableWidth': tableWidth }}>
             <UniversalTable
                 columns={columns}
                 results={rows}

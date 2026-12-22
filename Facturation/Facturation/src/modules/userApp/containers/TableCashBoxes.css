@@ -4,3 +4,9 @@
     min-width: 0;
     padding: 1vh 2vh;
 }
+
+/* El componente fija min-width en línea; aquí se usa la suma real de las columnas. */
+.TableCashBoxes .universalTable .universalTableHeader,
+.TableCashBoxes .universalTable .universalTableBodyContent{
+    min-width: var(--cashTableWidth) !important;
+}

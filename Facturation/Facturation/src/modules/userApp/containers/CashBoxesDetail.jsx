@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react"
 import { useAlert, useAppInfo, useNotifications } from "../../../context/context";
-import { postInfo } from "../../../utils/functions";
+import { moneyFormat, postInfo } from "../../../utils/functions";
 import { useParams } from "react-router-dom";
 import { BoldTitle } from "../components/BoldTitle";
 import { DescriptionSpan } from "../components/DescriptionSpan";
 import { PathLocation } from "../components/PathLocation";
 import './CashBoxesDetail.css'
-import { LabelValue } from "../components/LabelValue";
+import { TagIndicator } from "../components/TagIndicator";
+import { CashBoxesCloseReport } from "./reports/CashBoxesCloseReport";
 import { LoadingSpace } from "./LoadingSpace";
 import { CashRegisterReport } from "./reports/CashRegisterReport";
 
@@ -21,20 +22,8 @@ export function CashBoxesDeetail(){
     const {appInfo,userConfig,userInfo} = useAppInfo();
     
     // Control
-    const [loading,setLoading] = useState(false);
+    const [loading,setLoading] = useState(true);
     const [disabled,setDisabled] = useState(false);
-
-    // utils functions
-    
-    const formatDate = (date)=>{
-        if(date != undefined){
-            let x = date.split('T');
-            let newDate = `${x[0]}`;
-            newDate += ` ${x[1].substring(0,5)}`
-            return newDate;
-        }
-        return `--/--/--`
-    }
 
     // getters of info
     
@@ -65,7 +54,7 @@ export function CashBoxesDeetail(){
             limit:1
         })
         if(res[0]){
-            setLastRegister(res[1][0]);
+            setLastRegister(res[1][0] ?? {});
         }
     };
 
@@ -133,6 +122,28 @@ export function CashBoxesDeetail(){
             popInAlert(<CashRegisterReport shift_id={lastRegister.id} />);
         }
 
+    // Mismo permiso por rol que da acceso a la sección: todas las cajas o solo las habilitadas.
+    const access = userConfig.access.sections.cashBoxes;
+    const canOperate = access.overAll === true
+        || (access.enabled ?? []).some((id)=>String(id) === String(params.cashBox_id));
+    const isOpen = lastRegister.status == 'open';
+    const [openingDate, openingHour] = lastRegister.opening_time_local?.split('T') ?? [];
+
+    const actions = [
+        {
+            title:'Abrir caja', action:openCashRegister, disabled:disabled || isOpen || !canOperate,
+            img:'https://cdnmain.sga360.co/static/Gemini_Generated_Image_mjegonmjegonmjeg-2_nmyqul.webp'
+        },
+        {
+            title:'Cerrar caja', action:closeCashRegister, disabled:disabled || !isOpen || !canOperate,
+            img:'https://cdnmain.sga360.co/static/Gemini_Generated_Image_ddi13yddi13yddi1-2_cehfsk.webp'
+        },
+        {
+            title:'Generar informe de cierre de caja', action:generateReportCashRegister, disabled:lastRegister.id == undefined,
+            img:'https://cdnmain.sga360.co/static/Gemini_Generated_Image_8f3lkr8f3lkr8f3l-2_awzvoa.webp'
+        }
+    ];
+
     return(
         <div className="CashBoxesDeetail">
                 {!loading && (<div className="CashBoxesDeetailC">
@@ -142,45 +153,33 @@ export function CashBoxesDeetail(){
                         <DescriptionSpan text={info.description}/>
                     </div>
                     <div className="optionsCashBox">
-                        <div className="CashBoxOption">
-                            {lastRegister.id != undefined && (
-                                <div className="lastInstanceInfo">
-                                    <h5>Información</h5>
-                                    <LabelValue title={'Saldo inicial'} value={<span>{lastRegister.initialBalance != undefined ? (lastRegister.initialBalance):0}</span>}/>
-                                    <LabelValue title={'Saldo actual'} value={<span>{lastRegister.initialBalance != undefined? (lastRegister.actual_balance):0}</span>}/>
-                                    <LabelValue title={'Diferencia'} value={<span>{lastRegister.initialBalance != undefined ? (lastRegister.diference):0}</span>}/>
-                                    <LabelValue title={'Fecha de apertura'} value={<span>{formatDate(lastRegister.opening_time)}</span>}/>
-                                    <LabelValue title={'Fecha de cierre'} value={<span>{formatDate(lastRegister.closing_time)}</span>}/>
-                                    <LabelValue title={'Estado'} value={<span>{lastRegister.status}</span>}/>
-                                </div>
-                            )}
-                            {lastRegister.id == undefined && (
+                        <div className="CashBoxOption lastShift">
+                            {lastRegister.id != undefined ? (
+                                <>
+                                    <div className="lastShiftHead">
+                                        <h5 className="TitleCard">Último turno</h5>
+                                        <TagIndicator title={isOpen ? 'Abierta':'Cerrada'} type={isOpen ? 'success':''} icon={null}/>
+                                    </div>
+                                    <dl>
+                                        <div><dt>Abrió</dt><dd title={lastRegister.responsable}>{lastRegister.responsable ?? '—'}</dd></div>
+                                        <div><dt>Fecha y hora</dt><dd>{openingDate ? `${openingDate} ${openingHour.slice(0,5)}` : '—'}</dd></div>
+                                        <div><dt>Saldo inicial</dt><dd>{moneyFormat(lastRegister.initialBalance)}</dd></div>
+                                        <div><dt>Saldo final</dt><dd>{moneyFormat(lastRegister.expectedBalance)}</dd></div>
+                                    </dl>
+                                </>
+                            ) : (
                                 <span>No hay info disponible</span>
                             )}
                         </div>
-                        <div className={`CashBoxOption 
-                            ${lastRegister.status == 'open'? 'DisabledCashCard':''}
-                        `} onClick={()=>{
-                            openCashRegister();
-                        }}>
-                            <img src="https://cdnmain.sga360.co/static/Gemini_Generated_Image_mjegonmjegonmjeg-2_nmyqul.webp" alt="" />
-                            <strong className="ttlImg">Abrir caja</strong>
-                        </div>
-                        <div className={`CashBoxOption 
-                                ${lastRegister.status != 'open'? 'DisabledCashCard':''}
-                            `} onClick={()=>{
-                                closeCashRegister();
-                            }}>
-                            <img src="https://cdnmain.sga360.co/static/Gemini_Generated_Image_ddi13yddi13yddi1-2_cehfsk.webp" alt="" />
-                            <strong className="ttlImg">Cerrar caja</strong>
-                        </div>
-                        <div className={`CashBoxOption `} onClick={()=>{
-                                generateReportCashRegister();
-                            }}>
-                            <img src="https://cdnmain.sga360.co/static/Gemini_Generated_Image_8f3lkr8f3lkr8f3l-2_awzvoa.webp" alt="" />
-                            <strong className="ttlImg">Generar informe de cierre de caja</strong>
-                        </div>
+                        {actions.map((option)=>(
+                            <button type="button" key={option.title} className="CashBoxOption cashAction"
+                                disabled={option.disabled} onClick={option.action}>
+                                <img src={option.img} alt=""/>
+                                <strong>{option.title}</strong>
+                            </button>
+                        ))}
                     </div>
+                    <CashBoxesCloseReport cashBoxId={params.cashBox_id} cashBoxName={info.name}/>
                 </div>)}
                 {loading && (
                     <LoadingSpace title={'Cargando información de la caja'} description={'Esto no debe tardar mucho.'}/>
