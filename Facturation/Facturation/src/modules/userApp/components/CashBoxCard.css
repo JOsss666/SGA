@@ -7,7 +7,6 @@
     border-radius: 1.8vh;
     background-color: var(--bg);
     color: var(--mainText);
-    box-shadow: var(--chatBubbleShadow);
     transition: border-color .2s ease, background-color .2s ease;
     transition: .3s;
 }
