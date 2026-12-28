@@ -162,7 +162,7 @@ const accessFilter = (access) => (!access || access.overAll ? undefined : access
  * @param {Function} [reloadFun] Se llama después de guardar.
  * @param {Function} [onSubmit] Reemplaza el guardado: recibe (payload, mode).
  */
-export function FormNewTreasuryMovement({ mode = 'income', instances = [], documents = [], reloadFun, onSubmit }) {
+export function FormNewTreasuryMovement({ mode = 'income', instances = [], documents = [], accountIds, reloadFun, onSubmit }) {
     const { appInfo, userInfo, userConfig } = useAppInfo();
     const { addNotification } = useNotifications();
     const { popOutAlert } = useAlert();
@@ -177,7 +177,9 @@ export function FormNewTreasuryMovement({ mode = 'income', instances = [], docum
 
     const [selectedThirdParty, setSelectedThirdParty] = useState('');
     // Las cuentas llegan desmarcadas: el usuario elige cuáles liquidar.
-    const [checked, setChecked] = useState({});
+    const [checked, setChecked] = useState(() =>
+        Object.fromEntries((accountIds ?? []).map((id) => [String(id), true]))
+    );
     const [amounts, setAmounts] = useState({});
     const [payments, setPayments] = useState([]);
     const [conceptId, setConceptId] = useState('');
@@ -259,10 +261,13 @@ export function FormNewTreasuryMovement({ mode = 'income', instances = [], docum
     const requestedInstances = instances.map(instanceKey).filter(Boolean);
     const requestedDocuments = documents.map(documentKey).filter(Boolean);
     const isScoped = instances.length > 0 || documents.length > 0;
-    const scopeKey = JSON.stringify([requestedInstances, requestedDocuments]);
+    const scopeKey = JSON.stringify([requestedInstances, requestedDocuments, accountIds]);
 
     const { scopedAccounts, missingCount } = useMemo(() => {
-        const accounts = data?.accounts ?? [];
+        const allowedAccounts = Array.isArray(accountIds) ? new Set(accountIds.map(String)) : null;
+        const accounts = (data?.accounts ?? []).filter(
+            (account) => !allowedAccounts || allowedAccounts.has(String(account.id))
+        );
         if (!isScoped) return { scopedAccounts: accounts, missingCount: 0 };
 
         const wantedInstances = new Set(requestedInstances);
