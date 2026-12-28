@@ -31,6 +31,20 @@
     --accountingAdjustmentButtonText:#FFFFFF;
     --noticeLike:#FB2C36;
     --illustrationBg:url('https://cdnmain.sga360.co/static/IllustrationBgLight.jpg');
+    /* Tokens del chat IA (mismos valores que Facturación) */
+    --tagRedText: #b83c32;
+    --tagNeutralText: #363638;
+    --tagRedBg: #ffebe7;
+    --statusError: #dc2626;
+    --tagAmberText: #886210;
+    --tagAmberBg: #fff6d9;
+    --tagBlueBg: #eaf1ff;
+    --tagBlueText: #2867c7;
+    --tagGreenText: #147e4b;
+    --tagInfoText: #08788f;
+    --tagInfoBg: #e4f6fc;
+    --tagGreenBg: #e4faf1;
+    --statusSuccess: #31C950;
 }
 
 :root.dark {
@@ -63,6 +77,20 @@
     --accountingAdjustmentButtonText:#FFFFFF;
     --noticeLike:#FB2C36;
     --illustrationBg:url('https://cdnmain.sga360.co/static/IllustrationBgDark.jpg');
+    /* Tokens del chat IA (mismos valores que Facturación) */
+    --tagRedText: #ffaaa1;
+    --tagNeutralText: #dedee4;
+    --tagRedBg: #442425;
+    --statusError: #f87171;
+    --tagAmberText: #f5d379;
+    --tagAmberBg: #3d321b;
+    --tagBlueBg: #192e50;
+    --tagBlueText: #8bb8ff;
+    --tagGreenText: #78e2ad;
+    --tagInfoText: #77d5ec;
+    --tagInfoBg: #123541;
+    --tagGreenBg: #123b2b;
+    --statusSuccess: #4ade80;
 }
 
 .UserApp{

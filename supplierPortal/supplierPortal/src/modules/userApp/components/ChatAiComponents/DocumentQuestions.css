@@ -1,0 +1,230 @@
+@import '../../containers/UserApp.css';
+
+.DocumentQuestions{
+    display: flex;
+    flex-direction: column;
+    gap: 1.6vh;
+    margin-top: 1.6vh;
+    padding: 2vh;
+    max-width: 70vh;
+    border: solid .1vh var(--inputsBorder);
+    border-radius: 2vh;
+    background-color: var(--menuAside);
+}
+
+.documentQuestionHeader{
+    display: flex;
+    gap: 2vh;
+}
+
+.documentQuestionHeader h3{
+    margin: 0;
+    color: var(--mainText);
+    font-size: clamp(2.5px,2.5vh,25px);
+    font-weight: 600;
+    line-height: 1.35;
+    margin: auto 0;
+}
+
+.documentQuestionStep{
+    display: inline-flex;
+    align-items: center;
+    gap: .8vh;
+    flex-shrink: 0;
+    color: var(--secondaryText, var(--mainText));
+    font-size: clamp(2px,1.8vh,18px);
+    white-space: nowrap;
+    background-color:var(--cardHover);
+    border: solid .1vh var(--inputsBorder);
+    padding: 1vh;
+    margin: auto;
+    margin-right: 0;
+    border-radius: 1vh;
+}
+
+.documentQuestionBack{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 3.2vh;
+    height: 3.2vh;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+.documentQuestionBack:hover:not(:disabled){
+    background-color: var(--cardHover);
+}
+
+.documentQuestionOptions{
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: .8vh;
+}
+
+.DocumentQuestions .documentQuestionSearch{
+    display: flex;
+    flex-direction: column;
+    gap: .6vh;
+    color: var(--mainText);
+    font-size: clamp(1rem, 1.8vh, 1.15rem);
+}
+
+.DocumentQuestions .documentQuestionSearch input{
+    min-width: 0;
+    width: 100%;
+    padding: 1vh 1.2vh;
+    border: solid .1vh var(--inputsBorder);
+    border-radius: 1vh;
+    background-color: var(--cardHover);
+    color: var(--mainText);
+    font: inherit;
+}
+
+.DocumentQuestions .documentQuestionSearch input:focus-visible{
+    outline: solid .2vh var(--chatAccent);
+    outline-offset: .2vh;
+}
+
+.DocumentQuestions .documentQuestionNote{
+    margin: 0;
+    color: var(--descriptionText);
+    font-size: clamp(1.8px,1.8vh,18px);
+    background-color: var(--cardHover);
+    padding: 1vh;
+    border-radius: 1vh;
+    line-height: 2.2vh;
+}
+
+.DocumentQuestions .documentQuestionNote i{
+    margin-right: .8vh;
+}
+
+.DocumentQuestions .documentQuestionOptionsScrollable{
+    max-height: min(45vh, 24rem);
+    overflow-y: auto;
+    padding: .3vh;
+    overscroll-behavior: contain;
+}
+
+.documentQuestionOptions button{
+    display: flex;
+    align-items: center;
+    gap: 1.6vh;
+    width: 100%;
+    padding: 1.3vh 1.6vh;
+    border: solid .1vh transparent;
+    border-radius: 1.4vh;
+    background-color: transparent;
+    color: var(--mainText);
+    font: inherit;
+    font-size: clamp(2px,2vh,20px);
+    text-align: left;
+    cursor: pointer;
+}
+
+.documentQuestionOptions button.selected{
+    border-color: var(--chatAccent);
+    background-color: var(--cardHover);
+}
+
+.documentQuestionOptions button:focus-visible{
+    outline: solid .2vh var(--chatAccent);
+    outline-offset: .2vh;
+}
+
+.documentQuestionOptions button:disabled{
+    cursor: default;
+    opacity: .7;
+}
+
+.optionNumber{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 3vh;
+    height: 3vh;
+    border: solid .1vh var(--inputsBorder);
+    border-radius: 1vh;
+    font-size: clamp(2px,1.7vh,17px);
+}
+
+.optionText{
+    display: flex;
+    flex-direction: column;
+    gap: .3vh;
+    flex: 1;
+    min-width: 0;
+    color: var(--mainText) !important;
+}
+
+.optionDescription{
+    color: var(--secondaryText, var(--mainText));
+    opacity: .75;
+    font-size: clamp(2px,1.7vh,17px);
+}
+
+.optionCheck{
+    color: var(--chatAccent);
+}
+
+.documentQuestionStatus,
+.documentQuestionError{
+    margin: 0;
+    font-size: clamp(2px,1.8vh,18px);
+}
+
+.documentQuestionStatus i{
+    margin-right: .8vh;
+    color: var(--chatAccent);
+}
+
+.documentQuestionError{
+    color: var(--errorText, #e5484d);
+}
+
+.DocumentQuestionsDone{
+    padding: 1.4vh 2vh;
+}
+
+.DocumentQuestionsDone ul{
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: .6vh;
+}
+
+.DocumentQuestionsDone li{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 1vh;
+    font-size: clamp(2px,1.8vh,18px);
+}
+
+.DocumentQuestionsDone i{
+    color: var(--chatAccent);
+}
+
+.doneQuestion{
+    opacity: .75;
+}
+.documentQuestionOptions button:hover:not(:disabled){
+    background-color: var(--cardHover);
+    border: solid .1vh var(--inputsBorder);
+}
+
+@media (prefers-reduced-motion: no-preference){
+    .documentQuestionOptions button{
+        transition: background-color .15s ease, border-color .15s ease;
+    }
+}

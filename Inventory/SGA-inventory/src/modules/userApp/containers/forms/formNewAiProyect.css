@@ -1,0 +1,38 @@
+.formNewAiProyect{
+    display: flex;
+    flex-direction: column;
+    width: min(90vw, 70vh);
+    padding: 2vh;
+    padding-top: 6vh;
+}
+
+.formNewAiProyect .BoldTitle{
+    margin: 0 auto;
+    margin-bottom: 2vh;
+}
+
+.formNewAiProyect form{
+    display: flex;
+    flex-direction: column;
+    gap: 3vh;
+}
+
+.formNewAiProyect .FacturationFormInput{
+    min-width: 0;
+}
+
+.formNewAiProyect .FacturationFormInput .inputContainer textarea{
+    height: 11vh;
+    resize: vertical;
+}
+
+.formNewAiProyect .formNewAiProyectHint{
+    margin: 0;
+    color: var(--descriptionText);
+    font-size: clamp(2px,1.8vh,18px);
+}
+
+.formNewAiProyect .FormButton:disabled{
+    opacity: .55;
+    cursor: default;
+}

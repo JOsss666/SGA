@@ -13,8 +13,10 @@ Usa únicamente los puntos aplicables al cambio realizado.
 - Los archivos nuevos y sus identificadores siguen `camelCase`.
 - Cada JSX visual nuevo tiene e importa su CSS homónimo.
 - Cada selector local está bajo la clase raíz del archivo.
-- El layout nuevo usa Flexbox; no se introdujo Grid sin petición explícita.
-- Los colores, espaciados y tipografía consumen tokens CSS; no hay colores fijos locales nuevos.
+- Se revisaron las declaraciones CSS y estilos inline añadidos o modificados: la distribución usa Flexbox y no se introdujeron Grid ni propiedades `grid-*` sin petición explícita.
+- Las dimensiones fluidas usan `clamp()` con límites adecuados; no hay tamaños basados exclusivamente en viewport donde se requieran límites. Se probaron anchos de escritorio, intermedio y móvil, además de zoom y texto largo.
+- La tipografía adaptable usa `clamp()` con límites en `px`; la fija usa `px`. Se comprobó la legibilidad y el zoom.
+- Los colores, espaciados y tipografía consumen tokens CSS existentes cuando sean adecuados y cumplan estas reglas; no hay colores fijos locales nuevos.
 - Light y dark conservan contraste, jerarquía y estados reconocibles.
 
 ## Experiencia

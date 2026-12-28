@@ -77,9 +77,25 @@
     text-overflow: ellipsis;
 }
 
+/* Cubre la tarjeta para abrir la vista previa; «Quitar» queda por encima. */
+.AttachmentCard .attachmentOpen{
+    position: absolute;
+    inset: 0;
+    border: none;
+    border-radius: inherit;
+    background: transparent;
+    cursor: pointer;
+}
+
+.AttachmentCard .attachmentOpen:focus-visible{
+    outline: 2px solid var(--chatAccent);
+    outline-offset: -2px;
+}
+
 /* Quitar: visible al pasar el mouse o con foco; siempre visible en táctil */
 .AttachmentCard .attachmentRemove{
     position: absolute;
+    z-index: 1;
     top: .6vh;
     left: .6vh;
     width: 24px;

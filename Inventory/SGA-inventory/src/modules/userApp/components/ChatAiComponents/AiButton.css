@@ -7,17 +7,17 @@
 }
 
 .AiButton button{
-    padding: .1vh;
+    padding: .5vh;
     width: fit-content;
     border-radius:4vh;
     display: flex;
     border: hidden;
-    background-image: linear-gradient(45deg,#B8E6FE,#05DF72);
+    background-image: linear-gradient(45deg,#B8E6FE,#F4A8FF);
     cursor: pointer;
-    box-shadow: 0 0 3vh #B8E6FE;
+    box-shadow: 0 0 3vh #F6CFFF;
 }
 
-.AiButton button img{
+.AiButton button svg{
     height: 5vh;
     width: 5vh;
     margin: auto;

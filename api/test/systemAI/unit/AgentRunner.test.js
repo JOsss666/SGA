@@ -120,3 +120,18 @@ test('propaga incrementalmente los fragmentos del proveedor', async () => {
     assert.deepEqual(received, ['Hola', ' mundo']);
     assert.equal(result.output, 'Hola mundo');
 });
+
+test('indica al agente la fecha comercial de la compañía', () => {
+    const runner = new AgentRunner({ agentRegistry: null, provider: null });
+    const agent = { instructions: 'Base.', skills: [] };
+    assert.match(runner.resolveInstructions(agent, undefined, { today: '2026-12-19', timeZone: 'America/Bogota' }), /Hoy es 2026-12-19/);
+    assert.doesNotMatch(runner.resolveInstructions(agent, undefined, null), /Hoy es/);
+});
+
+test('limitar las tools de una tarea nunca amplía las del agente', () => {
+    const tools = { resolve: ids => ids };
+    const runner = new AgentRunner({ agentRegistry: null, provider: null, tools });
+    const agent = { tools: ['a', 'b'], skills: [] };
+    assert.deepEqual(runner.resolveTools(agent, ['b', 'create-sell-invoice']), ['b']);
+    assert.deepEqual(runner.resolveTools(agent, []), []);
+});

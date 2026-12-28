@@ -6,7 +6,16 @@ import { useAlert, useAppInfo } from '../../../../context/context';
 import { LoadingSpace } from '../LoadingSpace';
 import { MoreOptions } from '../../components/MoreOptions';
 
-export function PreviewFile({id}){
+// Tipos que el navegador puede mostrar. El resto se abre como texto plano: así un
+// archivo local nunca se interpreta como HTML o SVG dentro de la aplicación.
+const LOCAL_TYPES = Object.freeze({
+    pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg',
+    gif: 'image/gif', webp: 'image/webp'
+});
+const TEXT_EXTENSIONS = Object.freeze(['csv', 'md', 'txt', 'json']);
+
+/** Muestra un archivo guardado (`id`) o uno que aún está en el navegador (`localFile`). */
+export function PreviewFile({id, localFile}){
 
     // Requirements
     const {appInfo} = useAppInfo();
@@ -79,7 +88,8 @@ export function PreviewFile({id}){
     const actions = [
         {text:'Descargar', icon:<i className="fa-solid fa-cloud-arrow-down"/>, action:()=>handleAction(downloadAttachment)},
         ...(canPrint ? [{text:'Imprimir', icon:<i className="fa-solid fa-print"/>, action:()=>handleAction(printAttachment)}] : []),
-        {text:'Compartir', icon:<i className="fa-solid fa-arrow-up-from-bracket"/>, action:()=>handleAction(shareAttachment)},
+        // Un archivo local no tiene enlace que compartir.
+        ...(!localFile ? [{text:'Compartir', icon:<i className="fa-solid fa-arrow-up-from-bracket"/>, action:()=>handleAction(shareAttachment)}] : []),
         {text:'Abrir en nueva pestaña', icon:<i className="fa-solid fa-up-right-from-square"/>, action:()=>handleAction(openAttachmentInNewTab)}
     ];
 
@@ -97,8 +107,8 @@ export function PreviewFile({id}){
             );
         }
 
-        // Si es PDF, usamos iframe
-        if (type === 'application/pdf') {
+        // PDF y texto van en un iframe
+        if (type === 'application/pdf' || (localFile && type?.startsWith('text/plain'))) {
             return (
                 <iframe
                     src={`${info.url}#toolbar=0`}
@@ -126,6 +136,7 @@ export function PreviewFile({id}){
 
     useEffect(()=>{
         const controller = new AbortController();
+        let localUrl;
         actionInProgress.current = null;
         setInfo(null);
         setLoading(true);
@@ -153,13 +164,22 @@ export function PreviewFile({id}){
                 if(!controller.signal.aborted) setLoading(false);
             }
         };
-        if(id != null && appInfo.company_id != null) loadFile();
+        if(localFile) {
+            const extension = localFile.name.split('.').pop()?.toLowerCase();
+            const type = LOCAL_TYPES[extension]
+                || (TEXT_EXTENSIONS.includes(extension) ? 'text/plain;charset=utf-8' : 'application/octet-stream');
+            localUrl = URL.createObjectURL(new Blob([localFile], {type}));
+            setInfo({name:localFile.name, type, url:localUrl});
+            setLoading(false);
+        }
+        else if(id != null && appInfo.company_id != null) loadFile();
         else setLoading(false);
         return ()=>{
             controller.abort();
             actionInProgress.current = null;
+            if(localUrl) URL.revokeObjectURL(localUrl);
         };
-    },[id, appInfo.company_id]);
+    },[id, localFile, appInfo.company_id]);
 
 
     return(

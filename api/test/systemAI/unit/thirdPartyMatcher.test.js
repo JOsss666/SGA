@@ -37,3 +37,40 @@ test('no confunde nombres solo parecidos en el prefijo', () => {
     assert.equal(result.candidates[0].id, 1);
     assert.ok(!result.candidates.some(c => c.id === 2 && c.score >= 0.85));
 });
+
+test('prioriza la cámara correcta sobre nombres de cámaras de otras ciudades', () => {
+    const candidates = [
+        { id: 1, names: 'CAMARA DE COMERCIO DE MEDELLIN', type: 'supplier' },
+        { id: 2, names: 'CAMARA DE COMERCIO DE CALI', type: 'supplier' },
+        { id: 3, names: 'CÁMARA DE COMERCIO DE BOGOTÁ', type: 'supplier' },
+        { id: 4, names: 'CAMARA DE COMERCIO', type: 'supplier' }
+    ];
+    const result = matchThirdParty(candidates, {
+        name: '26-09-01 CAMARA DE COMERCIO DE BOGOTA 11162089.pdf', role: 'supplier'
+    });
+    assert.equal(result.match_type, 'suggested');
+    assert.equal(result.candidates[0].id, 3);
+});
+
+test('no confunde dominios .com.co y no usa correos públicos como coincidencia', () => {
+    const candidates = [
+        { id: 1, names: 'Empresa Uno', mail: 'uno@uno.com.co' },
+        { id: 2, names: 'Empresa Dos', mail: 'dos@dos.com.co' },
+        { id: 3, names: 'Empresa Tres', mail: 'tres@gmail.com' }
+    ];
+    assert.equal(matchThirdParty(candidates, { email: 'ventas@dos.com.co' }).candidates[0].id, 2);
+    assert.equal(matchThirdParty(candidates, { email: 'otra@gmail.com' }).match_type, 'none');
+});
+
+test('una identificación parcial o similar requiere confirmación', () => {
+    const result = matchThirdParty([{ id: 1, names: 'Empresa', indentification_number: '900123456' }], {
+        identification_number: '900123456-7'
+    });
+    assert.equal(result.match_type, 'suggested');
+    assert.equal(result.candidates[0].id, 1);
+});
+
+test('encuentra nombres parciales al escribir en el buscador', () => {
+    const result = matchThirdParty([{ id: 3, names: 'CÁMARA DE COMERCIO DE BOGOTÁ' }], { name: 'cama' });
+    assert.equal(result.candidates[0].id, 3);
+});

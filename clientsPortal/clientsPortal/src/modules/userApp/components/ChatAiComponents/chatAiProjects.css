@@ -1,0 +1,46 @@
+.chatAiProjects,
+.chatAiProjects .chatAiProject{
+    display: flex;
+    flex-direction: column;
+    gap: .3rem;
+}
+
+.chatAiProjects button:focus-visible{
+    outline: 2px solid var(--chatAccent);
+    outline-offset: 2px;
+}
+
+.chatAiProjects .chatAiProjectChats{
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+    padding-left: .85rem;
+    border-left: 1px solid var(--inputsBorder);
+    margin-left: .6rem;
+}
+
+.chatAiProjects .chatAiProjectChats p,
+.chatAiProjects > p{
+    margin: .25rem;
+    color: var(--descriptionText);
+    font-size: clamp(1.8px,1.8vh,18px);
+}
+
+.chatAiProjects .emptyMessage{
+    margin-left: 1vh;
+}
+
+.chatAiProjects .emptyMessage i{
+    margin-right: 1vh;
+}
+
+.chatAiProjects .chatAiProjectError{
+    color: var(--tagRedText);
+}
+
+.chatAiProjects .chatAiProjectChats .chatAiProjectMore{
+    align-self: flex-start;
+    padding: .4rem;
+    color: var(--chatAccent);
+    text-align: left;
+}

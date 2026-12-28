@@ -57,7 +57,7 @@ const serializeClient = (client) => client && ({
 });
 
 const listTools = () => toolRegistry.list()
-    .filter(tool => tool.operation === 'read')
+    .filter(tool => tool.operation === 'read' && (tool.surfaces ?? ['mcp']).includes('mcp'))
     .map(tool => ({
         name: tool.definition.function.name,
         description: tool.definition.function.description

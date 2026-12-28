@@ -1,0 +1,317 @@
+[
+  {
+    "input": "¿Cuánto vendimos hoy?",
+    "agent_id": "general-assistant",
+    "complexity": "simple"
+  },
+  {
+    "input": "¿Cuántas facturas de venta van este mes?",
+    "agent_id": "general-assistant",
+    "complexity": "simple"
+  },
+  {
+    "input": "Muéstrame la última factura de venta",
+    "agent_id": "general-assistant",
+    "complexity": "simple"
+  },
+  {
+    "input": "Busca la OT#7898",
+    "agent_id": "general-assistant",
+    "complexity": "simple"
+  },
+  {
+    "input": "¿Qué órdenes de producción están abiertas?",
+    "agent_id": "general-assistant",
+    "complexity": "simple"
+  },
+  {
+    "input": "Resume los documentos de compra del último trimestre",
+    "agent_id": "general-assistant",
+    "complexity": "simple"
+  },
+  {
+    "input": "Muéstrame el balance de cuentas con saldo",
+    "agent_id": "general-assistant",
+    "complexity": "simple"
+  },
+  {
+    "input": "¿Cuál es el correo del cliente Ferretería El Tornillo?",
+    "agent_id": "general-assistant",
+    "complexity": "simple"
+  },
+  {
+    "input": "¿Cómo registro un abono con recibo de caja?",
+    "agent_id": "general-assistant",
+    "complexity": "simple"
+  },
+  {
+    "input": "Hazme una gráfica de las ventas por mes",
+    "agent_id": "general-assistant",
+    "complexity": "simple"
+  },
+  {
+    "input": "¿Quién me debe plata?",
+    "agent_id": "general-assistant",
+    "complexity": "simple"
+  },
+  {
+    "input": "¿Cuánto le hemos comprado a Aceros del Norte este año?",
+    "agent_id": "general-assistant",
+    "complexity": "simple"
+  },
+  {
+    "input": "Busca el recibo de caja 1520",
+    "agent_id": "general-assistant",
+    "complexity": "simple"
+  },
+  {
+    "input": "¿Cuántos proveedores tenemos?",
+    "agent_id": "general-assistant",
+    "complexity": "simple"
+  },
+  {
+    "input": "Hola",
+    "agent_id": "general-assistant",
+    "complexity": "simple"
+  },
+  {
+    "input": "¿Qué puedes hacer?",
+    "agent_id": "general-assistant",
+    "complexity": "simple"
+  },
+  {
+    "input": "Busca un documento por valor de 1.250.000",
+    "agent_id": "general-assistant",
+    "complexity": "simple"
+  },
+  {
+    "input": "Muéstrame la factura de compra FC 33",
+    "agent_id": "general-assistant",
+    "complexity": "simple"
+  },
+  {
+    "input": "Compara las ventas de este mes con las del anterior y dime qué clientes dejaron de comprar",
+    "agent_id": "general-assistant",
+    "complexity": "compound"
+  },
+  {
+    "input": "Dame las ventas de la semana, la cartera vencida y los procesos atrasados",
+    "agent_id": "general-assistant",
+    "complexity": "compound"
+  },
+  {
+    "input": "Busca al cliente Juan Pérez, revisa cuánto debe y dime cómo registrar su abono",
+    "agent_id": "general-assistant",
+    "complexity": "compound"
+  },
+  {
+    "input": "Identifica mis 5 mejores clientes del año y para cada uno revisa si tiene saldo pendiente",
+    "agent_id": "general-assistant",
+    "complexity": "compound"
+  },
+  {
+    "input": "Revisa las compras del mes, dime qué proveedor subió más y explícame cómo registrar un pago",
+    "agent_id": "general-assistant",
+    "complexity": "compound"
+  },
+  {
+    "input": "Registra esta factura",
+    "agent_id": "document-classifier",
+    "files": [
+      "factura_proveedor.pdf"
+    ]
+  },
+  {
+    "input": "Causa estos documentos",
+    "agent_id": "document-classifier",
+    "files": [
+      "fac1.pdf",
+      "fac2.jpg"
+    ]
+  },
+  {
+    "input": "Convierte este soporte en un recibo de caja",
+    "agent_id": "document-classifier",
+    "files": [
+      "consignacion.jpg"
+    ]
+  },
+  {
+    "input": "Analiza los adjuntos.",
+    "agent_id": "general-assistant",
+    "files": [
+      "reporte.csv"
+    ]
+  },
+  {
+    "input": "¿Cuál es el total de este documento?",
+    "agent_id": "general-assistant",
+    "files": [
+      "cotizacion.pdf"
+    ]
+  },
+  {
+    "input": "Resume este archivo",
+    "agent_id": "general-assistant",
+    "files": [
+      "notas.md"
+    ]
+  },
+  {
+    "input": "Registra la factura que te pasé",
+    "agent_id": "general-assistant"
+  },
+  {
+    "input": "Alfa SAS",
+    "agent_id": "general-assistant",
+    "pending": {
+      "objective": "Saldo de un cliente y sus procesos atrasados",
+      "question": "Hay dos clientes llamados Alfa (Alfa SAS y Alfa Ltda). ¿Cuál es?"
+    },
+    "resumes_pending": true,
+    "history": [
+      {
+        "role": "user",
+        "content": "Dame el saldo del cliente Alfa y sus procesos atrasados"
+      },
+      {
+        "role": "assistant",
+        "content": "Hay dos clientes llamados Alfa (Alfa SAS y Alfa Ltda). ¿Cuál es?"
+      }
+    ]
+  },
+  {
+    "input": "el segundo",
+    "agent_id": "general-assistant",
+    "pending": {
+      "objective": "Saldo de un cliente y sus procesos atrasados",
+      "question": "Hay dos clientes llamados Alfa (Alfa SAS y Alfa Ltda). ¿Cuál es?"
+    },
+    "resumes_pending": true,
+    "history": [
+      {
+        "role": "user",
+        "content": "Dame el saldo del cliente Alfa y sus procesos atrasados"
+      },
+      {
+        "role": "assistant",
+        "content": "Hay dos clientes llamados Alfa (Alfa SAS y Alfa Ltda). ¿Cuál es?"
+      }
+    ]
+  },
+  {
+    "input": "la limitada, por favor",
+    "agent_id": "general-assistant",
+    "pending": {
+      "objective": "Saldo de un cliente y sus procesos atrasados",
+      "question": "Hay dos clientes llamados Alfa (Alfa SAS y Alfa Ltda). ¿Cuál es?"
+    },
+    "resumes_pending": true,
+    "history": [
+      {
+        "role": "user",
+        "content": "Dame el saldo del cliente Alfa y sus procesos atrasados"
+      },
+      {
+        "role": "assistant",
+        "content": "Hay dos clientes llamados Alfa (Alfa SAS y Alfa Ltda). ¿Cuál es?"
+      }
+    ]
+  },
+  {
+    "input": "sigue",
+    "agent_id": "general-assistant",
+    "pending": {
+      "objective": "Saldo de un cliente y sus procesos atrasados",
+      "question": "Hay dos clientes llamados Alfa (Alfa SAS y Alfa Ltda). ¿Cuál es?"
+    },
+    "resumes_pending": true,
+    "history": [
+      {
+        "role": "user",
+        "content": "Dame el saldo del cliente Alfa y sus procesos atrasados"
+      },
+      {
+        "role": "assistant",
+        "content": "Hay dos clientes llamados Alfa (Alfa SAS y Alfa Ltda). ¿Cuál es?"
+      }
+    ]
+  },
+  {
+    "input": "¿Cuánto vendimos hoy?",
+    "agent_id": "general-assistant",
+    "pending": {
+      "objective": "Saldo de un cliente y sus procesos atrasados",
+      "question": "Hay dos clientes llamados Alfa (Alfa SAS y Alfa Ltda). ¿Cuál es?"
+    },
+    "resumes_pending": false,
+    "history": [
+      {
+        "role": "user",
+        "content": "Dame el saldo del cliente Alfa y sus procesos atrasados"
+      },
+      {
+        "role": "assistant",
+        "content": "Hay dos clientes llamados Alfa (Alfa SAS y Alfa Ltda). ¿Cuál es?"
+      }
+    ]
+  },
+  {
+    "input": "Gracias",
+    "agent_id": "general-assistant",
+    "pending": {
+      "objective": "Saldo de un cliente y sus procesos atrasados",
+      "question": "Hay dos clientes llamados Alfa (Alfa SAS y Alfa Ltda). ¿Cuál es?"
+    },
+    "resumes_pending": false,
+    "history": [
+      {
+        "role": "user",
+        "content": "Dame el saldo del cliente Alfa y sus procesos atrasados"
+      },
+      {
+        "role": "assistant",
+        "content": "Hay dos clientes llamados Alfa (Alfa SAS y Alfa Ltda). ¿Cuál es?"
+      }
+    ]
+  },
+  {
+    "input": "Muéstrame la última factura de compra",
+    "agent_id": "general-assistant",
+    "pending": {
+      "objective": "Saldo de un cliente y sus procesos atrasados",
+      "question": "Hay dos clientes llamados Alfa (Alfa SAS y Alfa Ltda). ¿Cuál es?"
+    },
+    "resumes_pending": false,
+    "history": [
+      {
+        "role": "user",
+        "content": "Dame el saldo del cliente Alfa y sus procesos atrasados"
+      },
+      {
+        "role": "assistant",
+        "content": "Hay dos clientes llamados Alfa (Alfa SAS y Alfa Ltda). ¿Cuál es?"
+      }
+    ]
+  },
+  {
+    "input": "Abona 50000 a la cartera de Ferretería El Sol en efectivo",
+    "agent_id": "general-assistant",
+    "complexity": "simple"
+  },
+  {
+    "input": "Haz un recibo de caja a Juan Pérez por 120000",
+    "agent_id": "general-assistant",
+    "complexity": "simple"
+  },
+  {
+    "input": "Hazle una factura a Juan Pérez de 2 martillos a 15000 cada uno en efectivo",
+    "agent_id": "general-assistant",
+    "complexity": "simple"
+  },
+  {
+    "input": "Factura 3 bultos de cemento a 32000 a crédito para Constructora Norte",
+    "agent_id": "general-assistant",
+    "complexity": "simple"
+  }
+]

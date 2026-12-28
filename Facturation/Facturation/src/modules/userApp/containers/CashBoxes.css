@@ -21,6 +21,10 @@
     padding-left: 2vh;
 }
 
+.CashBoxes .searchOptions .SelectOptions{
+    margin: auto 0;
+}
+
 .CashBoxes .searchOptions .SearchBar{
     width: fit-content;
 }

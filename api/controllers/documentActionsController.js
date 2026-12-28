@@ -1,5 +1,6 @@
 import { withTransaction, queryDataBase } from '../app.js';
 import { documentActionsService } from '../services/documentActionsService.js';
+import utilsController from './utilsController.js';
 
 // Controlador delgado: resuelve compañía/usuario/documento de la solicitud, ejecuta la
 // acción en una transacción y traduce errores. NO contiene reglas de negocio; esas viven
@@ -21,20 +22,50 @@ function createHandler(run) {
                 companyId: resolveCompanyId(req),
                 userId: resolveUserId(req),
                 docId: req.body?.doc_id,
-                changes: req.body?.changes
+                changes: req.body?.changes,
             };
-            const result = await withTransaction(client => run(client, input));
-            const { ledgerChanged, ...body } = result;
+
+            const result = await withTransaction((client) =>
+                run(client, input)
+            );
+
+            const {
+                ledgerChanged,
+                portfolioChanged,
+                ...body
+            } = result;
+
             let ledgerRefreshPending = false;
+            let portfolioRefreshPending = false;
+
             if (ledgerChanged) {
                 try {
-                    await queryDataBase('REFRESH MATERIALIZED VIEW CONCURRENTLY mv_account_movements');
+                    await queryDataBase(
+                        "REFRESH MATERIALIZED VIEW CONCURRENTLY mv_account_movements"
+                    );
                 } catch {
-                    // El cambio ya quedó confirmado; la próxima actualización de la vista lo refleja.
+                    // El cambio quedó confirmado; la vista se actualizará después.
                     ledgerRefreshPending = true;
                 }
             }
-            return res.status(200).json({ ...body, ledgerRefreshPending });
+
+            if (portfolioChanged) {
+                try {
+                    const refreshResult =
+                        await utilsController.refreshDocumentViews();
+
+                    portfolioRefreshPending =
+                        refreshResult.status !== "OK";
+                } catch {
+                    portfolioRefreshPending = true;
+                }
+            }
+
+            return res.status(200).json({
+                ...body,
+                ledgerRefreshPending,
+                portfolioRefreshPending,
+            });
         } catch (error) {
             return respondError(error, res, next);
         }

@@ -7,32 +7,22 @@ const getProcessProcessInstancesTool = Object.freeze({
         type: 'function',
         function: {
             name: 'get_process_process_instances',
-            description: 'Obtiene instancias de procesos reales de la compañía activa en SGA360, by_id busca una factura por su ownSerial interno..',
+            description: 'Consulta procesos de la compañía activa. Para una orden concreta usa lookup con la referencia visible, por ejemplo OT#7898.',
             parameters: {
                 type: 'object',
                 additionalProperties: false,
                 properties: {
-                    ownSerial: {
-                        type: 'integer',
-                        minimum: 1,
-                        description: 'ID interno de la factura. Úsalo exclusivamente con operation="by_id" y solo cuando el usuario indique un ID concreto.'
-                    },
-                    process_id: { type: 'integer', minimum: 1, description: 'ID opcional del proceso.' },
-                    status: {
-                        type: 'string',
-                        enum: ['all', 'active', 'disabled', 'blocked', 'reported'],
-                        description: 'Estado del documento. Usa "all" para no filtrar por estado.'
-                    },
+                    operation: { type: 'string', enum: ['lookup', 'list'], description: 'lookup busca una referencia concreta; list se usa para listados solicitados.' },
+                    reference: { type: 'string', maxLength: 80, description: 'Referencia visible tal como la indica el usuario, por ejemplo OT#7898, OT7898 o OT-7898.' },
+                    ownSerial: { type: 'integer', minimum: 1, description: 'Consecutivo visible del proceso, por ejemplo 7898. No es el ID interno.' },
+                    process_code: { type: 'string', maxLength: 32, description: 'Código visible del tipo de proceso, por ejemplo OT.' },
+                    process_id: { type: 'integer', minimum: 1, description: 'ID interno del tipo de proceso, solo si se conoce.' },
+                    status: { type: 'string', enum: ['all', 'active', 'disabled', 'blocked', 'reported', 'pending', 'cancelled'], description: 'Estado opcional del proceso.' },
                     limit: { type: 'integer', minimum: 1, maximum: 100, default: 25 },
-                    initial_date: {
-                        type: 'string',
-                        format: 'date'
-                    },
-                    final_date: {
-                        type: 'string',
-                        format: 'date'
-                    },
-                }
+                    initial_date: { type: 'string', format: 'date' },
+                    final_date: { type: 'string', format: 'date' }
+                },
+                required: ['operation']
             }
         }
     })

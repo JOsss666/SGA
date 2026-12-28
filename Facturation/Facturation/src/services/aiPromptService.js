@@ -6,6 +6,7 @@ export const AI_DESTINATIONS = Object.freeze({
 });
 
 export const AI_AGENTS = Object.freeze({
+    AUTO: 'auto',
     GENERAL_ASSISTANT: 'general-assistant',
     DOCUMENT_READER: 'document-reader',
     DOCUMENT_CLASSIFIER: 'document-classifier'
@@ -136,8 +137,8 @@ export async function listModels({ companyId, signal } = {}) {
     return Array.isArray(data?.data) ? data.data : [];
 }
 
-const conversationRequest = async (path, { companyId, method = 'GET', body, signal } = {}) => {
-    const response = await fetch(`${urlSer}/api/system-ai/v1/conversations${path}`, {
+const workspaceRequest = async (path, { companyId, method = 'GET', body, signal } = {}) => {
+    const response = await fetch(`${urlSer}/api/system-ai/v1${path}`, {
         method, credentials: 'include', signal,
         headers: { 'Accept': 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}),
             ...(companyId != null ? { 'X-SGA-Company-Id': String(companyId) } : {}) },
@@ -145,20 +146,52 @@ const conversationRequest = async (path, { companyId, method = 'GET', body, sign
     });
     return (await parseResponse(response))?.data;
 };
+const conversationRequest = (path, options) => workspaceRequest(`/conversations${path}`, options);
 
-export const listConversations = options => conversationRequest('', options);
-export const createConversation = ({ companyId, title }) => conversationRequest('', { companyId, method: 'POST', body: { title } });
+export const listConversations = (options = {}) => {
+    const query = new URLSearchParams();
+    if (options.status) query.set('status', options.status);
+    if (options.search) query.set('search', options.search);
+    if (options.projectId !== undefined) query.set('project_id', options.projectId ?? 'none');
+    if (options.offset) query.set('offset', String(options.offset));
+    return conversationRequest(query.size ? `?${query}` : '', options);
+};
+export const createConversation = ({ companyId, title, projectId }) => conversationRequest('', {
+    companyId, method: 'POST', body: { title, ...(projectId != null ? { project_id: projectId } : {}) }
+});
+export const getConversation = ({ companyId, conversationId }) =>
+    conversationRequest(`/${encodeURIComponent(conversationId)}`, { companyId });
+export const moveConversationToProject = ({ companyId, conversationId, projectId }) =>
+    conversationRequest(`/${encodeURIComponent(conversationId)}/project`, {
+        companyId, method: 'PATCH', body: { project_id: projectId ?? null }
+    });
+export const listAiProjects = ({ companyId, signal }) => workspaceRequest('/projects', { companyId, signal });
+export const saveAiProject = ({ companyId, projectId, data }) => workspaceRequest(
+    projectId == null ? '/projects' : `/projects/${encodeURIComponent(projectId)}`,
+    { companyId, method: projectId == null ? 'POST' : 'PATCH', body: data }
+);
+export const updateConversation = ({ companyId, conversationId, changes }) =>
+    conversationRequest(`/${encodeURIComponent(conversationId)}`, { companyId, method: 'PATCH', body: changes });
 export const getConversationMessages = ({ companyId, conversationId, signal }) =>
     conversationRequest(`/${encodeURIComponent(conversationId)}/messages`, { companyId, signal });
+
+// Tareas de la última respuesta del chat; null si no tuvo plan.
+export const getConversationPlan = ({ companyId, conversationId, signal }) =>
+    conversationRequest(`/${encodeURIComponent(conversationId)}/plan`, { companyId, signal });
+
+// Ejecuta una acción que el usuario aprobó en la tarjeta.
+export const confirmAiAction = async ({ token, companyId }) =>
+    (await postJson('/api/system-ai/v1/actions/confirm', { token }, companyId)).data;
 
 export const DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;
 export const DOCUMENT_ACCEPTED_EXTENSIONS = Object.freeze(['pdf', 'jpg', 'jpeg', 'png', 'csv', 'md']);
 
-/**
- * Sube un archivo al agente document-reader y devuelve su extracción
- * estructurada, lista para adjuntarse como contexto de una pregunta.
- */
-export async function readDocument({ file, companyId, signal }) {
+const documentHeaders = companyId => ({
+    'Accept': 'application/json',
+    ...(companyId != null ? { 'X-SGA-Company-Id': String(companyId) } : {})
+});
+
+function validateChatFile(file) {
     if (!file) {
         throw new AiRequestError('Debes seleccionar un archivo.', { code: 'DOCUMENT_REQUIRED' });
     }
@@ -169,20 +202,58 @@ export async function readDocument({ file, companyId, signal }) {
             { code: 'UNSUPPORTED_DOCUMENT_TYPE' }
         );
     }
-    if (file.size > DOCUMENT_MAX_BYTES) {
-        throw new AiRequestError('El archivo supera los 10 MB permitidos.', { code: 'DOCUMENT_TOO_LARGE' });
+    if (!file.size || file.size > DOCUMENT_MAX_BYTES) {
+        throw new AiRequestError('El archivo debe tener contenido y no superar los 10 MB.', { code: 'DOCUMENT_TOO_LARGE' });
     }
+}
 
-    const body = new FormData();
-    body.append('document', file);
+// El servidor entrega una URL PUT de corta duración y un ticket ligado al usuario.
+// Si R2 no está disponible, se conserva la carga multipart existente.
+async function uploadChatDocument(file, companyId, signal) {
+    const response = await fetch(`${urlSer}/api/system-ai/v1/documents/uploads/prepare`, {
+        method: 'POST',
+        credentials: 'include',
+        signal,
+        headers: { ...documentHeaders(companyId), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: file.name, size: file.size })
+    });
+    if (response.status === 404 || response.status === 405) return null;
+    const prepared = (await parseResponse(response))?.data;
+    if (prepared?.mode !== 'r2') return null;
+
+    try {
+        const upload = await fetch(prepared.uploadUrl, {
+            method: 'PUT',
+            credentials: 'omit',
+            signal,
+            headers: { 'Content-Type': prepared.mimeType },
+            body: file
+        });
+        return upload.ok ? prepared.ticket : null;
+    } catch (error) {
+        if (signal?.aborted || error?.name === 'AbortError') throw error;
+        return null;
+    }
+}
+
+/**
+ * Sube un archivo al agente document-reader y devuelve su extracción
+ * estructurada, lista para adjuntarse como contexto de una pregunta.
+ */
+export async function readDocument({ file, companyId, signal }) {
+    validateChatFile(file);
+
+    const ticket = await uploadChatDocument(file, companyId, signal);
+    const body = ticket ? JSON.stringify({ ticket }) : new FormData();
+    if (!ticket) body.append('document', file);
 
     const response = await fetch(`${urlSer}/api/system-ai/v1/documents/read`, {
         method: 'POST',
         credentials: 'include',
         signal,
         headers: {
-            'Accept': 'application/json',
-            ...(companyId != null ? { 'X-SGA-Company-Id': String(companyId) } : {})
+            ...documentHeaders(companyId),
+            ...(ticket ? { 'Content-Type': 'application/json' } : {})
         },
         body
     });
@@ -200,16 +271,31 @@ export async function classifyDocuments({ files, companyId, signal }) {
     if (!files?.length) {
         throw new AiRequestError('Debes seleccionar al menos un archivo.', { code: 'DOCUMENT_REQUIRED' });
     }
-    const body = new FormData();
-    files.forEach(file => body.append('documents', file));
+    if (files.length > 10) {
+        throw new AiRequestError('Solo se admiten 10 archivos por solicitud.', { code: 'TOO_MANY_DOCUMENTS' });
+    }
+    const canUploadDirectly = files.every(file => {
+        try {
+            validateChatFile(file);
+            return true;
+        } catch {
+            return false;
+        }
+    });
+    const tickets = canUploadDirectly
+        ? await Promise.all(files.map(file => uploadChatDocument(file, companyId, signal)))
+        : [];
+    const useTickets = tickets.length === files.length && tickets.every(Boolean);
+    const body = useTickets ? JSON.stringify({ tickets }) : new FormData();
+    if (!useTickets) files.forEach(file => body.append('documents', file));
 
     const response = await fetch(`${urlSer}/api/system-ai/v1/documents/classify`, {
         method: 'POST',
         credentials: 'include',
         signal,
         headers: {
-            'Accept': 'application/json',
-            ...(companyId != null ? { 'X-SGA-Company-Id': String(companyId) } : {})
+            ...documentHeaders(companyId),
+            ...(useTickets ? { 'Content-Type': 'application/json' } : {})
         },
         body
     });
@@ -246,6 +332,41 @@ export async function answerDocumentQuestions({ item, answers, companyId, signal
     return data?.data?.document ?? null;
 }
 
+export async function searchDocumentThirdParties({ query, companyId, signal }) {
+    const response = await fetch(`${urlSer}/api/system-ai/v1/documents/classify/third-parties/search`, {
+        method: 'POST',
+        credentials: 'include',
+        signal,
+        headers: {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json',
+            ...(companyId != null ? { 'X-SGA-Company-Id': String(companyId) } : {})
+        },
+        body: JSON.stringify({ query })
+    });
+    const data = await parseResponse(response);
+    return Array.isArray(data?.data?.options) ? data.data.options : [];
+}
+
+/**
+ * Modo Automático con archivos: pregunta al planificador qué agente debe
+ * atenderlos antes de leerlos. Devuelve { agent_id, plan }.
+ */
+export async function routeAgentPrompt({ content, history = [], files = [], companyId, signal }) {
+    const response = await fetch(`${urlSer}/api/system-ai/v1/agents/route`, {
+        method: 'POST',
+        credentials: 'include',
+        signal,
+        headers: {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json',
+            ...(companyId != null ? { 'X-SGA-Company-Id': String(companyId) } : {})
+        },
+        body: JSON.stringify({ input: content, files, ...(history.length ? { messages: history } : {}) })
+    });
+    return (await parseResponse(response))?.data;
+}
+
 export async function streamAgentPrompt({
     target,
     content,
@@ -257,8 +378,11 @@ export async function streamAgentPrompt({
     companyId,
     signal,
     onDelta = () => {},
+    onPlan = () => {},
+    onTask = () => {},
     onTool = () => {},
-    onToolResult = () => {}
+    onToolResult = () => {},
+    onApproval = () => {}
 }) {
     if (typeof target !== 'string' || !target.trim()) {
         throw new AiRequestError('Debes indicar el id del agente.', { code: 'INVALID_AGENT_ID' });
@@ -313,8 +437,11 @@ export async function streamAgentPrompt({
         if (!dataLines.length) return;
         const payload = JSON.parse(dataLines.join('\n'));
         if (event === 'delta' && payload.text) onDelta(payload.text);
+        if (event === 'plan') onPlan(payload);
+        if (event === 'task') onTask(payload);
         if (event === 'tool') onTool(payload);
         if (event === 'tool_result') onToolResult(payload);
+        if (event === 'approval') onApproval(payload);
         if (event === 'done') completedData = payload.data;
         if (event === 'error') {
             throw new AiRequestError(payload.message || 'El streaming de IA fue interrumpido.', {

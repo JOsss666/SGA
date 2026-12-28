@@ -1,0 +1,143 @@
+.actionApproval {
+    box-sizing: border-box;
+    display: flex;
+    flex: 1 1 48vh;
+    flex-direction: column;
+    gap: 1.4vh;
+    min-width: 0;
+    max-width: min(68vh, 90vw);
+    padding: 2vh;
+    border: .1vh solid var(--tagAmberText);
+    border-radius: 1.8vh;
+    background: var(--menuAside);
+    color: var(--mainText);
+    font-size: clamp(1.7vh, 2.5vw, 2vh);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.actionApproval .actionApprovalHeader,
+.actionApproval .actionApprovalActions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1vh;
+}
+
+.actionApproval .actionApprovalIcon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 4vh;
+    height: 4vh;
+    border-radius: 1vh;
+    background: var(--tagAmberBg);
+    color: var(--tagAmberText);
+}
+
+.actionApproval .actionApprovalHeading {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .8vh;
+    min-width: 0;
+}
+
+.actionApproval .actionApprovalRisk {
+    padding: .3vh .9vh;
+    border-radius: 2vh;
+    background: var(--tagAmberBg);
+    color: var(--tagAmberText);
+    font-size: 1.65vh;
+    font-weight: 600;
+}
+
+.actionApproval .actionApprovalRiskHigh {
+    background: var(--tagRedBg);
+    color: var(--tagRedText);
+}
+
+.actionApproval .actionApprovalRiskLow {
+    background: var(--tagBlueBg);
+    color: var(--tagBlueText);
+}
+
+.actionApproval .actionApprovalDescription,
+.actionApproval .actionApprovalStatus,
+.actionApproval .actionApprovalError,
+.actionApproval .actionApprovalDetails,
+.actionApproval .actionApprovalDetails dd {
+    margin: 0;
+}
+
+.actionApproval .actionApprovalDetails {
+    display: flex;
+    flex-direction: column;
+    gap: .7vh;
+    padding: 1.2vh;
+    border-radius: 1vh;
+    background: var(--cardHover);
+    max-height: 32vh;
+    overflow: auto;
+}
+
+.actionApproval .actionApprovalDetails:focus-visible {
+    outline: .2vh solid var(--chatAccent);
+    outline-offset: .3vh;
+}
+
+.actionApproval .actionApprovalDetails div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5vh 1vh;
+}
+
+.actionApproval .actionApprovalDetails dt,
+.actionApproval .actionApprovalStatus {
+    color: var(--tagNeutralText);
+}
+
+.actionApproval .actionApprovalDetails dd {
+    font-weight: 600;
+}
+
+.actionApproval .actionApprovalActions button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .8vh;
+    min-height: 4.5vh;
+    padding: .8vh 1.6vh;
+    border: .1vh solid var(--inputsBorder);
+    border-radius: 2.5vh;
+    background: var(--cardHover);
+    color: var(--mainText);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.actionApproval .actionApprovalActions .actionApprovalAllow {
+    border-color: var(--tagBlueText);
+    background: var(--tagBlueBg);
+    color: var(--tagBlueText);
+}
+
+.actionApproval .actionApprovalActions button:hover:not(:disabled) {
+    border-color: var(--chatAccent);
+}
+
+.actionApproval .actionApprovalActions button:focus-visible {
+    outline: .2vh solid var(--chatAccent);
+    outline-offset: .3vh;
+}
+
+.actionApproval .actionApprovalActions button:disabled {
+    cursor: not-allowed;
+    opacity: .6;
+}
+
+.actionApproval .actionApprovalError {
+    color: var(--tagRedText);
+}

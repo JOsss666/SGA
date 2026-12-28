@@ -1,0 +1,71 @@
+.chatAiOptionSkeleton{
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+    width: 100%;
+}
+
+.chatAiOptionSkeleton .chatAiOptionSkeletonLabel{
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.chatAiOptionSkeleton .ChatAiOption,
+.chatAiOptionSkeleton .ChatAiOption:hover{
+    background: transparent;
+    pointer-events: none;
+}
+
+.chatAiOptionSkeleton .chatAiOptionSkeletonShape{
+    position: relative;
+    display: block;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--descriptionText) 18%, transparent);
+}
+
+.chatAiOptionSkeleton .chatAiOptionSkeletonIcon{
+    flex: 0 0 1.1rem;
+    height: 1.1rem;
+    margin-right: 1vh;
+    border-radius: .35rem;
+}
+
+.chatAiOptionSkeleton .chatAiOptionSkeletonText{
+    width: 62%;
+    height: .7rem;
+    border-radius: 1rem;
+}
+
+.chatAiOptionSkeleton .ChatAiOption:nth-of-type(3n + 2) .chatAiOptionSkeletonText{
+    width: 78%;
+}
+
+.chatAiOptionSkeleton .ChatAiOption:nth-of-type(3n) .chatAiOptionSkeletonText{
+    width: 48%;
+}
+
+.chatAiOptionSkeleton .chatAiOptionSkeletonShape::after{
+    position: absolute;
+    inset: 0;
+    content: '';
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--mainText) 12%, transparent), transparent);
+    animation: chatAiOptionSkeletonShimmer 1.6s ease-in-out infinite;
+}
+
+@keyframes chatAiOptionSkeletonShimmer{
+    0%{ transform: translateX(-100%); }
+    70%, 100%{ transform: translateX(100%); }
+}
+
+@media (prefers-reduced-motion: reduce){
+    .chatAiOptionSkeleton .chatAiOptionSkeletonShape::after{
+        animation: none;
+        background: none;
+    }
+}

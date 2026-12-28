@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import './FormInput.css'
 import { moneyFormat } from '../../../utils/functions';
 
-export function FormInput({action,title,defaultValue,placeholder,children,type,disabled,textArea,value,moneyF,min,max,required,step,onSubmit}){
+export function FormInput({action,title,defaultValue,placeholder,children,type,disabled,textArea,value,moneyF,min,max,required,step,onSubmit,maxLength}){
 
     const inRef = useRef();
     const moneyFspan = useRef();
@@ -31,14 +31,14 @@ export function FormInput({action,title,defaultValue,placeholder,children,type,d
                     }} ref={moneyFspan} className='moneFHolder'>$ {moneyFormat(JSON.parse(inRef.current!= undefined? inRef.current.value != ""?inRef.current.value:0:0))}</span>
                 )}
                 {!textArea && (
-                    <input required={required != undefined? required:true} step={step} min={min} max={max} ref={inRef} onChange={()=>{
+                    <input maxLength={maxLength} required={required != undefined? required:true} step={step} min={min} max={max} ref={inRef} onChange={()=>{
                         if(action != null){
                             action(inRef.current.value)
                         }
                     }} disabled={disabled} onKeyDown={handleKeyDown} type={type} placeholder={placeholder}/>
                 )}
                 {textArea && (
-                    <textarea onChange={()=>{
+                    <textarea maxLength={maxLength} onChange={()=>{
                         if(action != null){
                             action(inRef.current.value)
                         }

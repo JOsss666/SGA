@@ -53,6 +53,37 @@
     color: var(--chatAccent);
 }
 
+/* UserCard compacto en cualquier celda: avatar pequeño y nombre en una sola línea. */
+.universalRow .UserCard {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.universalRow .UserCard img {
+    width: 2rem;
+    height: 2rem;
+    flex-shrink: 0;
+}
+
+.universalRow .UserCard img:not([src]) {
+    display: none;
+}
+
+.universalRow .UserCard .infoUser {
+    min-width: 0;
+}
+
+.universalRow .UserCard .infoUser strong {
+    overflow: hidden;
+    font-size: inherit;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.universalRow .UserCard .infoUser span:empty {
+    display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .sgaTreasury .universalRow {
         transition: none;

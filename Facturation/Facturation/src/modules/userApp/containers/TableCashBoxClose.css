@@ -51,3 +51,9 @@
     white-space: nowrap;
     font-size: inherit;
 }
+
+/* La tabla universal no suma los minWidth: sin esto las filas quedarían cortadas al desplazar. */
+.TableCashBoxClose .universalTable .universalTableHeader,
+.TableCashBoxClose .universalTable .universalTableBodyContent {
+    min-width: var(--cashCloseWidth) !important;
+}

@@ -2,7 +2,7 @@ import { useId, useRef } from 'react'
 import './FormInput.css'
 import { moneyFormat } from '../../../utils/functions';
 
-export function FormInput({action,title,defaultValue,placeholder,children,type,disabled,textArea,value,moneyF,min,max,required,step,onSubmit,autoComplete,minLength}){
+export function FormInput({action,title,defaultValue,placeholder,children,type,disabled,textArea,value,moneyF,min,max,required,step,onSubmit,autoComplete,minLength,maxLength}){
 
     const inputId = useId();
     const inRef = useRef();
@@ -33,6 +33,7 @@ export function FormInput({action,title,defaultValue,placeholder,children,type,d
                         id={inputId}
                         autoComplete={autoComplete}
                         minLength={minLength}
+                        maxLength={maxLength}
                         required={required != undefined? required:true}
                         step={step}
                         min={min}
@@ -50,6 +51,7 @@ export function FormInput({action,title,defaultValue,placeholder,children,type,d
                 {textArea && (
                     <textarea
                         id={inputId}
+                        maxLength={maxLength}
                         value={value !== undefined ? value : undefined}
                         defaultValue={value === undefined ? defaultValue : undefined}
                         onChange={(event)=>action?.(event.target.value)}

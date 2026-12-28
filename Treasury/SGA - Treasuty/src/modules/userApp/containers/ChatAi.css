@@ -150,6 +150,19 @@
     padding: .35rem .5rem 0;
 }
 
+.ChatAi.chatAiEmpty .chatEmptyPreferences .chatEmptyContext{
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: .5rem;
+}
+
+.ChatAi .chatProjectSelector .agentsSelectorTriggerText{
+    max-width: 16rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 .ChatAi.chatAiEmpty .chatEmptyPreferences .agentsSelectorChevron{
     color: var(--descriptionText);
     font-size: .75rem;
@@ -310,6 +323,39 @@
 
 .ChatAi .fullWidthChat{
     width: 90%;
+}
+
+.ChatAi .chatArchivedNotice{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1vh;
+    padding: 1vh 1.4vh;
+    border: .1vh solid var(--inputsBorder);
+    border-radius: 1vh;
+    background: var(--menuAside);
+    color: var(--mainText);
+    font-size: 1.8vh;
+}
+
+.ChatAi .chatArchivedNotice button{
+    padding: .8vh 1.2vh;
+    border: .1vh solid var(--inputsBorder);
+    border-radius: .8vh;
+    background: transparent;
+    color: var(--mainText);
+    font: inherit;
+    cursor: pointer;
+}
+
+.ChatAi .chatArchivedNotice button:hover{
+    background: var(--cardHover);
+}
+
+.ChatAi .chatArchivedNotice button:focus-visible{
+    outline: .2vh solid var(--chatAccent);
+    outline-offset: .2vh;
 }
 
 .ChatAi .toolsOptions{

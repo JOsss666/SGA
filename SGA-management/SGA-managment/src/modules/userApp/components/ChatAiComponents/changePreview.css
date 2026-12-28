@@ -1,0 +1,65 @@
+.changePreview {
+    box-sizing: border-box;
+    display: flex;
+    flex: 1 1 48vh;
+    flex-direction: column;
+    gap: 1.4vh;
+    min-width: 0;
+    max-width: min(68vh, 90vw);
+    padding: 2vh;
+    border: .1vh solid var(--inputsBorder);
+    border-radius: 1.8vh;
+    background: var(--menuAside);
+    color: var(--mainText);
+    font-size: clamp(1.7vh, 2.5vw, 2vh);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.changePreview .changePreviewList {
+    display: flex;
+    flex-direction: column;
+    gap: 1vh;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.changePreview .changePreviewList li {
+    display: flex;
+    flex-direction: column;
+    gap: .7vh;
+    padding: 1.2vh;
+    border-radius: 1vh;
+    background: var(--cardHover);
+}
+
+.changePreview .changePreviewLabel {
+    font-weight: 600;
+}
+
+.changePreview .changePreviewValues {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1vh;
+}
+
+.changePreview .changePreviewBefore,
+.changePreview .changePreviewAfter {
+    display: flex;
+    flex: 1 1 14vh;
+    flex-direction: column;
+    min-width: 0;
+    gap: .3vh;
+}
+
+.changePreview .changePreviewBefore,
+.changePreview .changePreviewValues i,
+.changePreview .changePreviewValues small {
+    color: var(--tagNeutralText);
+}
+
+.changePreview .changePreviewAfter {
+    color: var(--tagGreenText);
+}

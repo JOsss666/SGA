@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prueba de recibo · SGA</title>
+<style>
+body{margin:0;background:#edf1f4;color:#19354b;font:15px system-ui}
+main{max-width:480px;margin:32px auto;padding:0 16px;text-align:center}
+h1{font-size:22px}p{line-height:1.4}
+button{padding:9px 15px;border:1px solid #adbfc9;background:white;color:inherit;border-radius:8px;cursor:pointer}
+button[aria-pressed=true]{background:#184760;color:white}
+#paper{box-sizing:border-box;width:80mm;margin:22px auto;padding:5px 4mm;background:white;box-shadow:0 4px 18px #142b401c;color:black;text-align:left;font-family:sans-serif}
+@media print{body{background:white}main{margin:0;padding:0}header.controls{display:none}#paper{width:72mm;padding:0 2mm;margin:0;box-shadow:none}@page{margin:0}}
+</style>
+<main>
+<header class="controls"><h1>Recibo de caja · 80 mm</h1>
+<p>Datos ficticios · Sin registro ni impresión automática</p>
+<button id="simple" aria-pressed="true">Sin orden</button>
+<button id="order" aria-pressed="false">Con orden y código</button></header>
+<div id="paper"></div>
+</main>
+<script type="module">
+import { renderTemplate } from '../index.js';
+const paper=document.querySelector('#paper');
+const simple=document.querySelector('#simple');
+const order=document.querySelector('#order');
+let version=0;
+async function preview(withOrder){
+    const id=++version;
+    simple.setAttribute('aria-pressed', String(!withOrder));
+    order.setAttribute('aria-pressed', String(withOrder));
+    const data={
+        company:{company_key:'demo',legal_name:'EMPRESA DE PRUEBA S.A.S.'},
+        receipt:{doc_id:123,ownSerial:123,thirdParty_name:'Cliente de prueba',
+            concept:'Abono a factura',description:'Documento de prueba sin valor comercial.',
+            total:150000,paymentMethod:[{name:'Efectivo',value:100000},{name:'Transferencia',value:50000}],
+            ...(withOrder?{instance_id:456,instanceOwnSerial:456}:{})},
+        showBarcode:withOrder
+    };
+    try{
+        const html=await renderTemplate({template:'cashReceipt',data});
+        if(id===version) paper.innerHTML=html;
+    }catch(error){if(id===version) paper.textContent=error.message;}
+}
+simple.onclick=()=>{location.hash='simple'};
+order.onclick=()=>{location.hash='orden'};
+window.onhashchange=()=>preview(location.hash==='#orden');
+window.onhashchange();
+</script>
+</html>

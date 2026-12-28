@@ -179,7 +179,7 @@ async function printSystem(tempWindow, printerName, copies = 1) {
 }
 
 // --- FUNCIÓN MAESTRA: CONTROLADOR DE FLUJO ---
-async function executeSmartPrint(htmlContent, label = "Documento", copies = 1) {
+async function executeSmartPrint(htmlContent, label = "Documento", copies = 1, strict = false) {
     let tempWindow = new BrowserWindow({ 
         show: false, 
         webPreferences: { offscreen: true }
@@ -206,15 +206,31 @@ async function executeSmartPrint(htmlContent, label = "Documento", copies = 1) {
         `;
         await tempWindow.loadURL('about:blank');
         await tempWindow.webContents.executeJavaScript(`document.body.innerHTML = ${JSON.stringify(formattedHtml)};`);
-        await new Promise(r => setTimeout(r, 800)); // Espera mínima para render
+        if (strict) {
+            await tempWindow.webContents.executeJavaScript(`
+                (async () => {
+                    await document.fonts.ready;
+                    await Promise.all(Array.from(document.images, img =>
+                        img.src.startsWith('data:') ? img.decode() :
+                        Promise.race([img.decode().catch(() => img.remove()),
+                            new Promise(resolve => setTimeout(resolve, 2500))])
+                    ));
+                })()
+            `);
+        } else {
+            await new Promise(r => setTimeout(r, 800));
+        }
 
         // 🚀 MEJORA: Ya no escaneamos la red aquí. 
         // Primero intentamos con el driver de Windows (que es lo más rápido)
         const printerName = await getTargetPrinter();
 
         if (printerName) {
-            await printSystem(tempWindow, printerName, copies);
+            const accepted = await printSystem(tempWindow, printerName, copies);
+            if (strict && !accepted) throw new Error('Windows rechazó el trabajo de impresión');
+            return { accepted, printerName };
         } else {
+            if (strict) throw new Error('No hay impresora POS disponible');
             // Si el driver falla, usamos la última IP detectada en el arranque
             if (lastDetectedPrinterIP) {
                 console.log(`📡 Usando impresora de red en caché: ${lastDetectedPrinterIP}`);
@@ -224,6 +240,7 @@ async function executeSmartPrint(htmlContent, label = "Documento", copies = 1) {
             }
         }
     } catch (e) {
+        if (strict) throw e;
         console.error('Error crítico:', e.message);
     } finally {
         if (!tempWindow.isDestroyed()) tempWindow.destroy();
@@ -232,6 +249,12 @@ async function executeSmartPrint(htmlContent, label = "Documento", copies = 1) {
 
 
 // --- IPC HANDLERS ---
+ipcMain.handle('print-html', async (event, html) => {
+    if (event.sender !== mainWindow?.webContents) throw new Error('Origen de impresión inválido');
+    if (typeof html !== 'string' || !html.trim()) throw new Error('Documento de impresión vacío');
+    return executeSmartPrint(html, 'Documento', 1, true);
+});
+
 // En tu main.js o archivo de Electron
 ipcMain.handle('find-network-printers', async (event) => {
     // Esta función ya devuelve una Promesa gracias a 'async'

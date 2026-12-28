@@ -2,7 +2,7 @@ import { useId, useRef } from 'react'
 import './FormInput.css'
 import { moneyFormat } from '../../../utils/functions';
 
-export function FormInput({action,title,defaultValue,placeholder,children,type,disabled,textArea,value,moneyF,min,max,required,step,onSubmit,autoComplete,minLength}){
+export function FormInput({action,title,defaultValue,placeholder,children,type,disabled,textArea,value,moneyF,min,max,required,step,onSubmit,autoComplete,minLength,maxLength}){
 
     const inputId = useId();
     const inRef = useRef();
@@ -29,7 +29,7 @@ export function FormInput({action,title,defaultValue,placeholder,children,type,d
                     }} ref={moneyFspan} className='moneFHolder'>$ {moneyFormat(JSON.parse(inRef.current!= undefined? inRef.current.value != ""?inRef.current.value:0:0))}</span>
                 )}
                 {!textArea && (
-                    <input
+                    <input maxLength={maxLength}
                         id={inputId}
                         autoComplete={autoComplete}
                         minLength={minLength}
@@ -48,7 +48,7 @@ export function FormInput({action,title,defaultValue,placeholder,children,type,d
                     />
                 )}
                 {textArea && (
-                    <textarea
+                    <textarea maxLength={maxLength}
                         id={inputId}
                         value={value !== undefined ? value : undefined}
                         defaultValue={value === undefined ? defaultValue : undefined}

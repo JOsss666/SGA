@@ -73,6 +73,12 @@ export function NotificationsProvider({children}){
 
 export function AiAssistanProvider({children}){
     const [visibleChatAi,setVisibleChatAi] = useState(false);
+    // Conversación que otra parte de la app (el buscador) pide abrir en el chat.
+    const [requestedConversation,setRequestedConversation] = useState(null);
+    const openConversation = useCallback(conversation => {
+        setRequestedConversation(conversation);
+        setVisibleChatAi(true);
+    }, []);
     const [aiStatus,setAiStatus] = useState({
         active:false,
         loading:false,
@@ -250,6 +256,9 @@ export function AiAssistanProvider({children}){
         sendPrompt,
         visibleChatAi,
         setVisibleChatAi,
+        requestedConversation,
+        setRequestedConversation,
+        openConversation,
         aiStatus,
         active:aiStatus.active,
         task:aiStatus.task,

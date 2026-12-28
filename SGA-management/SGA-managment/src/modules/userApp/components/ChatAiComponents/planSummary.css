@@ -1,0 +1,44 @@
+@import '../../containers/UserApp.css';
+
+.planSummary{
+    display: flex;
+    flex-direction: column;
+    gap: .6vh;
+    margin-bottom: 1vh;
+    color: var(--descriptionText);
+    font-size: clamp(12px,1.9vh,19px);
+}
+
+.planSummary .planSummaryAgent{
+    display: flex;
+    align-items: center;
+    gap: .8vh;
+}
+
+.planSummary .planSummaryAgent i{
+    color: var(--chatAccent);
+}
+
+.planSummary .planSummaryTitle{
+    font-weight: 600;
+}
+
+.planSummary .planSummaryTasks{
+    display: flex;
+    flex-direction: column;
+    gap: .4vh;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow-wrap: anywhere;
+}
+
+.planSummary .planSummaryTask{
+    display: flex;
+    align-items: baseline;
+    gap: .8vh;
+}
+
+.planSummary .planSummaryTask.running{
+    color: var(--chatAccent);
+}

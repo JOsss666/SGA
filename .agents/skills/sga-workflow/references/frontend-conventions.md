@@ -62,8 +62,11 @@ export function UserProfile() {
 
 ## Layout y responsive
 
-- Usa Flexbox como motor de layout por defecto.
-- No introduzcas CSS Grid salvo solicitud explícita del usuario. No reemplaces Grid heredado fuera del alcance.
+- Para organizar y alinear elementos de interfaz usa `display: flex` o `display: inline-flex`, con dirección, alineación y `flex-wrap` según corresponda. No recurras a Grid para esa distribución.
+- No introduzcas `display: grid`, `display: inline-grid` ni propiedades de distribución `grid-*`, salvo solicitud explícita del usuario. No reemplaces Grid heredado fuera del alcance.
+- Usa `clamp()` para dimensiones fluidas que deban crecer o reducirse con la pantalla, con límites mínimo y máximo apropiados. Evita sustituirlo por medidas puramente basadas en viewport o por tamaños rígidos cuando deban adaptarse. Conserva dimensiones fijas cuando cumplan una función concreta, como bordes o iconos.
+- Para tipografía adaptable usa `font-size: clamp(<mínimo en px>, <valor fluido>, <máximo en px>)`; también puedes consumir un token existente que cumpla esa regla. No uses `vw`, `vh`, `rem`, `em` o porcentajes como tamaño de letra sin límites en `px`. Un tamaño fijo en `px` es válido cuando no necesita adaptarse; evita mínimos ilegibles y comprueba el zoom del navegador.
+- Revisa las declaraciones nuevas y modificadas, incluidos estilos inline y variables CSS utilizadas por ellas; no atribuyas ni corrijas código heredado ajeno al cambio.
 - Diseña desktop-first: define primero la experiencia de escritorio y adapta con breakpoints descendentes claros.
 - Evita anchos rígidos que provoquen scroll horizontal. Valida contenido largo, zoom y tamaños intermedios, no solo un ancho móvil final.
 

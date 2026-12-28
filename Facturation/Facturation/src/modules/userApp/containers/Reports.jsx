@@ -16,7 +16,7 @@ import { ReportAccountTransactions } from './reports/ReportAccountTransactions';
 import { ProcessesReport } from './reports/ProcessesReport';
 import { EficiencyReport } from './reports/EficiencyReport';
 import { BriefCaseReport } from './reports/BriefCaseReport';
-import { useAppInfo,useAiAssistant, useAlert } from '../../../context/context';
+import { useAppInfo,useAiAssistant, useAlert, useNotifications } from '../../../context/context';
 import { CashBoxesCloseReport } from './reports/CashBoxesCloseReport';
 import { ReportHistorialInstance } from './reports/ReportHIstorialInstance';
 import { PortfolioReportDetail } from './reports/PortfolioReportDetail';
@@ -24,11 +24,16 @@ import { AdvancesReport } from './reports/AdvancesReport';
 import { AdvancesReportDetail } from './reports/AdvancesReportDetail';
 import { getCustomReports } from '../../../../../../costume-modules/reports';
 import { AiButton } from '../components/ChatAiComponents/AiButton';
+import { ProcessStatusAlert } from './Alerts/ProcessStatusAlert';
 import './Reports.css'
 
 export function Reports(){
 
-    const {userConfig,userInfo,appInfo,appConfig} = useAppInfo();
+    const appContext = useAppInfo();
+    const alertContext = useAlert();
+    const notificationsContext = useNotifications();
+    const {userConfig,userInfo,appInfo,appConfig} = appContext;
+    const {popInAlert} = alertContext;
     const navigate = useNavigate();
     const location = useLocation();
     const customReports = getCustomReports(appInfo, appConfig);
@@ -133,7 +138,9 @@ export function Reports(){
                 {customReports.map(({ path, Component }) => (
                     <Route key={path} path={`/${path}`} element={
                         <Suspense fallback={<div role="status">Cargando informe personalizado...</div>}>
-                            <Component key={appInfo?.company_id} showParentStage={path === 'NexoOtpProduction'} appInfo={appInfo} userInfo={userInfo} userConfig={userConfig} useAlert={useAlert} useAiAssistant={useAiAssistant}/>
+                            <Component key={appInfo?.company_id} showParentStage={path === 'NexoOtpProduction'} appInfo={appInfo} userInfo={userInfo} userConfig={userConfig} useAlert={useAlert} useAiAssistant={useAiAssistant}
+                                onOpenProcess={instanceId => popInAlert(<ProcessStatusAlert instance_id={instanceId}
+                                    contexts={{ app: appContext, alerts: alertContext, notifications: notificationsContext }} />)}/>
                         </Suspense>
                     }/>
                 ))}

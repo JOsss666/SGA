@@ -14,12 +14,16 @@ import { SubProcessCard } from "../../components/SubProcessCard";
 const matchesDocType = (documentType, requiredType) => documentType === requiredType
     || (requiredType === 'Sell Invoice' && documentType === 'Institutional Sell Invoice');
 
-export function ProcessStatusAlert({instance_id,reloadFun}){
+export function ProcessStatusAlert({instance_id,reloadFun,contexts}){
 
     // requirements
-    const {popOutAlert,popInAlert} = useAlert();
-    const {addNotification} = useNotifications();
-    const {appInfo,userInfo,userConfig} = useAppInfo();
+    // Los informes personalizados pueden proporcionar los contextos de la aplicación anfitriona.
+    const alertContext = useAlert();
+    const notificationsContext = useNotifications();
+    const appContext = useAppInfo();
+    const {popOutAlert,popInAlert} = contexts?.alerts ?? alertContext;
+    const {addNotification} = contexts?.notifications ?? notificationsContext;
+    const {appInfo,userInfo,userConfig} = contexts?.app ?? appContext;
     const [info,setInfo] = useState({});
     const [processInfo, setProcessInfo] = useState({steps:[]});
     const [attachedDocuments,setAttachedDocuments] = useState([]);

@@ -5,6 +5,12 @@ import { OutstandingAnalyticCard } from '../OutstandingAnalyticCard';
 import { NormalCard } from '../NormalCard';
 import { ActionButton } from './ActionButton';
 import { CapsuleButtonAi } from './CapsuleButtonAi';
+import { TaskProgress } from './taskProgress';
+import { NoticeCard } from './noticeCard';
+import { ChangePreview } from './changePreview';
+import { DataTable } from './dataTable';
+import { ResultList } from './resultList';
+import { FileResult } from './fileResult';
 
 /**
  * Catálogo de componentes que el agente puede pedir que se rendericen.
@@ -56,6 +62,43 @@ const plainObject = value => (
 // Se valida aquí y ComponentMessage lo convierte en elemento al renderizar.
 const iconName = value => (matches(/^[a-z0-9-]{1,40}$/, value) ? value : undefined);
 
+// Los componentes de datos aceptan solo campos de texto y valores simples.
+const longLabel = value => label(value, 600);
+const scalar = value => {
+    if (value === null || typeof value === 'boolean') return value;
+    if (typeof value === 'number' && Number.isFinite(value)) return value;
+    return typeof value === 'string' ? value.slice(0, 600) : undefined;
+};
+const records = (limit, normalize) => value => Array.isArray(value)
+    ? value.slice(0, limit).filter(item => item && typeof item === 'object' && !Array.isArray(item))
+        .map(normalize).filter(Boolean)
+    : undefined;
+const columnKey = value => matches(/^[a-zA-Z_][a-zA-Z0-9_]{0,63}$/, value)
+    && !['__proto__', 'constructor', 'prototype'].includes(value) ? value : undefined;
+const tableRows = records(50, row => Object.fromEntries(
+    Object.entries(row).slice(0, 12).filter(([key]) => columnKey(key))
+        .map(([key, value]) => [key, scalar(value)])
+));
+const stepList = records(20, step => {
+    const text = label(step.label);
+    return text ? {
+        label: text, description: longLabel(step.description),
+        status: oneOf(['pending', 'running', 'done', 'failed'])(step.status) || 'pending'
+    } : null;
+});
+const changeList = records(30, change => {
+    const text = label(change.label);
+    return text ? { label: text, before: scalar(change.before), after: scalar(change.after) } : null;
+});
+const columnList = records(12, column => {
+    const key = columnKey(column.key);
+    return key ? { key, label: label(column.label) || key } : null;
+});
+const resultItems = records(30, item => {
+    const text = label(item.label);
+    return text ? { label: text, description: longLabel(item.description), badge: label(item.badge, 60) } : null;
+});
+
 // --- Catálogo ---
 
 export const CHAT_COMPONENTS = Object.freeze({
@@ -99,6 +142,30 @@ export const CHAT_COMPONENTS = Object.freeze({
     ActionButton: {
         component: ActionButton,
         props: { action: actionId, params: plainObject }
+    },
+    TaskProgress: {
+        component: TaskProgress,
+        props: { title: label, steps: stepList }
+    },
+    NoticeCard: {
+        component: NoticeCard,
+        props: { type: oneOf(['info', 'success', 'warning', 'error']), title: label, description: longLabel }
+    },
+    ChangePreview: {
+        component: ChangePreview,
+        props: { title: label, changes: changeList }
+    },
+    DataTable: {
+        component: DataTable,
+        props: { title: label, columns: columnList, rows: tableRows }
+    },
+    ResultList: {
+        component: ResultList,
+        props: { title: label, items: resultItems, selectable: oneOf([true, false]) }
+    },
+    FileResult: {
+        component: FileResult,
+        props: { name: label, description: longLabel, status: oneOf(['ready', 'loading', 'error']) }
     }
 });
 
@@ -118,5 +185,5 @@ export const resolveChatComponent = entry => {
         const value = normalize(entry?.props?.[name]);
         if (value !== undefined) props[name] = value;
     }
-    return { Component: definition.component, props, iconName: props.icon };
+    return { name: componentName, Component: definition.component, props, iconName: props.icon };
 };

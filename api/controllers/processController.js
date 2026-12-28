@@ -1,12 +1,19 @@
 
+import { bindValue, limitClause } from '../services/sqlSafetyService.js';
 import { useDataBase, withTransaction } from "../app.js";
 import { appendBusinessDateRange, companyTimeZoneSql } from "../services/businessTimeZoneService.js";
+import { positiveSerial, isBusinessDate } from '../services/searchQuery.js';
 import { createProcessInstance, createProcessEvidenceService, isExternalAccess, resolveExternalAccessUser } from "../services/processInstanceService.js";
 import utilsController from './utilsController.js';
 import { recordExternalAudit } from '../services/externalAccessUserService.js';
 import { advanceErrorResponse, advanceProcessStep } from "../services/processStepService.js";
 import { expandSellInvoiceTypes, isSellInvoice } from '../services/sellInvoiceTypes.js';
 const processController = {};
+
+const rejectReadRequest = (res, message) => {
+    res.writeHead(400, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: message }));
+};
 
 const handleEvidence = method => async (req, res) => {
     try {
@@ -237,7 +244,7 @@ processController.getOp = (req,res)=>{
                 ON d.created_by = u.user_id
             ${whereQuery}
             ORDER BY d.id DESC
-            ${ info.limint ? `LIMIT ${info.limint}` : "" }; `
+            ${limitClause(info.limint, values)}; `
         let consulta = await useDataBase(sentence,values,1);
         res.writeHead(200,{'Content-Type':'text/plain'})
         res.end(JSON.stringify(consulta));
@@ -255,6 +262,16 @@ processController.getDocuments = (req,res)=>{
     })
     req.on('end',async()=>{
         let info = JSON.parse(data);
+        const startDate = info.start_date ?? info.initialDate;
+        const endDate = info.end_date ?? info.finalDate;
+        if ((info.ownSerial != null && !positiveSerial(info.ownSerial))
+            || (info.limint != null && !positiveSerial(info.limint))
+            || (startDate && !isBusinessDate(startDate))
+            || (endDate && !isBusinessDate(endDate))
+            || (startDate && endDate && startDate > endDate)) {
+            rejectReadRequest(res, 'Referencia, límite o fechas de documento inválidos.');
+            return;
+        }
         const values = [];
         const whereClauses = []
         const variableColumns = []
@@ -311,13 +328,46 @@ processController.getDocuments = (req,res)=>{
             values.push(info.id);
         }
 
+        if (info.ownSerial != null) {
+            values.push(positiveSerial(info.ownSerial));
+            whereClauses.push(`"Ecosystem".documents."ownSerial" = $${values.length}`);
+        }
+
         if(info.status != null){
-            whereClauses.push(`"Ecosystem".documents.status = $${values.length +1}`)
+            whereClauses.push(info.includeTotal === true
+                ? `"Ecosystem".documents.status::text = $${values.length + 1}::text`
+                : `"Ecosystem".documents.status = $${values.length + 1}`)
             values.push(info.status);
         }
 
-        if(info.initialDate!= null && info.finalDate != null){
-            whereClauses.push(`DATE("Ecosystem".documents.created_at) BETWEEN '${info.initialDate}' AND '${info.finalDate}`)
+        appendBusinessDateRange({
+            whereClauses, values,
+            column: '"Ecosystem".documents.created_at',
+            start: startDate, end: endDate
+        });
+
+        values.push(info.type ?? null);
+        const typePlaceholder = `$${values.length}`;
+        const totalColumn = info.includeTotal === true ? ', COUNT(*) OVER() AS "__total_count"' : '';
+        const dateColumns = info.includeBusinessDates === true ? `,
+            "Ecosystem".documents.created_at AT TIME ZONE (${companyTimeZoneSql('$1')}) AS created_at_local,
+            ("Ecosystem".documents.created_at AT TIME ZONE (${companyTimeZoneSql('$1')}))::date AS business_date,
+            ${companyTimeZoneSql('$1')} AS business_time_zone` : '';
+        const groupJoin = info.includeTotal === true ? `
+            LEFT JOIN LATERAL (
+                SELECT (array_agg(g.main_doc_id ORDER BY g.main_doc_id DESC))[1] AS main_doc_id,
+                       array_agg(g.main_doc_id ORDER BY g.main_doc_id DESC) AS main_doc_ids
+                FROM "Ecosystem".documents_group g
+                WHERE g.doc_id = "Ecosystem".documents.id
+            ) dg ON true
+        ` : `
+            LEFT JOIN "Ecosystem".documents_group dg ON "Ecosystem".documents.id = dg.doc_id
+        `;
+        const groupReferences = info.includeTotal === true ? ', dg.main_doc_ids AS linked_main_doc_ids' : '';
+        let limitClause = '';
+        if (info.limint != null) {
+            values.push(positiveSerial(info.limint));
+            limitClause = `LIMIT $${values.length}`;
         }
 
         const whereQuery = whereClauses.length > 0
@@ -330,19 +380,17 @@ processController.getDocuments = (req,res)=>{
 
         let sentence = `
             SELECT
-                '${info.type}' AS docType,
+                ${typePlaceholder}::text AS docType,
                 "Ecosystem".documents.*,
                 "Ecosystem".users.user_name,
                 "Ecosystem".thirdParties.names,
                 "Ecosystem".stores.name AS store_name,
-                "Ecosystem".documents_group.main_doc_id AS op_id
+                dg.main_doc_id AS op_id
+                ${totalColumn} ${dateColumns} ${groupReferences}
                 ${variableColumsQuery}
             FROM
                 "Ecosystem".documents
-            LEFT JOIN
-                "Ecosystem".documents_group
-            ON
-                "Ecosystem".documents.id = "Ecosystem".documents_group.doc_id
+            ${groupJoin}
             LEFT JOIN
                 "Ecosystem".users
             ON
@@ -358,7 +406,7 @@ processController.getDocuments = (req,res)=>{
             ${variableJoins}
             ${whereQuery}
             ORDER BY "Ecosystem".documents."ownSerial" DESC
-                ${info.limint != null? ` LIMIT ${info.limint}`:''}
+                ${limitClause}
             ;
         `;
         let consulta = await useDataBase(sentence,values,1);
@@ -615,7 +663,9 @@ processController.searchDocument = (req,res)=>{
     })
     req.on('end',async()=>{
         let info = JSON.parse(data);
-        let sentenceOp = `SELECT
+        const values = [];
+        const p = value => bindValue(value, values);
+        const sentenceOp = () => `SELECT
                 'OP' AS type,
                 sga_process.OPS.op_id AS id,
                 sga_process.OPS.store_id,
@@ -625,12 +675,12 @@ processController.searchDocument = (req,res)=>{
             FROM
                 sga_process.OPS
             WHERE
-                sga_process.OPS.company_id = ${info.company_id}
-                AND sga_process.OPS.op_id LIKE '${info.searchVal}' 
-                ${info.store_id != null? ` AND sga_process.OPS.store_id = ${info.store_id} `:''}
-                ${(info.initialDate!= null && info.finalDate != null)? ` AND DATE(sga_process.OPS.created_at) BETWEEN '${info.initialDate}' AND '${info.finalDate}'   `:''}
+                sga_process.OPS.company_id = ${p(info.company_id)}
+                AND sga_process.OPS.op_id LIKE ${p(info.searchVal)} 
+                ${info.store_id != null? ` AND sga_process.OPS.store_id = ${p(info.store_id)} `:''}
+                ${(info.initialDate!= null && info.finalDate != null)? ` AND DATE(sga_process.OPS.created_at) BETWEEN ${p(info.initialDate)} AND ${p(info.finalDate)}   `:''}
         `;
-        let sentenceOC = `SELECT
+        const sentenceOC = () => `SELECT
                 'OC' AS type,
                 sga_process.OCS.id,
                 sga_process.OCS.store_id,
@@ -640,12 +690,12 @@ processController.searchDocument = (req,res)=>{
             FROM
                 sga_process.OCS
             WHERE
-                sga_process.OCS.company_id = ${info.company_id} 
-                AND sga_process.OCS.id LIKE '${info.searchVal}' OR sga_process.OCS.description LIKE '${info.searchVal}'
-                ${info.store_id != null? ` AND sga_process.OCS.store_id = ${info.store_id} `:''}
-                ${(info.initialDate!= null && info.finalDate != null)? ` AND DATE(sga_process.OCS.created_at) BETWEEN '${info.initialDate}' AND '${info.finalDate}'   `:''}
+                sga_process.OCS.company_id = ${p(info.company_id)} 
+                AND sga_process.OCS.id LIKE ${p(info.searchVal)} OR sga_process.OCS.description LIKE ${p(info.searchVal)}
+                ${info.store_id != null? ` AND sga_process.OCS.store_id = ${p(info.store_id)} `:''}
+                ${(info.initialDate!= null && info.finalDate != null)? ` AND DATE(sga_process.OCS.created_at) BETWEEN ${p(info.initialDate)} AND ${p(info.finalDate)}   `:''}
         `;
-        let sentenceDC = `SELECT
+        const sentenceDC = () => `SELECT
                 'DC' AS type,
                 sga_process.DCS.id,
                 sga_process.DCS.store_id,
@@ -655,12 +705,12 @@ processController.searchDocument = (req,res)=>{
             FROM
                 sga_process.DCS
             WHERE
-                sga_process.DCS.company_id = ${info.company_id}
-                AND sga_process.DCS.id LIKE '${info.searchVal}' OR sga_process.DCS.description LIKE '${info.searchVal}'
-                ${info.store_id != null? ` AND sga_process.DCS.store_id = ${info.store_id} `:''}
-                ${(info.initialDate!= null && info.finalDate != null)? ` AND DATE(sga_process.DCS.created_at) BETWEEN '${info.initialDate}' AND '${info.finalDate}'   `:''}
+                sga_process.DCS.company_id = ${p(info.company_id)}
+                AND sga_process.DCS.id LIKE ${p(info.searchVal)} OR sga_process.DCS.description LIKE ${p(info.searchVal)}
+                ${info.store_id != null? ` AND sga_process.DCS.store_id = ${p(info.store_id)} `:''}
+                ${(info.initialDate!= null && info.finalDate != null)? ` AND DATE(sga_process.DCS.created_at) BETWEEN ${p(info.initialDate)} AND ${p(info.finalDate)}   `:''}
         `;
-        let sentenceFV = `SELECT
+        const sentenceFV = () => `SELECT
                 'FC' AS type,
                 sga_process.FVS.id,
                 sga_process.FVS.store_id,
@@ -670,12 +720,12 @@ processController.searchDocument = (req,res)=>{
             FROM
                 sga_process.FVS
             WHERE
-                sga_process.FVS.company_id = ${info.company_id}
-                AND sga_process.FVS.id LIKE '${info.searchVal}' OR sga_process.FVS.description LIKE '${info.searchVal}'
-                ${info.store_id != null? ` AND sga_process.FVS.store_id = ${info.store_id} `:''}
-                ${(info.initialDate!= null && info.finalDate != null)? ` AND DATE(sga_process.FVS.created_at) BETWEEN '${info.initialDate}' AND '${info.finalDate}'   `:''}
+                sga_process.FVS.company_id = ${p(info.company_id)}
+                AND sga_process.FVS.id LIKE ${p(info.searchVal)} OR sga_process.FVS.description LIKE ${p(info.searchVal)}
+                ${info.store_id != null? ` AND sga_process.FVS.store_id = ${p(info.store_id)} `:''}
+                ${(info.initialDate!= null && info.finalDate != null)? ` AND DATE(sga_process.FVS.created_at) BETWEEN ${p(info.initialDate)} AND ${p(info.finalDate)}   `:''}
         `;
-        let sentenceCI = `SELECT
+        const sentenceCI = () => `SELECT
                 'CI' AS type,
                 sga_process.CIS.id,
                 sga_process.CIS.store_id,
@@ -685,10 +735,10 @@ processController.searchDocument = (req,res)=>{
             FROM
                 sga_process.CIS
             WHERE
-                sga_process.CIS.company_id = ${info.company_id}
-                AND sga_process.CIS.id LIKE '${info.searchVal}' OR sga_process.CIS.description LIKE '${info.searchVal}'
-                ${info.store_id != null? ` AND sga_process.CIS.store_id = ${info.store_id} `:''}
-                ${(info.initialDate!= null && info.finalDate != null)? ` AND DATE(sga_process.CIS.created_at) BETWEEN '${info.initialDate}' AND '${info.finalDate}'   `:''}
+                sga_process.CIS.company_id = ${p(info.company_id)}
+                AND sga_process.CIS.id LIKE ${p(info.searchVal)} OR sga_process.CIS.description LIKE ${p(info.searchVal)}
+                ${info.store_id != null? ` AND sga_process.CIS.store_id = ${p(info.store_id)} `:''}
+                ${(info.initialDate!= null && info.finalDate != null)? ` AND DATE(sga_process.CIS.created_at) BETWEEN ${p(info.initialDate)} AND ${p(info.finalDate)}   `:''}
         `;
         
         // Handle Filters and orders
@@ -702,16 +752,16 @@ processController.searchDocument = (req,res)=>{
 
         let searchSentence;
         if(info.types.length == 1 ){
-            searchSentence = dictionaryTypes[info.types[0]];
+            searchSentence = dictionaryTypes[info.types[0]]?.();
         } else {
             searchSentence = `
                 SELECT * FROM (
-                    ${info.types.map(t => dictionaryTypes[t]).join(" UNION ALL ")}
+                    ${info.types.map(t => dictionaryTypes[t]?.()).join(" UNION ALL ")}
                 ) AS documents
                 ORDER BY created_at DESC
             `;
         }
-        let consulta = await useDataBase(searchSentence,[],1);
+        let consulta = await useDataBase(searchSentence,values,1);
         res.writeHead(200,{'Content-Type':'text/plain'})
         res.end(JSON.stringify(consulta));
     })
@@ -863,10 +913,17 @@ processController.getProcessInstances =(req,res)=>{
     })
     req.on('end',async()=>{
         let info = JSON.parse(data);
+        if ((info.ownSerial != null && !positiveSerial(info.ownSerial))
+            || (info.process_code != null && !/^[a-z][a-z0-9_]{0,31}$/i.test(info.process_code))
+            || (info.limint != null && !positiveSerial(info.limint))
+            || (info.start_date && !isBusinessDate(info.start_date))
+            || (info.end_date && !isBusinessDate(info.end_date))
+            || (info.start_date && info.end_date && info.start_date > info.end_date)) {
+            rejectReadRequest(res, 'Referencia, límite o fechas de proceso inválidos.');
+            return;
+        }
         let values = [];
         let whereClauses = [];
-
-        console.log('------zzz ',info)
 
         whereClauses.push(`"Process".process_instance.company_id = $1`);
         values.push(info.company_id)
@@ -874,6 +931,15 @@ processController.getProcessInstances =(req,res)=>{
         if(info.id != undefined){
             whereClauses.push(`"Process".process_instance.id = $${values.length +1}`);
             values.push(info.id);
+        }
+
+        if (info.ownSerial != null) {
+            values.push(positiveSerial(info.ownSerial));
+            whereClauses.push(`"Process".process_instance."ownSerial" = $${values.length}`);
+        }
+        if (info.process_code != null) {
+            values.push(info.process_code);
+            whereClauses.push(`lower("Process".processes.code) = lower($${values.length})`);
         }
 
         if(info.process_id != undefined){
@@ -892,7 +958,9 @@ processController.getProcessInstances =(req,res)=>{
         }
 
         if(info.status != undefined && info.status[0] != 'all' ){
-            whereClauses.push(`"Process".process_instance.status = ANY($${values.length +1})`);
+            whereClauses.push(info.includeTotal === true
+                ? `"Process".process_instance.status::text = ANY($${values.length + 1}::text[])`
+                : `"Process".process_instance.status = ANY($${values.length + 1})`);
             values.push(info.status);
         }
 
@@ -901,20 +969,24 @@ processController.getProcessInstances =(req,res)=>{
             values.push(info.thirdParty_id);
         }
 
-        // Dates Filters
-            if (info.start_date) {
-                values.push(info.start_date);
-                whereClauses.push(
-                    `"Process".process_instance.created_at >= $${values.length}`
-                );
-            }
+        // La fecha legacy de la instancia representa UTC sin zona.
+        appendBusinessDateRange({
+            whereClauses, values,
+            column: `("Process".process_instance.created_at AT TIME ZONE 'UTC')`,
+            start: info.start_date, end: info.end_date
+        });
 
-            if (info.end_date) {
-                values.push(info.end_date);
-                whereClauses.push(
-                    `"Process".process_instance.created_at <= $${values.length}`
-                );
-            }
+        const totalColumn = info.includeTotal === true ? ', COUNT(*) OVER() AS "__total_count"' : '';
+        const dateColumns = info.includeBusinessDates === true ? `,
+            "Process".process_instance.created_at AT TIME ZONE 'UTC' AS created_at,
+            ("Process".process_instance.created_at AT TIME ZONE 'UTC') AT TIME ZONE (${companyTimeZoneSql('$1')}) AS created_at_local,
+            (("Process".process_instance.created_at AT TIME ZONE 'UTC') AT TIME ZONE (${companyTimeZoneSql('$1')}))::date AS business_date,
+            ${companyTimeZoneSql('$1')} AS business_time_zone` : '';
+        let limitClause = '';
+        if (info.limint != null) {
+            values.push(positiveSerial(info.limint));
+            limitClause = `LIMIT $${values.length}`;
+        }
 
         const whereQuery = whereClauses.length > 0
             ? `WHERE ${whereClauses.join(" AND ")}`
@@ -934,6 +1006,7 @@ processController.getProcessInstances =(req,res)=>{
                 FROM "Process".process_steps 
                 WHERE "Process".process_steps.process_id = "Process".processes.id
                 ) AS total_steps
+                ${totalColumn} ${dateColumns}
             FROM
                 "Process".process_instance
             LEFT JOIN
@@ -955,6 +1028,7 @@ processController.getProcessInstances =(req,res)=>{
             ${whereQuery}
             ORDER BY
                 "Process".process_instance.id DESC
+            ${limitClause}
         ;`;
         let consulta = await useDataBase(sentence,values,1);
         res.writeHead(200,{'Content-Type':'text/plain'})
@@ -1370,6 +1444,9 @@ processController.getInstanceHistorial = (req,res)=>{
             companyPlaceholder = `$${values.length}`;
             whereClauses.push(`${companyColumn} = ${companyPlaceholder}`);
         }
+        if (info.instance_id != null) {
+            whereClauses.push(`"Process".process_historial.instance_id = ${bindValue(info.instance_id, values)}`);
+        }
         const timeZone = companyTimeZoneSql(companyPlaceholder);
         // El historial legacy almacena UTC sin zona, igual que getProcessInstances.
         const createdAt = `("Process".process_historial.created_at AT TIME ZONE 'UTC')`;
@@ -1435,7 +1512,7 @@ processController.getInstanceHistorial = (req,res)=>{
                 "Process".process_historial.user_id = "Ecosystem".users.user_id
             ${whereQuery}
             ORDER BY "Process".process_historial.id DESC
-            ${info.limint != undefined ? `LIMIT ${info.limint}`:''}
+            ${limitClause(info.limint, values)}
         `;
 
         let consulta = await useDataBase(sentence,values,1);

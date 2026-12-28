@@ -1,0 +1,54 @@
+.dataTable {
+    box-sizing: border-box;
+    display: flex;
+    flex: 1 1 48vh;
+    flex-direction: column;
+    gap: 1.2vh;
+    min-width: 0;
+    max-width: min(80vh, 90vw);
+    padding: 2vh;
+    border: .1vh solid var(--inputsBorder);
+    border-radius: 1.8vh;
+    background: var(--menuAside);
+    color: var(--mainText);
+    font-size: clamp(1.7vh, 2.5vw, 2vh);
+    line-height: 1.4;
+}
+
+.dataTable .dataTableScroll {
+    max-height: 42vh;
+    overflow: auto;
+    border: .1vh solid var(--inputsBorder);
+    border-radius: 1vh;
+    overscroll-behavior: contain;
+}
+
+.dataTable .dataTableScroll:focus-visible {
+    outline: .2vh solid var(--chatAccent);
+    outline-offset: .3vh;
+}
+
+.dataTable table {
+    border-collapse: collapse;
+    text-align: left;
+    color: var(--mainText);
+    font: inherit;
+}
+
+.dataTable th,
+.dataTable td {
+    padding: 1vh 1.3vh;
+    border-bottom: .1vh solid var(--inputsBorder);
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
+.dataTable th {
+    background: var(--cardHover);
+    font-weight: 600;
+}
+
+.dataTable .dataTableEmpty {
+    margin: 0;
+    color: var(--tagNeutralText);
+}

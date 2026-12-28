@@ -201,6 +201,8 @@ export function ClientOrderDesign({ id }) {
                     await printClientOrder({
                         // FormInfo
                         doc_id:docInfo.id,
+                        created_at:docInfo.created_at,
+                        business_time_zone:docInfo.business_time_zone,
                         doc_type:docInfo.document_type,
                         instance_id,
                         thirdParty_name:thirdPartyInfo.names,
@@ -213,6 +215,8 @@ export function ClientOrderDesign({ id }) {
                     await printClientOrder({
                         // FormInfo
                         doc_id:docInfo.id,
+                        created_at:docInfo.created_at,
+                        business_time_zone:docInfo.business_time_zone,
                         doc_type:docInfo.document_type,
                         instance_id,
                         instanceOwnSerial,

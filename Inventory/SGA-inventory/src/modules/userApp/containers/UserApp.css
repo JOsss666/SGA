@@ -22,6 +22,27 @@
     --mobileBgImage: url('https://i.pinimg.com/1200x/8a/5a/4a/8a5a4adbb2a79bd9d715a0396fc34811.jpg');
     --settingsHover:#f5f5f5;
     --lightSelected:#F3F4F6
+    /* Tokens del chat IA (mismos valores que Facturación) */
+    --chatAccent: #3C83F7;
+    --chatBubbleShadow: 0 .3vh 1.4vh #0000000f;
+    --tagRedText: #b83c32;
+    --tagNeutralText: #363638;
+    --tagRedBg: #ffebe7;
+    --statusError: #dc2626;
+    --lightSelected: #F3F4F6;
+    --tagAmberText: #886210;
+    --tagAmberBg: #fff6d9;
+    --tagBlueBg: #eaf1ff;
+    --tagBlueText: #2867c7;
+    --tagGreenText: #147e4b;
+    --tagInfoText: #08788f;
+    --tagInfoBg: #e4f6fc;
+    --tagGreenBg: #e4faf1;
+    --chatReceivedBubble: #ffffff;
+    --chatBubbleBorder: #EEF1F5;
+    --chatOwnBubble: #E7F0FF;
+    /* Tokens del chat IA (mismos valores que Facturación) */
+    --chatAccent: #3C83F7;
 }
 
 :root.dark {
@@ -45,6 +66,27 @@
     --bgImage: url('https://i.pinimg.com/1200x/80/d1/bd/80d1bd8f8c9777a8ff1a8b4ed534418e.jpg');
     --mobileBgImage: url('https://i.pinimg.com/1200x/74/cd/9b/74cd9bfd5eae92db44061a3664145b4b.jpg');
     --lightSelected:#18181B
+    /* Tokens del chat IA (mismos valores que Facturación) */
+    --chatAccent: #5B9CFF;
+    --chatBubbleShadow: 0 .3vh 1.4vh #00000040;
+    --tagRedText: #ffaaa1;
+    --tagNeutralText: #dedee4;
+    --tagRedBg: #442425;
+    --statusError: #f87171;
+    --lightSelected: #18181B;
+    --tagAmberText: #f5d379;
+    --tagAmberBg: #3d321b;
+    --tagBlueBg: #192e50;
+    --tagBlueText: #8bb8ff;
+    --tagGreenText: #78e2ad;
+    --tagInfoText: #77d5ec;
+    --tagInfoBg: #123541;
+    --tagGreenBg: #123b2b;
+    --chatReceivedBubble: #1C1C1F;
+    --chatBubbleBorder: #2A2A2E;
+    --chatOwnBubble: #1E3A63;
+    /* Tokens del chat IA (mismos valores que Facturación) */
+    --chatAccent: #5B9CFF;
 }
 
 .UserApp{

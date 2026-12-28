@@ -5,6 +5,8 @@ const windows = new Map();
 const WINDOW_MS = 60000;
 
 export const systemAIRateLimit = (req, res, next) => {
+    if (!systemAIConfig.requestsPerMinute) return next();
+
     const now = Date.now();
     const key = `${req.auth?.companyId || 'unknown'}:${req.auth?.userId || req.ip || 'unknown'}`;
     const current = windows.get(key);

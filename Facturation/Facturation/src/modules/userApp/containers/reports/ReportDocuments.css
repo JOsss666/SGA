@@ -38,6 +38,35 @@
     box-shadow: none ;
 }
 
+.ReportDocument .settingsReport .RangeDate{
+    margin: auto 1vh;
+}
+
+/* Calendario compacto: debe caber completo bajo los filtros, con sus botones. */
+.ReportDocument .settingsReport .RangeDate .RangeDatePopover{
+    padding: .6rem;
+}
+
+.ReportDocument .settingsReport .RangeDate .rdp-root{
+    --rdp-day-height: 2.1rem;
+    --rdp-day_button-height: 2rem;
+    --rdp-nav-height: 2.1rem;
+}
+
+.ReportDocument .settingsReport .RangeDate .rdp-footer{
+    padding-top: .4rem;
+}
+
+.ReportDocument .settingsReport .RangeDate .RangeDateActions{
+    margin-top: .4rem;
+    padding-top: .4rem;
+}
+
+.ReportDocument .settingsReport .RangeDate .RangeDateActions button{
+    min-height: 2.1rem;
+    padding-block: .3rem;
+}
+
 .ReportDocument .settingsReport .rangeInput{
     display: flex;
     margin: auto 0;

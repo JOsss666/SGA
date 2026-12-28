@@ -19,7 +19,10 @@ export function AgentsSelector({
     showChevron = false,
     disabled = false,
     popup = false,
-    query = ''
+    query = '',
+    label = 'Agente de IA',
+    className = '',
+    title
 }) {
     const [visible, setVisible] = useState(false);
     const selectorRef = useRef();
@@ -68,7 +71,7 @@ export function AgentsSelector({
     };
 
     return (
-        <div className={`AgentsSelector ${popup ? 'agentsSelectorPopup' : ''}`} ref={selectorRef}>
+        <div className={`AgentsSelector ${popup ? 'agentsSelectorPopup' : ''} ${className}`} ref={selectorRef} title={title}>
             {!popup && <button
                 type="button"
                 className="agentsSelectorTrigger"
@@ -87,7 +90,7 @@ export function AgentsSelector({
                 )}
             </button>}
             {showOptions && (
-                <div className="agentsSelectorList" role="listbox" aria-label="Agente de IA">
+                <div className="agentsSelectorList" role="listbox" aria-label={label}>
                     {filteredOptions.map((option, index) => (
                         <button
                             type="button"

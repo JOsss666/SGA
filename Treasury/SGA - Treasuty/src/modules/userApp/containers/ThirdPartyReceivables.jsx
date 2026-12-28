@@ -7,6 +7,8 @@ import { DescriptionSpan } from '../components/DescriptionSpan';
 import { PathLocation } from '../components/PathLocation';
 import { SearchBar } from '../components/SearchBar';
 import { UniversalTable } from './universalTable';
+import { useAlert } from '../../../context/context';
+import { FormNewTreasuryMovement } from './forms/FormNewTreasuryMovement';
 import './ThirdPartyReceivables.css';
 
 const columns = [
@@ -77,12 +79,14 @@ const getExportRows = (rows) =>
 
 export function ThirdPartyReceivables() {
     const { appInfo } = useAppInfo();
+    const { popInAlert } = useAlert();
     const [rows, setRows] = useState([]);
     const [filteredRows, setFilteredRows] = useState([]);
     const [searchValue, setSearchValue] = useState('');
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [showDownloadMenu, setShowDownloadMenu] = useState(false);
+    const [selectedAccounts, setSelectedAccounts] = useState([]);
 
     const loadReceivables = useCallback(async () => {
         const companyId = appInfo?.company_id;
@@ -211,6 +215,29 @@ export function ThirdPartyReceivables() {
 
         pdf.save('Cuentas_por_cobrar.pdf');
     };
+    const openReceiptWithAccounts = (selectedResults) => {
+        if (!selectedResults.length) return;
+
+        const thirdPartyId = selectedResults[0].thirdParty_id;
+
+        if (thirdPartyId == null || selectedResults.some(
+            (account) => String(account.thirdParty_id) !== String(thirdPartyId)
+        )) {
+            setError('Selecciona cuentas de un mismo cliente para registrar el abono.');
+            return;
+        }
+
+        setError('');
+
+        popInAlert(
+            <FormNewTreasuryMovement
+                mode="income"
+                documents={selectedResults.map((account) => account.document_id)}
+                accountIds={selectedResults.map((account) => account.id)}
+                reloadFun={loadReceivables}
+            />
+        );
+    };
 
     return (
         <section className="thirdPartyReceivables">
@@ -289,9 +316,15 @@ export function ThirdPartyReceivables() {
                     searchValue={searchValue}
                     loading={loading}
                     disabled={loading}
-                    getRowKey={(row, index) =>
-                        row.id ?? row.document_id ?? `${row.thirdParty_id}-${index}`
-                    }
+                    getRowKey={(row, index) => row.id ?? row.document_id ?? `${row.thirdParty_id}-${index}`}
+                    onSelectionChange={(_, selectedResults) => setSelectedAccounts(selectedResults)}
+                    actions={[
+                        {
+                            name: "Registrar abono",
+                            icon: <i className="bi bi-cash-coin" />,
+                            action: openReceiptWithAccounts
+                        }
+                    ]}
                     rowProps={{ renderers: rowRenderers }}
                     onFilteredResultsChange={setFilteredRows}
                     emptyMessage="No hay cuentas por cobrar para mostrar"

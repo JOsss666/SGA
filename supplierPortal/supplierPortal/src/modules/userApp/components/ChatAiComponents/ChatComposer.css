@@ -3,18 +3,51 @@
 .ChatComposer{
     position: relative;
     display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: .7vh;
     width: 100%;
+    min-height: 6.2vh;
+    padding: 1vh 1.3vh;
+    border-radius: 2vh;
+    background-color: var(--menuAside);
+}
+
+.ChatComposer .composerAttachments{
+    width: 100%;
+    display: flex;
+    align-items: flex-start;
+    gap: 1vh;
+    margin: 0;
+    padding: .4vh .4vh .8vh;
+    list-style: none;
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
+
+.ChatComposer .composerAttachments > li{
+    flex: 0 0 auto;
+}
+
+.ChatComposer .composerInputRow{
+    width: 100%;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .7vh;
 }
 
 .ChatComposer textarea{
-    width: 100%;
+    flex: 1 1 14rem;
+    min-width: 8rem;
     resize: none;
     border: none;
     outline: none;
     box-shadow: none;
-    border-radius: 2vh;
-    padding: 1.6vh 2vh;
-    background-color: var(--menuAside);
+    border-radius: 0;
+    padding: .6vh .7vh;
+    background-color: transparent;
     color: var(--mainText);
     font: inherit;
     font-size: clamp(2.2px,2.2vh,22px);
@@ -38,7 +71,7 @@
     bottom: .6vh;
     font-size: clamp(1.6px,1.6vh,16px);
     color: var(--descriptionText);
-    background-color: var(--menuAside);
+    background-color: transparent;
     padding: 0 .5vh;
     border-radius: .6vh;
     pointer-events: none;

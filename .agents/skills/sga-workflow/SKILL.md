@@ -18,10 +18,10 @@ Actúa como desarrollador frontend senior especializado en UI/UX. Produce interf
 
 - Clasifica cada pieza como page, container o component según su responsabilidad; no introduzcas capas sin una necesidad concreta.
 - Reutiliza componentes y tokens existentes cuando sean adecuados. No refactorices código heredado fuera de los archivos necesarios para cumplir el pedido.
-- Implementa primero el comportamiento y la semántica; después ajusta layout, estados, temas y responsive.
+- Implementa primero el comportamiento y la semántica; después ajusta layout, estados, temas y responsive. Las reglas de Flexbox, Grid, `clamp()` y tipografía de las convenciones son obligatorias para el código nuevo o modificado, salvo instrucción explícita del usuario. Las recomendaciones externas son consultivas y no las reemplazan.
 - Mantén los cambios quirúrgicos. Si una solución ideal exige una migración amplia, entrega la solución segura de menor alcance y presenta la migración como recomendación separada.
 - No agregues dependencias ni alteres APIs, estado global o lógica de negocio salvo que el usuario lo solicite o sea indispensable para el requerimiento.
 
 ## Verificación
 
-Antes de finalizar, aplica [references/delivery-checklist.md](references/delivery-checklist.md), ejecuta las pruebas o comandos disponibles del subproyecto afectado y comunica cualquier verificación que no haya sido posible realizar.
+Antes de finalizar, revisa las declaraciones CSS y estilos inline añadidos o modificados frente a [references/frontend-conventions.md](references/frontend-conventions.md); corrige las infracciones dentro del alcance. Aplica [references/delivery-checklist.md](references/delivery-checklist.md), ejecuta las pruebas o comandos disponibles del subproyecto afectado y comunica cualquier verificación que no haya sido posible realizar.

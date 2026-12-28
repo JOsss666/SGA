@@ -14,11 +14,11 @@ const getDocumentsTool = Object.freeze({
                 properties: {
                     operation: {
                         type: 'string',
-                        enum: ['list','summary', 'by_id'],
+                        enum: ['list','summary', 'by_id', 'by_serial'],
                         description: `
                             list devuelve las documentos seleccionados,
                             summary da un resumen + analisis de los documentos seleccionados,
-                            by_id busca documento por su id interno.
+                            by_id busca por ID interno y by_serial por el consecutivo visible.
                         `
                     },
                     id: {
@@ -26,6 +26,7 @@ const getDocumentsTool = Object.freeze({
                         minimum: 1,
                         description: 'ID interno del documento. Úsalo exclusivamente con operation="by_id" y solo cuando el usuario indique un ID concreto.'
                     },
+                    ownSerial: { type: 'integer', minimum: 1, description: 'Consecutivo visible del documento para by_serial. Indica types cuando se conozca el tipo.' },
                     status: {
                         type: 'string',
                         enum: ['all', 'active', 'disabled', 'blocked', 'reported'],

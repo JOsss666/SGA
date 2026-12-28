@@ -6,19 +6,26 @@ import { useAlert } from '../../../context/context';
 import { CashRegisterReport } from './reports/CashRegisterReport';
 import { UniversalTable } from './universalTable';
 
+// Anchos mínimos para que cada título se lea completo junto a sus botones.
 const cashCloseColumns = [
+    { key: 'shift_number', label: 'No. turno', minWidth: '11rem' },
     { key: 'responsable', label: 'Responsable', minWidth: '12rem' },
-    { key: 'cashBox_name', label: 'Caja' },
-    { key: 'initialBalance', label: 'Saldo inicial' },
-    { key: 'actual_balance', label: 'Saldo actual' },
-    { key: 'expectedBalance', label: 'Saldo final' },
-    { key: 'opening_time', label: 'Fecha de inicio', minWidth: '11rem' },
-    { key: 'closing_time', label: 'Fecha de cierre', minWidth: '11rem' },
-    { key: 'status', label: 'Estado' }
+    { key: 'cashBox_name', label: 'Caja', minWidth: '12rem' },
+    { key: 'initialBalance', label: 'Saldo inicial', minWidth: '11rem' },
+    { key: 'actual_balance', label: 'Saldo actual', minWidth: '11rem' },
+    { key: 'expectedBalance', label: 'Saldo final', minWidth: '11rem' },
+    { key: 'opening_time', label: 'Fecha de inicio', minWidth: '13rem' },
+    { key: 'closing_time', label: 'Fecha de cierre', minWidth: '13rem' },
+    { key: 'status', label: 'Estado', minWidth: '9rem' }
 ];
 
 const renderMoney = ({ value }) => <span className="cashCloseAmount">{moneyFormat(value)}</span>;
-const renderDate = ({ value }) => <span>{value ? formatDate(value, !String(value).includes('T')) : '—'}</span>;
+const renderDate = ({ value, info, column }) => (
+    <span>
+        {value ? formatDate(value, !String(value).includes('T')) : '—'}
+        {column.key === 'closing_time' && info.closing_time_estimated ? ' (aprox.)' : ''}
+    </span>
+);
 
 function CashCloseResponsable({ value, info }) {
     const { popInAlert } = useAlert();
@@ -67,7 +74,10 @@ export function TableCashBoxClose({ columns, info = [], searchValue = '', loadin
     }, [info, searchValue]);
 
     return (
-        <div className="TableCashBoxClose sgaTreasury">
+        <div
+            className="TableCashBoxClose sgaTreasury"
+            style={{ '--cashCloseWidth': `calc(${visibleColumns.map((column) => column.minWidth).join(' + ')})` }}
+        >
             <UniversalTable
                 columns={visibleColumns}
                 results={filteredInfo}
