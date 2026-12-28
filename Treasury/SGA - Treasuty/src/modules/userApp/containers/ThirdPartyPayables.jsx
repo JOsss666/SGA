@@ -7,6 +7,8 @@ import { DescriptionSpan } from '../components/DescriptionSpan';
 import { PathLocation } from '../components/PathLocation';
 import { SearchBar } from '../components/SearchBar';
 import { UniversalTable } from './universalTable';
+import { useAlert } from '../../../context/context';
+import { FormNewTreasuryMovement } from './forms/FormNewTreasuryMovement';
 import './ThirdPartyPayables.css';
 
 const columns = [
@@ -77,6 +79,7 @@ const getExportRows = (rows) =>
 
 export function ThirdPartyPayables() {
     const { appInfo } = useAppInfo();
+    const { popInAlert } = useAlert();
     const [rows, setRows] = useState([]);
     const [filteredRows, setFilteredRows] = useState([]);
     const [searchValue, setSearchValue] = useState('');
@@ -212,6 +215,30 @@ export function ThirdPartyPayables() {
         pdf.save('Cuentas_por_pagar.pdf');
     };
 
+    const openPaymentWithAccounts = (selectedResults) => {
+        if (!selectedResults.length) return;
+
+        const thirdPartyId = selectedResults[0].thirdParty_id;
+
+        if (thirdPartyId == null || selectedResults.some(
+            (account) => String(account.thirdParty_id) !== String(thirdPartyId)
+        )) {
+            setError('Selecciona cuentas de un mismo proveedor para registrar el pago.');
+            return;
+        }
+
+        setError('');
+
+        popInAlert(
+            <FormNewTreasuryMovement
+                mode="expense"
+                documents={selectedResults.map((account) => account.document_id)}
+                accountIds={selectedResults.map((account) => account.id)}
+                reloadFun={loadPayables}
+            />
+        );
+    };
+
     return (
         <section className="thirdPartyPayables">
             <PathLocation />
@@ -292,6 +319,13 @@ export function ThirdPartyPayables() {
                     getRowKey={(row, index) =>
                         row.id ?? row.document_id ?? `${row.thirdParty_id}-${index}`
                     }
+                    actions={[
+                        {
+                            name: "Registrar pago",
+                            icon: <i className="bi bi-cash-coin" />,
+                            action: openPaymentWithAccounts
+                        }
+                    ]}
                     rowProps={{ renderers: rowRenderers }}
                     onFilteredResultsChange={setFilteredRows}
                     emptyMessage="No hay cuentas por pagar para mostrar"
