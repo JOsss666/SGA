@@ -2,6 +2,7 @@ import { documentPolicy } from "./documentPolicy.js";
 import sellInvoiceService from "./sellInvoiceService.js";
 import cashReceiptService from "./cashReceiptService.js";
 import { isSellInvoice } from './sellInvoiceTypes.js';
+import utilsController from "../controllers/utilsController.js";
 
 function fail(message, statusCode = 400) {
     throw Object.assign(new Error(message), { statusCode });
@@ -159,60 +160,113 @@ export function createDocumentActionsService({
     }
 
     async function changeStatus(action, client, input) {
-        const companyId = id(input?.companyId, "company_id");
-        const userId = id(input?.userId, "user_id");
-        const docId = id(input?.docId, "doc_id");
+    const companyId = id(input?.companyId, "company_id");
+    const userId = id(input?.userId, "user_id");
+    const docId = id(input?.docId, "doc_id");
 
-        await assertActor(client, companyId, userId);
+    await assertActor(client, companyId, userId);
 
-        const document = await lockDocument(client, companyId, docId);
+    const document = await lockDocument(client, companyId, docId);
 
+    await policy.authorize({
+        action,
+        client,
+        companyId,
+        userId,
+        document,
+        payload: input.payload ?? {},
+    });
+
+    const target = DOCUMENT_STATUS[action];
+    const previousStatus = document.status;
+    let reversedTransactionIds = [];
+    let portfolioChanged = false;
+
+    if (
+        action === "activate" &&
+        document.document_type === "Cash Recipt" &&
+        previousStatus === "cancelled"
+    ) {
+        fail(
+            "No se puede reactivar este recibo sin reconstruir sus movimientos de cartera.",
+            409
+        );
+    }
+
+    if (
+        action === "cancel" &&
+        document.document_type === "Cash Recipt" &&
+        previousStatus !== "cancelled"
+    ) {
+        if (!["active", "draft"].includes(previousStatus)) {
+            fail("El estado del recibo no permite cancelarlo.", 409);
+        }
+
+        // Reutiliza las validaciones de cartera y anticipos del recibo.
         await policy.authorize({
-            action,
+            action: "edit",
             client,
             companyId,
             userId,
             document,
-            payload: input.payload ?? {},
+            payload: {},
         });
 
-        const target = DOCUMENT_STATUS[action];
-        const previousStatus = document.status;
-
-        if (previousStatus !== target) {
-            await client.query(
-                `
-                    UPDATE "Ecosystem".documents
-                    SET
-                        status = $3::comercial_state,
-                        updated_at = CURRENT_TIMESTAMP
-                    WHERE company_id = $1
-                      AND id = $2;
-                `,
-                [companyId, docId, target]
-            );
-        }
-
-        const transactionIds = await syncLedger(
+        const reversed = await cashReceiptService.reversePortfolioWithClient(
             client,
-            companyId,
-            docId,
-            LEDGER_SYNC[action]
+            { companyId, docId, document }
         );
 
-        return {
-            status: "OK",
-            action,
-            doc_id: docId,
-            document_type: document.document_type,
-            previous_status: previousStatus,
-            current_status: target,
-            changed:
-                previousStatus !== target || transactionIds.length > 0,
-            transactions_updated: transactionIds,
-            ledgerChanged: transactionIds.length > 0,
-        };
+        reversedTransactionIds = reversed.rows.map((row) => String(row.id));
+
+        await utilsController.cancelPortfolioSettlementDocuments({
+            client,
+            companyId,
+            receiptDocumentId: docId,
+        });
+
+        portfolioChanged = true;
     }
+
+    if (previousStatus !== target) {
+        await client.query(
+            `
+                UPDATE "Ecosystem".documents
+                SET status = $3::comercial_state,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE company_id = $1
+                  AND id = $2;
+            `,
+            [companyId, docId, target]
+        );
+    }
+
+    const transactionIds = await syncLedger(
+        client,
+        companyId,
+        docId,
+        LEDGER_SYNC[action]
+    );
+
+    const updatedTransactionIds = [
+        ...new Set([...reversedTransactionIds, ...transactionIds]),
+    ];
+
+    return {
+        status: "OK",
+        action,
+        doc_id: docId,
+        document_type: document.document_type,
+        previous_status: previousStatus,
+        current_status: target,
+        changed:
+            previousStatus !== target ||
+            updatedTransactionIds.length > 0,
+        transactions_updated: updatedTransactionIds,
+        ledgerChanged: updatedTransactionIds.length > 0,
+        portfolioChanged,
+    };
+}
 
     async function validateAndNormalizeItems(
         client,

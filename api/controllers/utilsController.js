@@ -318,8 +318,8 @@ utilsController.getDocumentPaidAmount = (info) => {
 
 // CONTABILITY UTILS --> TRANSACTIONS AND TRANSACTION DETAILS
 
-    utilsController.createAccountTransactionHeader = async (info, options = {}) => {
-        const sentence = `
+utilsController.createAccountTransactionHeader = async (info, options = {}) => {
+    const sentence = `
             INSERT INTO "Ecosystem".transactions
                 (
                     user_id,
@@ -339,32 +339,32 @@ utilsController.getDocumentPaidAmount = (info) => {
                 ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
             RETURNING id;
         `;
-        const values = [
-            info.user_id,
-            info.thirdParty_id,
-            info.company_id,
-            info.store_id,
-            info.concept_id,
-            info.doc_date != undefined ? info.doc_date.replace(/\//g, "-") : undefined,
-            info.doc_type,
-            info.doc_id,
-            info.subTotal,
-            info.total,
-            info.costCenter_id,
-            info.bussines_id
-        ];
+    const values = [
+        info.user_id,
+        info.thirdParty_id,
+        info.company_id,
+        info.store_id,
+        info.concept_id,
+        info.doc_date != undefined ? info.doc_date.replace(/\//g, "-") : undefined,
+        info.doc_type,
+        info.doc_id,
+        info.subTotal,
+        info.total,
+        info.costCenter_id,
+        info.bussines_id
+    ];
 
-        if (options.client) {
-            const result = await options.client.query(sentence, values);
-            return result.rows[0];
-        }
+    if (options.client) {
+        const result = await options.client.query(sentence, values);
+        return result.rows[0];
+    }
 
-        return await useDataBase(sentence, values, 3);
-    };
+    return await useDataBase(sentence, values, 3);
+};
 
-    utilsController.createAccountTransactionDetail = async (info, transactionId, detail, options = {}) => {
-        const detailStatus = detail.status ?? (info.status === 'draft' ? 'draft' : 'posted');
-        const sentence = `
+utilsController.createAccountTransactionDetail = async (info, transactionId, detail, options = {}) => {
+    const detailStatus = detail.status ?? (info.status === 'draft' ? 'draft' : 'posted');
+    const sentence = `
             INSERT INTO "Ecosystem".transaction_detail(
                 company_id,
                 transaction_id,
@@ -380,41 +380,41 @@ utilsController.getDocumentPaidAmount = (info) => {
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
             RETURNING id;
         `;
-        const values = [
-            info.company_id,
-            transactionId,
-            info.thirdParty_id,
-            detail.account_id,
-            detail.type,
-            detail.subtotal,
-            detail.total,
-            detail.nature,
-            detail.paymentMethod_id != undefined ? detail.paymentMethod_id : undefined,
-            detail.voucher,
-            detailStatus
-        ];
+    const values = [
+        info.company_id,
+        transactionId,
+        info.thirdParty_id,
+        detail.account_id,
+        detail.type,
+        detail.subtotal,
+        detail.total,
+        detail.nature,
+        detail.paymentMethod_id != undefined ? detail.paymentMethod_id : undefined,
+        detail.voucher,
+        detailStatus
+    ];
 
-        if (options.client) {
-            const result = await options.client.query(sentence, values);
-            return result.rows[0];
-        }
+    if (options.client) {
+        const result = await options.client.query(sentence, values);
+        return result.rows[0];
+    }
 
-        return await useDataBase(sentence, values, 3);
-    };
+    return await useDataBase(sentence, values, 3);
+};
 
-    utilsController.shouldRegisterCashMovement = (info, detail) => {
-        const cashBoxTypes = ["Cash Recipt", "Sell Invoice", "Exit Recipt"];
-        // Los documentos de tesorería pueden no pasar por una caja POS.
-        if (info.cash_box_optional === true && !detail.shift_id) return false;
-        return cashBoxTypes.includes(info.doc_type)
-            && detail.type === "payment"
-            && detail.for_wallet !== true
-            && detail.for_balance !== true
-            && info.status !== "draft";
-    };
+utilsController.shouldRegisterCashMovement = (info, detail) => {
+    const cashBoxTypes = ["Cash Recipt", "Sell Invoice", "Exit Recipt"];
+    // Los documentos de tesorería pueden no pasar por una caja POS.
+    if (info.cash_box_optional === true && !detail.shift_id) return false;
+    return cashBoxTypes.includes(info.doc_type)
+        && detail.type === "payment"
+        && detail.for_wallet !== true
+        && detail.for_balance !== true
+        && info.status !== "draft";
+};
 
-    utilsController.registerShiftSettlementDetail = async (info, detail, transactionDetailId, options = {}) => {
-        const sentence = `
+utilsController.registerShiftSettlementDetail = async (info, detail, transactionDetailId, options = {}) => {
+    const sentence = `
             INSERT INTO "Facturation".shift_settlement_details(
                 company_id,
                 user_id,
@@ -424,24 +424,24 @@ utilsController.getDocumentPaidAmount = (info) => {
             VALUES ($1, $2, $3, $4, $5)
             RETURNING id;
         `;
-        const values = [
-            info.company_id,
-            info.user_id,
-            detail.cashBox_id,
-            transactionDetailId,
-            detail.shift_id
-        ];
+    const values = [
+        info.company_id,
+        info.user_id,
+        detail.cashBox_id,
+        transactionDetailId,
+        detail.shift_id
+    ];
 
-        if (options.client) {
-            const result = await options.client.query(sentence, values);
-            return result.rows[0];
-        }
+    if (options.client) {
+        const result = await options.client.query(sentence, values);
+        return result.rows[0];
+    }
 
-        return await useDataBase(sentence, values, 3);
-    };
+    return await useDataBase(sentence, values, 3);
+};
 
-    utilsController.createReceivableFromTransactionDetail = async (info, detail, options = {}) => {
-        const sentence = `
+utilsController.createReceivableFromTransactionDetail = async (info, detail, options = {}) => {
+    const sentence = `
             INSERT INTO "Treasury".accounts_receivable(
                 company_id,
                 "thirdParty_id",
@@ -452,25 +452,25 @@ utilsController.getDocumentPaidAmount = (info) => {
             VALUES ($1, $2, $3, $4, $5, $6)
             RETURNING id;
         `;
-        const values = [
-            info.company_id,
-            info.thirdParty_id,
-            info.doc_id,
-            detail.total,
-            0,
-            detail.due_date
-        ];
+    const values = [
+        info.company_id,
+        info.thirdParty_id,
+        info.doc_id,
+        detail.total,
+        0,
+        detail.due_date
+    ];
 
-        if (options.client) {
-            const result = await options.client.query(sentence, values);
-            return result.rows[0];
-        }
+    if (options.client) {
+        const result = await options.client.query(sentence, values);
+        return result.rows[0];
+    }
 
-        return await useDataBase(sentence, values, 3);
-    };
+    return await useDataBase(sentence, values, 3);
+};
 
-    utilsController.createPayableFromTransactionDetail = async (info, detail, options = {}) => {
-        const sentence = `
+utilsController.createPayableFromTransactionDetail = async (info, detail, options = {}) => {
+    const sentence = `
             INSERT INTO "Treasury".accounts_payable(
                 company_id,
                 "thirdParty_id",
@@ -481,111 +481,181 @@ utilsController.getDocumentPaidAmount = (info) => {
             VALUES ($1, $2, $3, $4, $5, $6)
             RETURNING id;
         `;
-        const values = [
-            info.company_id,
-            info.thirdParty_id,
-            info.doc_id,
-            detail.total,
-            0,
-            detail.due_date
-        ];
+    const values = [
+        info.company_id,
+        info.thirdParty_id,
+        info.doc_id,
+        detail.total,
+        0,
+        detail.due_date
+    ];
 
-        if (options.client) {
-            const result = await options.client.query(sentence, values);
-            return result.rows[0];
-        }
+    if (options.client) {
+        const result = await options.client.query(sentence, values);
+        return result.rows[0];
+    }
 
-        return await useDataBase(sentence, values, 3);
-    };
+    return await useDataBase(sentence, values, 3);
+};
 
-    utilsController.createAccountTransactionDetails = async (info, transactionId, options = {}) => {
-        const details = info.transactionDetails ?? [];
-        const results = [];
+utilsController.createAccountTransactionDetails = async (info, transactionId, options = {}) => {
+    const details = info.transactionDetails ?? [];
+    const results = [];
 
-        for (const detail of details) {
-            const transactionDetail = await utilsController.createAccountTransactionDetail(
+    for (const detail of details) {
+        const transactionDetail = await utilsController.createAccountTransactionDetail(
+            info,
+            transactionId,
+            detail,
+            options
+        );
+
+        const result = {
+            status: transactionDetail?.id !== undefined ? "OK" : "Error",
+            id: transactionDetail?.id,
+            type: detail.type
+        };
+
+        if (utilsController.shouldRegisterCashMovement(info, detail) && transactionDetail?.id !== undefined) {
+            result.cashMovement = await utilsController.registerShiftSettlementDetail(
                 info,
-                transactionId,
                 detail,
+                transactionDetail.id,
                 options
             );
+        }
 
-            const result = {
-                status: transactionDetail?.id !== undefined ? "OK" : "Error",
-                id: transactionDetail?.id,
-                type: detail.type
-            };
-
-            if (utilsController.shouldRegisterCashMovement(info, detail) && transactionDetail?.id !== undefined) {
-                result.cashMovement = await utilsController.registerShiftSettlementDetail(
+        if (detail.for_wallet === true && transactionDetail?.id !== undefined) {
+            if (utilsController.isPurchaseDocument(info.doc_type)) {
+                result.payable = await utilsController.createPayableFromTransactionDetail(
                     info,
                     detail,
-                    transactionDetail.id,
+                    options
+                );
+            } else {
+                result.receivable = await utilsController.createReceivableFromTransactionDetail(
+                    info,
+                    detail,
                     options
                 );
             }
-
-            if (detail.for_wallet === true && transactionDetail?.id !== undefined) {
-                if (utilsController.isPurchaseDocument(info.doc_type)) {
-                    result.payable = await utilsController.createPayableFromTransactionDetail(
-                        info,
-                        detail,
-                        options
-                    );
-                } else {
-                    result.receivable = await utilsController.createReceivableFromTransactionDetail(
-                        info,
-                        detail,
-                        options
-                    );
-                }
-            }
-
-            results.push(result);
         }
 
-        return results;
+        results.push(result);
+    }
+
+    return results;
+};
+
+utilsController.accountDocument = async (info, options = {}) => {
+    const execute = async (clientOptions) => {
+        info = await prepareAdvanceDocument(clientOptions.client, info);
+        if (!Array.isArray(info.transactionDetails) || info.transactionDetails.length === 0) {
+            return { status: "skipped", description: "El documento no trae detalles contables." };
+        }
+        const paidAmountResult = await utilsController.updateDocumentPaidAmount(
+            info.doc_id,
+            utilsController.getDocumentPaidAmount(info),
+            clientOptions
+        );
+        const transaction = await utilsController.createAccountTransactionHeader(info, clientOptions);
+
+        if (transaction?.id === undefined) {
+            throw new Error("No se pudo crear el encabezado contable del documento.");
+        }
+
+        const details = await utilsController.createAccountTransactionDetails(
+            info,
+            transaction.id,
+            clientOptions
+        );
+
+        const advances = await applyCustomerAdvances(clientOptions.client, info, transaction.id, details);
+
+        return {
+            status: "OK",
+            advances,
+            transaction_id: transaction.id,
+            paidAmountResult,
+            details
+        };
     };
 
-    utilsController.accountDocument = async (info, options = {}) => {
-        const execute = async (clientOptions) => {
-            info = await prepareAdvanceDocument(clientOptions.client, info);
-            if (!Array.isArray(info.transactionDetails) || info.transactionDetails.length === 0) {
-                return { status: "skipped", description: "El documento no trae detalles contables." };
-            }
-            const paidAmountResult = await utilsController.updateDocumentPaidAmount(
-                info.doc_id,
-                utilsController.getDocumentPaidAmount(info),
-                clientOptions
-            );
-            const transaction = await utilsController.createAccountTransactionHeader(info, clientOptions);
+    return options.client
+        ? await execute(options)
+        : await withTransaction(client => execute({ client }));
+};
 
-            if (transaction?.id === undefined) {
-                throw new Error("No se pudo crear el encabezado contable del documento.");
-            }
-
-            const details = await utilsController.createAccountTransactionDetails(
-                info,
-                transaction.id,
-                clientOptions
-            );
-
-            const advances = await applyCustomerAdvances(clientOptions.client, info, transaction.id, details);
-
-            return {
-                status: "OK",
-                advances,
-                transaction_id: transaction.id,
-                paidAmountResult,
-                details
-            };
+// Conserva el historial de los documentos de cartera de una versión anterior.
+        utilsController.cancelPortfolioSettlementDocuments = async ({
+            client,
+            companyId,
+            receiptDocumentId
+        }) => {
+            return await client.query(`
+        UPDATE "Ecosystem".documents
+        SET status = 'cancelled'::comercial_state,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE company_id = $1
+          AND document_type::text IN ('Payment', 'Collection')
+          AND status::text = 'active'
+          AND "specialConfig"->'portfolio_settlement'->>'receipt_document_id' = $2::text
+        RETURNING id;
+    `, [companyId, String(receiptDocumentId)]);
         };
 
-        return options.client
-            ? await execute(options)
-            : await withTransaction(client => execute({ client }));
-    };
+// Registra el documento de cobro o pago y lo vincula con el documento original.
+// La actualización de cartera y la contabilización se mantienen en el flujo existente.
+utilsController.registerPortfolioSettlementDocument = async ({
+    client,
+    info,
+    originalDocumentId,
+    receiptDocumentId,
+    accountId,
+    amount,
+    documentType
+}) => {
+    if (!["Payment", "Collection"].includes(documentType)) {
+        throw new Error("Tipo de documento de cartera inválido.");
+    }
 
+    const document = await utilsController.registerDocument({
+        company_id: info.company_id,
+        store_id: info.store_id,
+        thirdParty_id: info.thirdParty_id,
+        created_by: info.user_id ?? info.created_by,
+        doc_type: documentType,
+        status: "active",
+        subTotal: amount,
+        total: amount,
+        description: documentType === "Collection"
+            ? "Cobro de cartera"
+            : "Pago de cartera",
+        attached: [],
+        specialConfig: {
+            portfolio_settlement: {
+                account_id: String(accountId),
+                receipt_document_id: String(receiptDocumentId),
+                original_document_id: String(originalDocumentId)
+            }
+        }
+    }, {
+        includeProcessFields: false,
+        client
+    });
+
+    if (!document?.id) {
+        throw new Error("No se pudo crear el documento de cartera.");
+    }
+
+    await client.query(`
+        INSERT INTO "Ecosystem".documents_group(main_doc_id, doc_id)
+        VALUES ($1, $2)
+        ON CONFLICT (main_doc_id, doc_id) DO NOTHING;
+    `, [originalDocumentId, document.id]);
+
+    return document;
+};
 
 // PORTFOLIO PAYMENTS AND CONTROL
 
@@ -631,6 +701,16 @@ utilsController.applyPortfolioPayments = async (info, payedBills, creationDocume
                     throw new Error(`El pago ${paymentValue} supera el saldo pendiente ${pendingAmount} de cartera #${bill.id}.`);
                 }
 
+                await utilsController.registerPortfolioSettlementDocument({
+                    client,
+                    info,
+                    originalDocumentId: account.document_id,
+                    receiptDocumentId: creationDocumentId,
+                    accountId: bill.id,
+                    amount: paymentValue,
+                    documentType: "Collection"
+                });
+
                 const insertPayment = await client.query(`
                     INSERT INTO "Treasury".portfolio_payments(
                         company_id,
@@ -661,7 +741,7 @@ utilsController.applyPortfolioPayments = async (info, payedBills, creationDocume
                 await client.query(`UPDATE "Ecosystem".documents
                     SET paid_amount = paid_amount + $1
                     WHERE id = $2 AND company_id = $3 AND "thirdParty_id" = $4`,
-                [paymentValue, account.document_id, info.company_id, info.thirdParty_id]);
+                    [paymentValue, account.document_id, info.company_id, info.thirdParty_id]);
 
                 results.push({
                     status: "OK",
@@ -708,12 +788,22 @@ utilsController.applyPayablePayments = async (info, payedBills, creationDocument
             throw new Error(`El pago ${paymentValue} supera el saldo pendiente ${moneyText(pendingUnits)} de la cuenta #${bill.id}.`);
         }
 
+        await utilsController.registerPortfolioSettlementDocument({
+            client,
+            info,
+            originalDocumentId: account.document_id,
+            receiptDocumentId: creationDocumentId,
+            accountId: bill.id,
+            amount: paymentValue,
+            documentType: "Payment"
+        });
+
         await client.query(`
             INSERT INTO "Treasury".portfolio_payments(
                 company_id, store_id, "thirdParty_id", document_id, instance_id, paid_value, "creationDocument_id")
             VALUES ($1, $2, $3, $4, $5, $6, $7);
         `, [info.company_id, info.store_id, info.thirdParty_id, account.document_id,
-            bill.instance_id, paymentValue, creationDocumentId]);
+        bill.instance_id, paymentValue, creationDocumentId]);
 
         await client.query(`
             UPDATE "Treasury".accounts_payable
@@ -724,7 +814,7 @@ utilsController.applyPayablePayments = async (info, payedBills, creationDocument
         await client.query(`UPDATE "Ecosystem".documents
             SET paid_amount = paid_amount + $1
             WHERE id = $2 AND company_id = $3 AND "thirdParty_id" = $4`,
-        [paymentValue, account.document_id, info.company_id, info.thirdParty_id]);
+            [paymentValue, account.document_id, info.company_id, info.thirdParty_id]);
     }
 };
 
