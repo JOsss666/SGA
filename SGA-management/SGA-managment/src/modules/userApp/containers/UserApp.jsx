@@ -47,6 +47,8 @@ import { DescriptionSpan } from '../components/DescriptionSpan';
 import { NoAccess } from './NoAccess';
 import { SuspendedAccount } from './SuspendedAcount';
 
+import { Tutorials } from './Tutorials';
+
 export function UserApp(){
 
     // Context Info
@@ -215,7 +217,7 @@ export function UserApp(){
                             <Route path='/concepts' element={<ConceptsPlan/>} />
                             <Route path='/accounts' element={!appInfo.accountPlanId != null? <AcountsPlan/>:<TutorialAccountsPlan/>} />
                             <Route path='/settings/*' element={<Settings/>} />
-                            <Route path='/tutorials' element={<span>tutorials</span>} />
+                            <Route path='/tutorials' element={<Tutorials/>}/>
                             <Route path='/help' element={<span>help</span>} />
                             <Route path='/logOut' element={<LogOut/>} />
                     </Routes>

@@ -2208,3 +2208,7 @@ export function documentTypeName(docType, name) {
     if (docType === 'JSON Parametrization' && name) return name;
     return documentTypeNames[docType] ?? docType ?? '';
 }
+
+export async function newElectronicSellInvoiceReemision(info){
+    return await postInfo('/electronicFacturation/sellinvoiceReemision', info);
+}

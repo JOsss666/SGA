@@ -2,6 +2,16 @@
 /*  VARIABLES LIGHT AND DARKMODE */
 
 :root {
+    --homeGradientStart: #c4d4f1;
+    --homeGradientEnd: #b5b4df;
+    --homeGradientTeal: #85d9d1;
+    --homeGradientGreen: #a7dcaa;
+    --homeGradientOrange: #f0bd9e;
+    --homeGradientPink: #e8a4c8;
+    --homeGradientBlue: #819aeb;
+    --homeText: #0c1021;
+    --homeGlyphColor: #ffffff;
+    --documentPaper:#fff;
     --bg: #ffffff;
     --menuAside:#FAFAFA;
     --lightGradient1: #EEF2FF;
@@ -44,6 +54,15 @@
 }
 
 :root.dark {
+    --homeGradientStart: #152448;
+    --homeGradientEnd: #171a3a;
+    --homeGradientTeal: #145965;
+    --homeGradientGreen: #285c49;
+    --homeGradientOrange: #704641;
+    --homeGradientPink: #6a315d;
+    --homeGradientBlue: #263f8c;
+    --homeText: #f5f6ff;
+    --homeGlyphColor: #ffffff;
     --bg: #252525;
     --menuAside:#18181B;
     --lightGradient1: #0C0A09;
@@ -191,8 +210,8 @@
     position: absolute;
     height: 100%;
     width: fit-content;
-    background-color: var(--translucidMenu);
-    backdrop-filter: blur(1vh);
+    background-color: var(--bg);
+    border-right: solid .1vh var(--inputsBorder);
     z-index: 40; /* Eliminado el duplicado */
     transition: .3s;
     overflow-y: auto;

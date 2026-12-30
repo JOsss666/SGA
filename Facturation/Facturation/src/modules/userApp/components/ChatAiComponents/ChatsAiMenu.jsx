@@ -33,6 +33,7 @@ function ChatMenuSection({ title, open, onToggle, onCreate, createLabel, createD
 }
 
 export const ChatsAiMenu = forwardRef(function ChatsAiMenu({
+    visible = true,
     currentAgentId,
     currentTier,
     currentModelId = '',
@@ -201,6 +202,7 @@ export const ChatsAiMenu = forwardRef(function ChatsAiMenu({
             ref={ref}
             id="chats-ai-menu"
             className="ChatsAiMenu"
+            hidden={!visible}
             aria-label="Menú de chats del asistente"
         >
             <header className="ChatsAiMenuHeader">

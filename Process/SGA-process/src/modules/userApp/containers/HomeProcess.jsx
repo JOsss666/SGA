@@ -1,35 +1,104 @@
+import { useEffect, useState } from 'react';
+import { useAiAssistant, useAppInfo } from '../../../context/context';
+import { ChatComposer } from '../components/ChatAiComponents/ChatComposer';
+import { usePointerTrail } from '../hooks/usePointerTrail';
+import './HomeProcess.css';
 
-import { useState } from "react";
-import { BoldTitle } from "../components/BoldTitle";
-import { DescriptionSpan } from "../components/DescriptionSpan";
-import './HomeProcess.css'
-import { HomeSearch } from "./HomeSearch";
-import { AppIcon } from "../components/AppIcon";
+const suggestions = [
+    '¿Qué procesos vencen hoy?',
+    '¿Qué procesos tengo en curso?',
+    '¿Qué tareas tengo pendientes?',
+    'Muéstrame un resumen de mis procesos.'
+];
 
-export function HomeProcess(){
+export function HomeProcess() {
+    const { userInfo } = useAppInfo();
+    const { setHomeComposerRequest, setHomePreferencesTarget, setVisibleChatAi } = useAiAssistant();
+    const [prompt, setPrompt] = useState('');
+    const [placeholder, setPlaceholder] = useState('');
+    const firstName = typeof userInfo?.user_name === 'string'
+        ? userInfo.user_name.trim().split(/\s+/)[0]
+        : '';
+    const canvasRef = usePointerTrail();
 
-    const [visibleSearch,setVisibleSearch] = useState(false);
+    useEffect(() => {
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+        let timer;
+        let suggestionIndex = 0;
+        let length = 0;
+        let deleting = false;
 
-    return(
-        <div className="HomeProcess">
-            <div className="bottomBarC">
-                <div className="appsBar">
-                    <AppIcon title={'Documentos'} imgUrl={'https://cdnmain.sga360.co/static/DocumentosLogo_fuofdc.webp'}/>
-                    <AppIcon title={'Archivos'} imgUrl={'https://cdnmain.sga360.co/static/CarpetaLogo1_zzjnut.webp'}/>
-                    <AppIcon title={'Informes'} imgUrl={'https://cdnmain.sga360.co/static/InformesLogo1_iisxav.webp'}/>
-                    <AppIcon title={'Estadisticas'} imgUrl={'https://cdnmain.sga360.co/static/ChatGPT_Image_27_oct_2025_10_28_59_2_u5cama.webp'}/>
-                    <AppIcon onClick={()=>{setVisibleSearch(!visibleSearch)}} title={'Buscar'} imgUrl={'https://cdnmain.sga360.co/static/BuscarLogo1_jf8ij8.webp'}/>
-                    <AppIcon title={'Cuenta'} imgUrl={'https://cdnmain.sga360.co/static/CuentaLogo1_aqqot5.webp'}/>
-                    <AppIcon title={'Mensajes'} imgUrl={'https://cdnmain.sga360.co/static/MensajesLogo2_y4fjoa.webp'}/>
-                    <AppIcon title={'Asistente IA'} imgUrl={'https://cdnmain.sga360.co/static/ChatGPT_Image_29_sept_2025_16_21_31_shjyfv.webp'}/>
-                    <AppIcon title={'Calendario'} imgUrl={'https://cdnmain.sga360.co/static/LogoCalendario1_ig0avt.webp'}/>
-                    <AppIcon title={'Ajustes'} imgUrl={'https://cdnmain.sga360.co/static/ChatGPT_Image_27_oct_2025_10_28_59_1_vfix8g.webp'}/>
-                    <AppIcon title={'Ayuda'} imgUrl={'https://cdnmain.sga360.co/static/AyudaLogo1_v362of.webp'}/>
+        const animate = () => {
+            if (reducedMotion.matches) {
+                setPlaceholder(suggestions[0]);
+                return;
+            }
+            const suggestion = suggestions[suggestionIndex];
+            length += deleting ? -1 : 1;
+            setPlaceholder(suggestion.slice(0, length));
+            let delay = deleting ? 30 : 55;
+            if (length === suggestion.length && !deleting) {
+                deleting = true;
+                delay = 2200;
+            } else if (length === 0 && deleting) {
+                deleting = false;
+                suggestionIndex = (suggestionIndex + 1) % suggestions.length;
+                delay = 400;
+            }
+            timer = window.setTimeout(animate, delay);
+        };
+        const restart = () => {
+            window.clearTimeout(timer);
+            length = 0;
+            deleting = false;
+            animate();
+        };
+        animate();
+        reducedMotion.addEventListener('change', restart);
+        return () => {
+            window.clearTimeout(timer);
+            reducedMotion.removeEventListener('change', restart);
+        };
+    }, []);
+
+    const openChat = ({ submit = false, attachments = false } = {}) => {
+        if (submit && !prompt.trim()) return;
+        setHomeComposerRequest({ text: prompt, submit, attachments });
+        setPrompt('');
+        setVisibleChatAi(true);
+    };
+
+
+
+    return (
+        <section className="HomeProcess" aria-labelledby="homeWelcomeTitle">
+            <canvas ref={canvasRef} className="homeProcessCanvas" aria-hidden="true" />
+            <div className="homeProcessWelcome">
+                <span className="homeProcessEyebrow">
+                    <img src="https://cdnmain.sga360.co/static/ChatGPT_Image_7_sept_2025_13_29_09_v2xl9a.webp" alt="" />
+                    SGA · PROCESOS
+                </span>
+                <h1 id="homeWelcomeTitle">Bienvenido de nuevo{firstName ? `, ${firstName}` : ''}</h1>
+                <p>Todo lo que necesitas sobre tus procesos, en un solo lugar.</p>
+                <div className="homeProcessChat">
+                    <ChatComposer
+                        value={prompt}
+                        onChange={setPrompt}
+                        onSubmit={() => openChat({ submit: true })}
+                        placeholder={placeholder}
+                        maxLength={12000}
+                    />
+                    <div className="homeProcessChatActions">
+                        <button type="button" className="homeProcessAttach" onClick={() => openChat({ attachments: true })} aria-label="Agregar adjuntos en el chat" title="Agregar adjuntos">
+                            <i className="fa-solid fa-plus" aria-hidden="true" />
+                        </button>
+                        <button type="button" className="homeProcessSend" onClick={() => openChat({ submit: true })} disabled={!prompt.trim()} aria-label="Enviar mensaje" title="Enviar mensaje">
+                            <i className="fa-solid fa-arrow-up" aria-hidden="true" />
+                        </button>
+                    </div>
                 </div>
+                <div className="homeProcessPreferences" ref={setHomePreferencesTarget} />
             </div>
-            {visibleSearch && (
-                <HomeSearch/>
-            )}
-        </div>
-    )
+        </section>
+    );
 }

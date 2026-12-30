@@ -1,14 +1,16 @@
 import { BoldTitle } from '../userApp/components/BoldTitle';
-import './Login.css';
+import './LoginPage.css';
 import React, { useState } from 'react';
 import { postInfo } from '../../utils/functions';
 import { FormButton } from '../userApp/components/FormButton';
 import { FormInput } from '../userApp/components/FormInput';
 import {ButtonAccounts} from './components/ButtonAccounts'
-import { SwitchColorMode } from '../userApp/components/SwitchColorMode';
 import { useNavigate } from 'react-router-dom';
+import { usePointerTrail } from '../userApp/hooks/usePointerTrail';
+import sgaLogo from '../../assets/sgaLogo.png';
 
 export function Login() {
+    const trailCanvasRef = usePointerTrail({ colorToken: '--descriptionText' });
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
     const [mail, setMail] = useState('');
@@ -36,8 +38,24 @@ export function Login() {
 
 
     return (
-        <div className="Login">
+        <div className="LoginPage">
+        <canvas ref={trailCanvasRef} className="loginTrail" aria-hidden="true" />
+        <header className="loginHeader">
+            <img src={sgaLogo} alt="" />
+            <span>SGA360</span>
+        </header>
         <div className="Card">
+            <aside className="loginAnnouncements" aria-label="Novedades de SGA360">
+                <div className="loginAnnouncementContent">
+                    <span className="loginAnnouncementLabel">
+                        <i className="bi bi-megaphone"/>
+                        NOVEDADES
+                    </span>
+                    <h2>Pronto llega SGA 0.5.0</h2>
+                    <p>Se acerca una actualización importante de SGA. Prepárate para descubrir sus novedades.</p>
+                </div>
+            </aside>
+            <div className="loginContent">
             <div className="CardTitle">
             <BoldTitle text={'Iniciar Sesión'} />
             <h2>SGA - Procesos</h2>
@@ -49,12 +67,12 @@ export function Login() {
                 <div className="fields">
                     <FormInput title={"Email"} placeholder={"Correo@gmail.com"} type={"email"} value={mail} action={setMail}/>
                     <FormInput title={"Contraseña"} placeholder={"****"} type={visiblePassword? 'Text':"password"} value={pass} action={setPass} children={
-                        <i className={`fa-regular fa-eye${visiblePassword? '-slash':''} setVisPass`} onClick={()=>{
-                            setVisblePassword(!visiblePassword)
-                        }}/>
+                        <button type="button" className="setVisPass" aria-label={visiblePassword ? 'Ocultar contraseña' : 'Mostrar contraseña'} onClick={() => setVisblePassword(!visiblePassword)}>
+                            <i className={`fa-regular fa-eye${visiblePassword ? '-slash' : ''}`} aria-hidden="true" />
+                        </button>
                     }/>
                 </div>
-                <FormButton text={"Iniciar Sesión"} loading={loading}/>
+                <FormButton text={"Iniciar Sesión"} loading={loading} disabled={loading}/>
 
                 {error && <div className="error" role="alert">{error}</div>}
 
@@ -62,8 +80,9 @@ export function Login() {
             </form>
 
             <div className="LoginAccounts">
-                <ButtonAccounts icon={"fa-brands fa-google"} text={"Continuar con Google"}/>
+                <ButtonAccounts children={<img src='https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Google_Favicon_2025.svg/960px-Google_Favicon_2025.svg.png'/>} text={"Continuar con Google"}/>
                 <ButtonAccounts icon={"fa-brands fa-apple"} text={"Continuar con Apple"}/>
+            </div>
             </div>
         </div>
         </div>

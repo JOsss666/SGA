@@ -11,20 +11,33 @@
     width: fit-content;
     border-radius:4vh;
     display: flex;
-    border: hidden;
-    background-image: linear-gradient(45deg,#B8E6FE,#F4A8FF);
+    border: none;
+    background: transparent;
     cursor: pointer;
-    box-shadow: 0 0 3vh #F6CFFF;
 }
 
-.AiButton button svg{
+.AiButton button:focus-visible{
+    outline: .2vh solid var(--chatAccent);
+    outline-offset: .2vh;
+}
+
+.AiButton button:disabled{
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+.AiButton button img{
     height: 5vh;
     width: 5vh;
     margin: auto;
-    fill: var(--mainText);
-    background-color: var(--bg);
-    border-radius: 100%;
+    object-fit: contain;
     transition: .3s;
+}
+
+:root.dark .AiButton button img{
+    filter: drop-shadow(-.2vh -.2vh .6vh var(--homeGradientTeal))
+        drop-shadow(.2vh 0 .6vh var(--homeGradientPink))
+        drop-shadow(0 .2vh .6vh var(--homeGradientBlue));
 }
 
 .AiButton .sugerencesList{

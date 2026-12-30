@@ -73,6 +73,8 @@ export function NotificationsProvider({children}){
 
 export function AiAssistanProvider({children}){
     const [visibleChatAi,setVisibleChatAi] = useState(false);
+    const [homeComposerRequest,setHomeComposerRequest] = useState(null);
+    const [homePreferencesTarget,setHomePreferencesTarget] = useState(null);
     // Conversación que otra parte de la app (el buscador) pide abrir en el chat.
     const [requestedConversation,setRequestedConversation] = useState(null);
     const openConversation = useCallback(conversation => {
@@ -256,6 +258,10 @@ export function AiAssistanProvider({children}){
         sendPrompt,
         visibleChatAi,
         setVisibleChatAi,
+        homeComposerRequest,
+        setHomeComposerRequest,
+        homePreferencesTarget,
+        setHomePreferencesTarget,
         requestedConversation,
         setRequestedConversation,
         openConversation,

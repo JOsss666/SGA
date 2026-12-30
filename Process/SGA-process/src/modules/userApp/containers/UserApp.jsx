@@ -34,6 +34,9 @@ import { SuspendedAccount } from './SuspendedAcount';
 import { useRealtime } from '../../../utils/useRealTime';
 import { Users } from './Users';
 
+import { Settings } from './Settings';
+import { Tutorials } from './Tutorials';
+
 export function UserApp(){
 
     // Context Info
@@ -204,6 +207,8 @@ export function UserApp(){
                             <Route path='/analytics/*' element={<AnalyticDocDetail/>} />
                             <Route path='/searchDocument' element={<SearchDocument/>} />
                             <Route path='/reports/*' element={<Reports/>} />
+                            <Route path='/settings/*' element={<Settings/>} />
+                            <Route path='/tutorials' element={<Tutorials/>}/>
                             <Route path='/logOut' element={<LogOut/>} />
                     </Routes>
                 </main>

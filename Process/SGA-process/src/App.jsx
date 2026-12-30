@@ -7,6 +7,8 @@ import { SignUp } from './modules/Login/SignUp';
 //export const urlSer = 'http://localhost:3000';
 export const urlSer = 'https://api.sga360.co';
 
+export const isElectron = navigator.userAgent.toLowerCase().includes('electron');
+
 function App() {
   return (
     <NotificationsProvider>

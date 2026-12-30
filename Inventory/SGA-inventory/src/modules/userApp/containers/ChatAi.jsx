@@ -1,5 +1,6 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom';
 import { ButtonMenu } from '../components/ButtonMenu'
 import './ChatAi.css'
 import {getAttached, postInfo} from '../../../utils/functions'
@@ -8,6 +9,7 @@ import { useAiAssistant, useAlert, useAppInfo, useNotifications } from '../../..
 import { ConfirmExternalUser } from './alerts/confirmExternalUser';
 import { ChatMessage } from '../components/ChatMessage';
 import { ChatComposer } from '../components/ChatAiComponents/ChatComposer';
+import { usePointerTrail } from '../hooks/usePointerTrail';
 import { AiAddHandler } from '../components/ChatAiComponents/AiAddHandler';
 import { AgentsSelector } from '../components/ChatAiComponents/AgentsSelector';
 import { ChatsAiMenu } from '../components/ChatAiComponents/ChatsAiMenu';
@@ -129,7 +131,10 @@ export function ChatAi({visible}){
         failAiTask,
         cancelAiTask,
         requestedConversation,
-        setRequestedConversation
+        setRequestedConversation,
+        homeComposerRequest,
+        setHomeComposerRequest,
+        homePreferencesTarget
     } = useAiAssistant();
     const addMessage = message => appendMessage({ ...message, timestamp: message.timestamp ?? new Date().toISOString() });
     const {addNotification} = useNotifications();
@@ -149,6 +154,7 @@ export function ChatAi({visible}){
     const imagePreviewUrlsRef = useRef(new Set());
     const stickToBottomRef = useRef(true);
     const [visibleChatsMenu,setVisibleChatsMenu] = useState(false);
+    const [hasOpenedChatsMenu,setHasOpenedChatsMenu] = useState(false);
     const [visibleAddOptions,setVisibleAddOptions] = useState(false);
     const [visibleAgentOptions,setVisibleAgentOptions] = useState(false);
     const [disabled,setDisable] = useState(false);
@@ -177,6 +183,23 @@ export function ChatAi({visible}){
 
     // Search Options
     const [searchVal,setSearchVal] = useState('');
+    const [homePromptToSend,setHomePromptToSend] = useState(null);
+    const handledHomeRequestRef = useRef(null);
+    const sendAiPromptRef = useRef(null);
+
+    useEffect(() => {
+        if (!visible || !homeComposerRequest || handledHomeRequestRef.current === homeComposerRequest) return;
+        handledHomeRequestRef.current = homeComposerRequest;
+        const { text, submit, attachments } = homeComposerRequest;
+        if (text || submit) setSearchVal(text);
+        if (submit) setHomePromptToSend(text);
+        if (attachments) {
+            setSearchVal(previous => `${text || previous}${(text || previous) && !/\s$/.test(text || previous) ? ' ' : ''}/`);
+            setVisibleAddOptions(true);
+        }
+        setHomeComposerRequest(null);
+        requestAnimationFrame(() => composerRef.current?.focus());
+    }, [visible, homeComposerRequest, setHomeComposerRequest]);
 
     useEffect(() => {
         addNotificationRef.current = addNotification;
@@ -854,6 +877,16 @@ export function ChatAi({visible}){
         await runPrompt(prompt, priorChat, promptAttachments);
     }
 
+    useEffect(() => {
+        sendAiPromptRef.current = sendAiPrompt;
+    });
+
+    useEffect(() => {
+        if (homePromptToSend === null || searchVal !== homePromptToSend) return;
+        setHomePromptToSend(null);
+        if (canSendPrompt) sendAiPromptRef.current();
+    }, [homePromptToSend, searchVal, canSendPrompt]);
+
     // Automático con archivos: primero se decide quién los atiende; el asistente
     // necesita su contenido extraído y el clasificador recibe los originales.
     const runAutoWithFiles = async(prompt, priorChat, promptAttachments, userMessageId)=>{
@@ -1328,6 +1361,7 @@ export function ChatAi({visible}){
     };
 
     const isEmpty = !loadingConversation && chat.length === 0;
+    const trailCanvasRef = usePointerTrail({ active: visible && isEmpty, colorToken: '--descriptionText' });
     const activeProject = projects.find(project => String(project.id) === String(activeProjectId));
     const firstName = String(userInfo?.user_name ?? '').trim().split(/\s+/)[0];
     const agentSelector = (
@@ -1379,6 +1413,20 @@ export function ChatAi({visible}){
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
         >
+            <canvas ref={trailCanvasRef} className="chatAiTrail" aria-hidden="true" />
+            {!visible && homePreferencesTarget && createPortal(
+                <>
+                    <AgentsSelector
+                        onChange={setSelectedAgentId}
+                        options={agentOptions}
+                        value={selectedAgentId}
+                        disabled={loading}
+                        showChevron
+                    />
+                    {modelSelector}
+                </>,
+                homePreferencesTarget
+            )}
             <button
                 ref={chatsMenuToggleRef}
                 type="button"
@@ -1386,17 +1434,21 @@ export function ChatAi({visible}){
                 aria-label={visibleChatsMenu ? 'Ocultar menú de chats' : 'Mostrar menú de chats'}
                 aria-expanded={visibleChatsMenu}
                 aria-controls="chats-ai-menu"
-                onClick={() => setVisibleChatsMenu(value => !value)}
+                onClick={() => {
+                    setHasOpenedChatsMenu(true);
+                    setVisibleChatsMenu(value => !value);
+                }}
             >
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                     <rect x="3.5" y="4" width="17" height="16" rx="2.5"/>
                     <path d="M9 4v16"/>
                 </svg>
             </button>
-            {visibleChatsMenu && (
+            {hasOpenedChatsMenu && (
                 <ChatsAiMenu
                     key={`${appInfo.company_id}-${userInfo.user_id}`}
                     ref={chatsMenuRef}
+                    visible={visibleChatsMenu}
                     currentAgentId={selectedAgentId}
                     currentTier={tier}
                     currentModelId={selectedModelId}

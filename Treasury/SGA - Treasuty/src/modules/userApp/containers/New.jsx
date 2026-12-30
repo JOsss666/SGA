@@ -114,20 +114,6 @@ export function New(){
             icon:<i className="fa-regular fa-file" />,
             action:() => popInAlert(<SelectTpeNewDoc />)
         },
-        {
-            id:'new-client-order',
-            text:'Nueva orden de cliente',
-            icon:<i className="fa-regular fa-file" />,
-            action:() => popInAlert(<FormNewClientOrder canRepeatServices={true} />)
-        },
-        ...(canCreateDocument(userConfig,'POSsellinvoice') ? [{
-            id:'new-sell-invoice',
-            text:'Factura de venta POS',
-            icon:<i className="fa-solid fa-file-invoice" />,
-            action:() => popInAlert(<FormNewPOSInvoice />),
-            disabled:disabledPOS,
-            warning:<WarningOpenCashBox name={'Factura de venta POS '}/>
-        }] : []),
         ...(canCreateDocument(userConfig,'sellinvoice') ? [{
             id:'new-institutional-sell-invoice',
             text:'Factura de venta',
@@ -145,13 +131,13 @@ export function New(){
             }] : []),
         {
             id:'new-treasury-income',
-            text:'Ingreso',
+            text:'Recaudo',
             icon:<i className="fa-solid fa-money-bill-trend-up" />,
             action:() => popInAlert(<FormNewTreasuryMovement key="income" mode="income" />)
         },
         {
             id:'new-treasury-expense',
-            text:'Egreso',
+            text:'Pago',
             icon:<i className="fa-solid fa-money-bill-transfer" />,
             action:() => popInAlert(<FormNewTreasuryMovement key="expense" mode="expense" />)
         },
@@ -179,30 +165,18 @@ export function New(){
             icon:<i className="bi bi-receipt-cutoff" />,
             action:() => popInAlert(<FormNewPurchaseOrder />)
         },
-        {
-            id:'new-accounting-adjustment',
-            text:'Ajuste contable',
-            icon:<i className="fa-solid fa-scale-balanced" />,
-            action:() => popInAlert(<FormAccountingAdjustment />)
-        },
-        ...(userConfig?.access?.sections?.reports?.documents?.ThirdPartyDelegation === true ? [{
-            id:'new-third-party-delegation',
-            text:'Asignación a proveedor',
-            icon:<i className="bi bi-person-bounding-box" />,
-            action:() => popInAlert(<FormNewThirdPartyDelegation instnacePreInfo={{}} />)
-        }] : [])
     ];
 
     const systemOptions = [
         ...(userConfig?.access?.sections?.users?.overAll ? [{
             id:'new-user',
-            text:'Usuario',
+            text:'Crear usuario',
             icon:<i className="fa-solid fa-person-circle-plus" />,
             action:() => popInAlert(<FormNewUser />)
         }] : []),
         {
             id:'new-third-party',
-            text:'Tercero',
+            text:'Crear tercero',
             icon:<i className="fa-regular fa-user" />,
             action:() => popInAlert(<FormNewThirdParties quickCreation={!userConfig?.access?.sections?.thirdparties?.can_create} />)
         },

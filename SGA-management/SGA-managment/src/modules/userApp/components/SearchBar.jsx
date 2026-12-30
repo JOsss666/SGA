@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import "./SearchBar.css";
 
-export function SearchBar({ placeholder, action, searchAction }) {
+export function SearchBar({ value, placeholder, action, searchAction }) {
     const inRefSearch = useRef();
 
     const handleKeyDown = (event) => {
@@ -19,6 +19,7 @@ export function SearchBar({ placeholder, action, searchAction }) {
             <input
             ref={inRefSearch}
             type="text"
+            value={value}
             placeholder={placeholder}
             onChange={(e) => {
                 if (action) {
