@@ -102,6 +102,7 @@ treasuryController.getThirdPartyPortfolio = (req,res)=>{
                     "Ecosystem".documents.store_id,
                     "Ecosystem".documents.id AS doc_id,
                     "Ecosystem".documents."thirdParty_id",
+                    "Ecosystem".thirdparties.names AS "thirdParty_name",
                     "Ecosystem".documents.document_type AS doc_type, 
                     "Ecosystem".documents."ownSerial",
                     "Ecosystem".stores.name AS store_name,
@@ -114,6 +115,10 @@ treasuryController.getThirdPartyPortfolio = (req,res)=>{
                     "Ecosystem".documents
                 ON
                     "Treasury".accounts_receivable.document_id = "Ecosystem".documents.id
+                LEFT JOIN
+                    "Ecosystem".thirdparties
+                ON
+                    "Ecosystem".documents."thirdParty_id" = "Ecosystem".thirdparties.id
                 LEFT JOIN
                     "Ecosystem".stores
                 ON
@@ -209,6 +214,7 @@ treasuryController.getThirdPartyPayables = (req,res)=>{
                     "Ecosystem".documents.store_id,
                     "Ecosystem".documents.id AS doc_id,
                     "Ecosystem".documents."thirdParty_id",
+                    "Ecosystem".thirdparties.names AS "thirdParty_name",
                     "Ecosystem".documents.document_type AS doc_type,
                     "Ecosystem".documents."ownSerial",
                     "Ecosystem".stores.name AS store_name,
@@ -221,6 +227,10 @@ treasuryController.getThirdPartyPayables = (req,res)=>{
                     "Ecosystem".documents
                 ON
                     "Treasury".accounts_payable.document_id = "Ecosystem".documents.id
+                LEFT JOIN
+                    "Ecosystem".thirdparties
+                ON
+                    "Ecosystem".documents."thirdParty_id" = "Ecosystem".thirdparties.id
                 LEFT JOIN
                     "Ecosystem".stores
                 ON
