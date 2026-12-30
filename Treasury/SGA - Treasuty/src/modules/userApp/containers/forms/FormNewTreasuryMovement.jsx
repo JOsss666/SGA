@@ -631,10 +631,9 @@ export function FormNewTreasuryMovement({ mode = 'income', instances = [], docum
                         )}
 
                         {thirdPartyOptions.length === 1 && (
-                            <p className="FormNewTreasuryMovementParty">
-                                <span>{config.thirdPartyLabel}</span>
-                                <strong>{thirdPartyOptions[0].text}</strong>
-                            </p>
+                            <div className="FormNewTreasuryMovementField">
+                                <FormInput title={config.thirdPartyLabel} value={thirdPartyOptions[0].text ?? ''} disabled={true} required={false} />
+                            </div>
                         )}
 
                         <div className="FormNewTreasuryMovementField">

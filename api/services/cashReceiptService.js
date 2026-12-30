@@ -2,55 +2,13 @@ import utilsController from "../controllers/utilsController.js";
 
 const cashReceiptService = {};
 
-cashReceiptService.editWithClient = async (
+cashReceiptService.reversePortfolioWithClient = async (
     client,
-    { companyId, docId, document, userId, changes = {} }
+    { companyId, docId, document }
 ) => {
     const fail = (message, statusCode = 409) => {
         throw Object.assign(new Error(message), { statusCode });
     };
-
-    if (document.document_type !== "Cash Recipt") {
-        fail("El documento indicado no es un recibo de caja.");
-    }
-
-    if (!["active", "draft"].includes(document.status)) {
-        fail("Solo se pueden editar recibos de caja activos o en borrador.");
-    }
-
-    const total = Number(changes.total);
-
-    if (!Number.isFinite(total) || total <= 0) {
-        fail("El total del recibo debe ser mayor que cero.", 422);
-    }
-
-    if (
-        !Array.isArray(changes.transactionDetails) ||
-        changes.transactionDetails.length === 0
-    ) {
-        fail("El recibo debe conservar sus detalles contables.", 422);
-    }
-
-    const transactionDetails = changes.transactionDetails;
-    const debit = transactionDetails
-        .filter((detail) => detail.nature === "DB")
-        .reduce((sum, detail) => sum + Number(detail.total || 0), 0);
-    const credit = transactionDetails
-        .filter((detail) => detail.nature === "CR")
-        .reduce((sum, detail) => sum + Number(detail.total || 0), 0);
-
-    if (
-        transactionDetails.some(
-            (detail) =>
-                !detail.account_id ||
-                !["DB", "CR"].includes(detail.nature) ||
-                !Number.isFinite(Number(detail.total)) ||
-                Number(detail.total) < 0
-        ) ||
-        Math.abs(debit - credit) > 0.01
-    ) {
-        fail("Los detalles contables del recibo no son válidos o no están balanceados.", 422);
-    }
 
     const currentConfig =
         document.special_config &&
@@ -298,6 +256,64 @@ cashReceiptService.editWithClient = async (
         [companyId, docId]
     );
 
+    return transactions;
+};
+
+cashReceiptService.editWithClient = async (
+    client,
+    { companyId, docId, document, userId, changes = {} }
+) => {
+    const fail = (message, statusCode = 409) => {
+        throw Object.assign(new Error(message), { statusCode });
+    };
+
+    if (document.document_type !== "Cash Recipt") {
+        fail("El documento indicado no es un recibo de caja.");
+    }
+
+    if (!["active", "draft"].includes(document.status)) {
+        fail("Solo se pueden editar recibos de caja activos o en borrador.");
+    }
+
+    const total = Number(changes.total);
+
+    if (!Number.isFinite(total) || total <= 0) {
+        fail("El total del recibo debe ser mayor que cero.", 422);
+    }
+
+    if (
+        !Array.isArray(changes.transactionDetails) ||
+        changes.transactionDetails.length === 0
+    ) {
+        fail("El recibo debe conservar sus detalles contables.", 422);
+    }
+
+    const transactionDetails = changes.transactionDetails;
+    const debit = transactionDetails
+        .filter((detail) => detail.nature === "DB")
+        .reduce((sum, detail) => sum + Number(detail.total || 0), 0);
+    const credit = transactionDetails
+        .filter((detail) => detail.nature === "CR")
+        .reduce((sum, detail) => sum + Number(detail.total || 0), 0);
+
+    if (
+        transactionDetails.some(
+            (detail) =>
+                !detail.account_id ||
+                !["DB", "CR"].includes(detail.nature) ||
+                !Number.isFinite(Number(detail.total)) ||
+                Number(detail.total) < 0
+        ) ||
+        Math.abs(debit - credit) > 0.01
+    ) {
+        fail("Los detalles contables del recibo no son válidos o no están balanceados.", 422);
+    }
+
+    const transactions = await cashReceiptService.reversePortfolioWithClient(
+        client,
+        { companyId, docId, document }
+    );
+
     const description =
         changes.description !== undefined
             ? changes.description
@@ -351,6 +367,12 @@ cashReceiptService.editWithClient = async (
             : [],
         instance_id: document.instance_id,
     };
+
+    await utilsController.cancelPortfolioSettlementDocuments({
+        client,
+        companyId,
+        receiptDocumentId: docId
+    });
 
     const portfolioResult = await utilsController.applyPortfolioPayments(
         documentInfo,

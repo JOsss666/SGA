@@ -9,11 +9,14 @@ import { SearchBar } from '../components/SearchBar';
 import { UniversalTable } from './universalTable';
 import { useAlert } from '../../../context/context';
 import { FormNewTreasuryMovement } from './forms/FormNewTreasuryMovement';
+import { FormButton } from '../components/FormButton';
+import { ActionsPannel } from '../components/actionsPannel';
 import './ThirdPartyReceivables.css';
 
 const columns = [
     { key: 'process_code', label: 'Proceso', minWidth: '8rem' },
     { key: 'instance_serial', label: 'N.º instancia', minWidth: '9rem' },
+    { key: 'thirdParty_name', label: 'Nombre tercero', minWidth: '12rem' },
     { key: 'ownSerial', label: 'Documento', minWidth: '9rem' },
     { key: 'doc_type', label: 'Tipo', minWidth: '8rem' },
     { key: 'store_name', label: 'Bodega', minWidth: '9rem' },
@@ -79,7 +82,7 @@ const getExportRows = (rows) =>
 
 export function ThirdPartyReceivables() {
     const { appInfo } = useAppInfo();
-    const { popInAlert } = useAlert();
+    const { popInAlert, popOutAlert } = useAlert();
     const [rows, setRows] = useState([]);
     const [filteredRows, setFilteredRows] = useState([]);
     const [searchValue, setSearchValue] = useState('');
@@ -110,7 +113,11 @@ export function ThirdPartyReceivables() {
                 throw new Error('La respuesta del servidor no tiene el formato esperado.');
             }
 
-            setRows(Array.isArray(response[1]) ? response[1] : []);
+            setRows(
+                Array.isArray(response[1])
+                    ? response[1].filter((account) => Number(account.pending_amount) > 0)
+                    : []
+            );
         } catch (loadError) {
             console.error('Error al cargar cuentas por cobrar:', loadError);
             setRows([]);
@@ -239,6 +246,43 @@ export function ThirdPartyReceivables() {
         );
     };
 
+    const openAccountsActions = () => {
+        if (!selectedAccounts.length) return;
+
+        popInAlert(
+            <div className="actionsAlert">
+                <BoldTitle text="Acciones de cartera" />
+                <DescriptionSpan text={`${selectedAccounts.length} cuentas seleccionadas.`} />
+
+                <ActionsPannel
+                    actions={[
+                        {
+                            title: "Cuentas por cobrar",
+                            actions: [
+                                {
+                                    name: "Registrar abono",
+                                    icon: <i className="bi bi-cash-coin" />,
+                                    action: () => {
+                                        popOutAlert();
+                                        openReceiptWithAccounts(selectedAccounts);
+                                    }
+                                },
+                                {
+                                    name: "Quitar selección",
+                                    icon: <i className="bi bi-x-circle" />,
+                                    action: () => {
+                                        setSelectedAccounts([]);
+                                        popOutAlert();
+                                    }
+                                }
+                            ]
+                        }
+                    ]}
+                />
+            </div>
+        );
+    };
+
     return (
         <section className="thirdPartyReceivables">
             <PathLocation />
@@ -261,45 +305,48 @@ export function ThirdPartyReceivables() {
                     action={setSearchValue}
                 />
 
-                <div className="thirdPartyReceivablesDownload">
-                    <button
-                        type="button"
-                        className="thirdPartyReceivablesDownloadButton"
-                        aria-expanded={showDownloadMenu}
-                        onClick={() => setShowDownloadMenu((current) => !current)}
-                    >
-                        Descargar
-                        <i className="fa-solid fa-arrow-down" aria-hidden="true" />
-                    </button>
+                <div className="reportToolbarActions">
+                    <FormButton text="Acciones" type="button" disabled={loading || selectedAccounts.length === 0} onClick={openAccountsActions} />
 
-                    {showDownloadMenu && (
-                        <div className="thirdPartyReceivablesDownloadMenu">
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setShowDownloadMenu(false);
-                                    downloadXlsx();
-                                }}
-                            >
-                                <i className="fa-regular fa-file-excel" aria-hidden="true" />
-                                XLSX
-                            </button>
+                    <div className="thirdPartyReceivablesDownload">
+                        <button
+                            type="button"
+                            className="thirdPartyReceivablesDownloadButton"
+                            aria-expanded={showDownloadMenu}
+                            onClick={() => setShowDownloadMenu((current) => !current)}
+                        >
+                            Descargar
+                            <i className="fa-solid fa-arrow-down" aria-hidden="true" />
+                        </button>
 
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setShowDownloadMenu(false);
-                                    downloadPdf();
-                                }}
-                            >
-                                <i className="fa-regular fa-file-pdf" aria-hidden="true" />
-                                PDF
-                            </button>
-                        </div>
-                    )}
+                        {showDownloadMenu && (
+                            <div className="thirdPartyReceivablesDownloadMenu">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setShowDownloadMenu(false);
+                                        downloadXlsx();
+                                    }}
+                                >
+                                    <i className="fa-regular fa-file-excel" aria-hidden="true" />
+                                    XLSX
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setShowDownloadMenu(false);
+                                        downloadPdf();
+                                    }}
+                                >
+                                    <i className="fa-regular fa-file-pdf" aria-hidden="true" />
+                                    PDF
+                                </button>
+                            </div>
+                        )}
+                    </div>
                 </div>
             </div>
-
             {error && (
                 <div className="thirdPartyReceivablesError" role="alert">
                     <span>{error}</span>
@@ -316,15 +363,10 @@ export function ThirdPartyReceivables() {
                     searchValue={searchValue}
                     loading={loading}
                     disabled={loading}
+                    selectable
+                    selectedRows={selectedAccounts.map((account) => String(account.id))}
                     getRowKey={(row, index) => row.id ?? row.document_id ?? `${row.thirdParty_id}-${index}`}
                     onSelectionChange={(_, selectedResults) => setSelectedAccounts(selectedResults)}
-                    actions={[
-                        {
-                            name: "Registrar abono",
-                            icon: <i className="bi bi-cash-coin" />,
-                            action: openReceiptWithAccounts
-                        }
-                    ]}
                     rowProps={{ renderers: rowRenderers }}
                     onFilteredResultsChange={setFilteredRows}
                     emptyMessage="No hay cuentas por cobrar para mostrar"
