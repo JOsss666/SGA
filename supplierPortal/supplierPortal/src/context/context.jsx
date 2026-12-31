@@ -73,6 +73,8 @@ export function NotificationsProvider({children}){
 
 export function AiAssistanProvider({children}){
     const [visibleChatAi,setVisibleChatAi] = useState(false);
+    const [homeComposerRequest,setHomeComposerRequest] = useState(null);
+    const [homePreferencesTarget,setHomePreferencesTarget] = useState(null);
     // Conversación que otra parte de la app (el buscador) pide abrir en el chat.
     const [requestedConversation,setRequestedConversation] = useState(null);
     const openConversation = useCallback(conversation => {
@@ -256,6 +258,10 @@ export function AiAssistanProvider({children}){
         sendPrompt,
         visibleChatAi,
         setVisibleChatAi,
+        homeComposerRequest,
+        setHomeComposerRequest,
+        homePreferencesTarget,
+        setHomePreferencesTarget,
         requestedConversation,
         setRequestedConversation,
         openConversation,
@@ -443,6 +449,8 @@ export function AppInfoProvider({children}){
     ]
 
     const secondOptionsMenu = [
+        {text:'Configuración',path:'settings',icon:<img src='https://cdnmain.sga360.co/static/ChatGPT_Image_27_oct_2025_10_28_59_1_vfix8g.webp'/>,action:handleNavigate},
+        {text:'Tutoriales',path:'tutorials',icon:<img src='https://cdnmain.sga360.co/static/Grupo5logos_4_rhapbp.webp'/>,action:handleNavigate},
         {text:'Ayuda',path:'help',icon:<img src='https://cdnmain.sga360.co/static/AyudaLogo1_v362of.webp'/>,action:handleNavigate},
         {text:'Cerrar Sesión',path:'logOut',icon:<img src='https://cdnmain.sga360.co/static/CerrarSesionLogo1_moghr7.webp'/>,action:handleNavigate},
     ]

@@ -16,6 +16,10 @@
     animation: chatsAiMenuEnter .18s ease-out both;
 }
 
+.ChatsAiMenu[hidden]{
+    display: none;
+}
+
 .ChatsAiMenu .ChatsAiMenuHeader{
     display: flex;
     flex: 0 0 auto;

@@ -1,117 +1,201 @@
+.HomeProcess {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background: radial-gradient(ellipse at 12% 20%, var(--homeGradientTeal), transparent 45%),
+        radial-gradient(ellipse at 37% 8%, var(--homeGradientGreen), transparent 38%),
+        radial-gradient(ellipse at 96% 29%, var(--homeGradientOrange), transparent 42%),
+        radial-gradient(ellipse at 86% 78%, var(--homeGradientPink), transparent 44%),
+        radial-gradient(ellipse at 23% 90%, var(--homeGradientBlue), transparent 53%),
+        linear-gradient(135deg, var(--homeGradientStart), var(--homeGradientEnd));
+    color: var(--homeText);
+}
 
-.HomeProcess{
+.HomeProcess .homeProcessCanvas {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
+    pointer-events: none;
+}
+
+.HomeProcess .homeProcessWelcome {
     position: relative;
-    background-color: transparent;
-    background-size: 100% 100%;
-    transition: .3s;
-    background-image: var(--bgImage);
-    position: absolute;
-    top: 0;
-    left: 0;
+    width: min(100%, 1050px);
+    padding: 100px 32px 48px 7vw;
+    text-align: center;
+    pointer-events: none;
 }
 
-.HomeProcess .bottomBarC{
-    position: absolute;
-    bottom: 4vh;
-    width: 100%;
+.HomeProcess .homeProcessEyebrow {
+    display: block;
+    font-size: clamp(2px,2vh,20px);
+    font-weight: 700;
     display: flex;
+    margin: 0 auto;
+    margin-bottom: 2vh;
+    width: fit-content;
+    align-items: center;
 }
 
-.HomeProcess .widgetsSpace{
-    position: absolute;
-    right: 2vh;
-    width: fit-content;
-    height: 80dvh;
-    top: 10dvh;
-    padding: 1vh;
+.HomeProcess .homeProcessEyebrow img{
+    height: 3vh;
+    width: 3vh;
+    margin-right: 1vh;
 }
 
-.HomeProcess .appsBar{
-    width: fit-content;
-    margin: auto;
-    padding: 1vh 0;
-    border-radius: 2vh;
-    background-color: #D2EAFB40;
-    backdrop-filter: blur(.5vh);
+.HomeProcess h1 {
+    font-size: clamp(2.75rem, 6vw, 6.5rem);
+    font-weight: 500;
+    letter-spacing: -0.055em;
+    line-height: 1.05;
+}
+
+.HomeProcess p {
+    max-width: 640px;
+    margin: 28px auto 0;
+    font-size: clamp(1rem, 1.5vw, 1.3rem);
+    line-height: 1.5;
+}
+
+.HomeProcess .homeProcessChat {
+    width: min(100%, 700px);
+    margin: 32px auto 0;
+    padding: 14px;
+    border: 1px solid var(--inputsBorder);
+    border-radius: 22px;
+    background: var(--menuAside);
+    color: var(--mainText);
+    text-align: left;
+    pointer-events: auto;
+}
+
+.HomeProcess .homeProcessChat:focus-within {
+    outline: 2px solid var(--chatAccent);
+    outline-offset: 2px;
+}
+
+.HomeProcess .homeProcessChat .ChatComposer {
+    min-height: 0;
+    padding: 2px 4px 0;
+    background: transparent;
+}
+
+.HomeProcess .homeProcessChat .ChatComposer textarea {
+    min-height: clamp(5.5rem, 12vh, 8rem);
+    font-size: clamp(1rem, 2.1vh, 1.25rem);
+}
+
+.HomeProcess .homeProcessPreferences {
     display: flex;
-    overflow: hidden;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    width: min(100%, 700px);
+    margin: 6px auto 0;
+    pointer-events: auto;
 }
 
-.HomeProcess .appsBar .AppIcon{
-    margin: auto 1.5vh;
+.HomeProcess .homeProcessPreferences .agentsSelectorTrigger,
+.HomeProcess .homeProcessPreferences .chatAiDropdownTrigger,
+.HomeProcess .homeProcessPreferences .chatAiDropdownSelectedCopy strong,
+.HomeProcess .homeProcessPreferences .chatAiDropdownHint,
+.HomeProcess .homeProcessPreferences .chatAiDropdownChevron {
+    color: var(--homeText);
 }
 
-.HomeProcess .appsBar .AppIcon:nth-child(2){
-    animation-delay: .1s;
+.HomeProcess .homeProcessPreferences .agentsSelectorList {
+    max-width: min(30rem, 75vw);
 }
 
-.HomeProcess .appsBar .AppIcon:nth-child(3){
-    animation-delay: .15s;
+.HomeProcess .homeProcessPreferences .chatAiDropdownChevron {
+    display: inline-block;
+    margin-left: 0.5rem;
 }
 
-.HomeProcess .appsBar .AppIcon:nth-child(3){
-    animation-delay: .2s;
+.HomeProcess .homeProcessPreferences .agentsSelectorTrigger:is(:hover, [aria-expanded="true"]),
+.HomeProcess .homeProcessPreferences .chatAiDropdown.inlineChatAiDropdown .chatAiDropdownTrigger:is(:hover, [aria-expanded="true"]) {
+    background: var(--cardHover);
+    color: var(--mainText);
 }
 
-.HomeProcess .appsBar .AppIcon:nth-child(4){
-    animation-delay: .25s;
+.HomeProcess .homeProcessPreferences .chatAiDropdownTrigger:is(:hover, [aria-expanded="true"]) .chatAiDropdownSelectedCopy strong,
+.HomeProcess .homeProcessPreferences .chatAiDropdownTrigger:is(:hover, [aria-expanded="true"]) .chatAiDropdownHint,
+.HomeProcess .homeProcessPreferences .chatAiDropdownTrigger:is(:hover, [aria-expanded="true"]) .chatAiDropdownChevron {
+    color: var(--mainText);
 }
 
-.HomeProcess .appsBar .AppIcon:nth-child(5){
-    animation-delay: .3s;
+@media (max-width: 500px) {
+    .HomeProcess .homeProcessPreferences .agentsSelectorTriggerText {
+        display: inline;
+    }
 }
 
-.HomeProcess .appsBar .AppIcon:nth-child(6){
-    animation-delay: .35s;
+.HomeProcess .homeProcessChatActions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
 }
 
-.HomeProcess .appsBar .AppIcon:nth-child(7){
-    animation-delay: .4s;
+.HomeProcess .homeProcessAttach,
+.HomeProcess .homeProcessSend {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 1rem;
 }
 
-.HomeProcess .appsBar .AppIcon:nth-child(8){
-    animation-delay: .45s;
+.HomeProcess .homeProcessAttach {
+    background: transparent;
+    color: var(--mainText);
 }
 
-
-.HomeProcess .appsBar .AppIcon:nth-child(9){
-    animation-delay: .55s;
+.HomeProcess .homeProcessAttach:hover {
+    background: var(--cardHover);
 }
 
-
-.HomeProcess .appsBar .AppIcon:nth-child(10){
-    animation-delay: .60s;
+.HomeProcess .homeProcessSend {
+    background: var(--chatAccent);
+    color: var(--documentPaper);
 }
 
-
-.HomeProcess .appsBar .AppIcon:nth-child(11){
-    animation-delay: .65s;
+.HomeProcess .homeProcessSend:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
 }
 
-
-.HomeProcess .appsBar .AppIcon:nth-child(12){
-    animation-delay: .70s;
+.HomeProcess .homeProcessSend:not(:disabled):hover {
+    filter: brightness(0.9);
 }
 
-.HomeProcess .HomeSearch{
-    position: absolute;
-    left: 32.5%;
+.HomeProcess .homeProcessAttach:focus-visible,
+.HomeProcess .homeProcessSend:focus-visible {
+    outline: 2px solid var(--chatAccent);
+    outline-offset: 3px;
 }
 
-@media (max-width:500px) {
-
-    .HomeProcess{
-        background-image: var(--mobileBgImage);
+@media (max-width: 500px) {
+    .HomeProcess .homeProcessWelcome {
+        padding: 88px 24px 32px;
     }
 
-    .HomeProcess .AiResume{
-        display: none;
+    .HomeProcess .homeProcessEyebrow {
+        margin-bottom: 20px;
     }
 
-    .HomeProcess .HomeSearch{
-        width:90dvw;
-        left: 5dvw;
+    .HomeProcess p {
+        margin-top: 20px;
+    }
+
+    .HomeProcess .homeProcessChat {
+        margin-top: 24px;
     }
 }

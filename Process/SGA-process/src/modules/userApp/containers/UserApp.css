@@ -2,6 +2,17 @@
 /*  VARIABLES LIGHT AND DARKMODE */
 
 :root {
+    --settingsHover:#f5f5f5;
+    --homeGradientStart: #c4d4f1;
+    --homeGradientEnd: #b5b4df;
+    --homeGradientTeal: #85d9d1;
+    --homeGradientGreen: #a7dcaa;
+    --homeGradientOrange: #f0bd9e;
+    --homeGradientPink: #e8a4c8;
+    --homeGradientBlue: #819aeb;
+    --homeText: #0c1021;
+    --homeGlyphColor: #ffffff;
+    --documentPaper:#fff;
     --bg: #ffffff;
     --menuAside:#FAFAFA;
     --lightGradient1: #EEF2FF;
@@ -42,6 +53,16 @@
 }
 
 :root.dark {
+    --settingsHover:#111;
+    --homeGradientStart: #152448;
+    --homeGradientEnd: #171a3a;
+    --homeGradientTeal: #145965;
+    --homeGradientGreen: #285c49;
+    --homeGradientOrange: #704641;
+    --homeGradientPink: #6a315d;
+    --homeGradientBlue: #263f8c;
+    --homeText: #f5f6ff;
+    --homeGlyphColor: #ffffff;
     --bg: #252525;
     --menuAside:#18181B;
     --lightGradient1: #0C0A09;
@@ -101,11 +122,6 @@
     transition: .3s;
 }
 
-.UserApp .headApp .ServicesGrid{
-    position: absolute;
-    top: 11vh;
-    right: 15vw;
-}
 
 .UserApp .headApp .UserCard{
     margin: auto 2vh;

@@ -439,3 +439,175 @@ export function documentTypeName(docType, name) {
     if (docType === 'JSON Parametrization' && name) return name;
     return documentTypeNames[docType] ?? docType ?? '';
 }
+
+export async function getInfo(route, { companyId, params = {} } = {}) {
+    console.log('Funcion get');
+    return new Promise((resolve, reject) => {
+        const query = new URLSearchParams(params);
+
+        // Compatibilidad con el controller actual, que obtiene company_id
+        // desde req.query. El header es el contexto seguro usado por
+        // requireCompanyAccess cuando la ruta tiene middleware de sesión.
+        if (companyId != null && !query.has('company_id')) {
+            query.set('company_id', String(companyId));
+        }
+
+        const requestUrl = `${urlSer}${route}${query.size ? `?${query.toString()}` : ''}`;
+        console.log(requestUrl);
+        
+        fetch(requestUrl, {
+            method: 'GET',
+            credentials: 'include',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                ...(companyId != null ? {'X-SGA-Company-Id': String(companyId)} : {})
+            }
+        })
+        .then(response => {
+            if (response.ok === false) {
+                // Manejo de errores (404, 500, etc)
+                return response.json().then(err => {
+                    reject(err);
+                });
+            }
+            return response.json();
+        })
+        .then(data => {
+            resolve(data);
+        })
+        .catch(error => {
+            // Manejo de errores de red o conexión
+            reject(error);
+        });
+    });
+}
+
+export const downloadPdfFromResponse = (response) => {
+
+    if (response?.status !== "OK" || !response?.data?.pdf_base_64_encoded) {
+        console.error("Error: La respuesta no contiene un PDF válido", response);
+        return;
+    }
+
+    const { file_name, pdf_base_64_encoded } = response.data;
+
+    try {
+        const byteCharacters = atob(pdf_base_64_encoded);
+        const byteNumbers = new Array(byteCharacters.length);
+        for (let i = 0; i < byteCharacters.length; i++) {
+            byteNumbers[i] = byteCharacters.charCodeAt(i);
+        }
+        const byteArray = new Uint8Array(byteNumbers);
+        const blob = new Blob([byteArray], { type: "application/pdf" });
+        const blobUrl = URL.createObjectURL(blob);
+
+        const link = document.createElement("a");
+        link.href = blobUrl;
+        
+        const finalFileName = (`SGA_${file_name}` ?? 'SGA_download').endsWith(".pdf") ? `SGA_${file_name}` : `SGA_${file_name}.pdf`;
+        link.download = finalFileName;
+        
+        document.body.appendChild(link);
+        link.click();
+        
+        document.body.removeChild(link);
+        URL.revokeObjectURL(blobUrl);
+
+        return {
+            status:'OK',
+            file_name
+        }
+
+    } catch (error) {
+        console.error("Error al intentar procesar y descargar el PDF:", error);
+    }
+};
+
+export const downloadXmlFromResponse = (response) => {
+
+    // 1. Validamos buscando la propiedad específica del XML
+    if (response?.status !== "OK" || !response?.data?.xml_base_64_encoded) {
+        console.error("Error: La respuesta no contiene un XML válido", response);
+        return;
+    }
+
+    const { file_name, xml_base_64_encoded } = response.data;
+
+    try {
+        const byteCharacters = atob(xml_base_64_encoded);
+        const byteNumbers = new Array(byteCharacters.length);
+        for (let i = 0; i < byteCharacters.length; i++) {
+            byteNumbers[i] = byteCharacters.charCodeAt(i);
+        }
+        const byteArray = new Uint8Array(byteNumbers);
+        
+        // 2. Cambiamos el tipo MIME a application/xml
+        const blob = new Blob([byteArray], { type: "application/xml" });
+        const blobUrl = URL.createObjectURL(blob);
+
+        const link = document.createElement("a");
+        link.href = blobUrl;
+        
+        // 3. Aseguramos que la extensión final sea .xml
+        const finalFileName = (`SGA_${file_name}` ?? 'SGA_download').endsWith(".xml") 
+            ? `SGA_${file_name}` 
+            : `SGA_${file_name}.xml`;
+            
+        link.download = finalFileName;
+        
+        document.body.appendChild(link);
+        link.click();
+        
+        document.body.removeChild(link);
+        URL.revokeObjectURL(blobUrl);
+
+        return {
+            status: 'OK',
+            file_name
+        }
+
+    } catch (error) {
+        console.error("Error al intentar procesar y descargar el XML:", error);
+    }
+};
+
+export async function newElectronicSellInvoiceReemision(info){
+    return await postInfo('/electronicFacturation/sellinvoiceReemision', info);
+}
+
+export async function getNumberingRangesElectronicInvoices(companyId, environment) {
+    if (companyId == null) {
+        throw new Error('No se encontró la compañía activa para consultar los rangos de numeración.');
+    }
+
+    const response = await getInfo(
+        '/electronicFacturation/getNumberingRanges',
+        {
+            companyId,
+            params: environment ? { environment } : {}
+        }
+    );
+
+    // El controller actual responde [hasRanges, ranges]. Se conserva también
+    // compatibilidad con la futura respuesta { success, data }.
+    if (Array.isArray(response)) {
+        return Array.isArray(response[1]) ? response[1] : [];
+    }
+
+    return Array.isArray(response?.data) ? response.data : [];
+}
+
+export async function scanDevices() {
+    const { ipcRenderer } = window.require('electron');
+    console.log("Escaneando impresoras de red...");
+    
+    try {
+        // Usamos invoke para llamar al handler asíncrono
+        let printers = await ipcRenderer.invoke('get-system-printers');
+        console.log("Impresoras encontradas:", printers);
+        return printers;
+    } catch (error) {
+        console.error("Error al escanear:", error);
+    }
+}

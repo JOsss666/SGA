@@ -1,0 +1,85 @@
+.shortVideo {
+    flex: 0 0 clamp(180px, 22vw, 260px);
+    min-width: 0;
+    color: var(--mainText);
+}
+
+.shortVideo .shortVideoThumbnail {
+    display: block;
+    position: relative;
+    overflow: hidden;
+    width: 100%;
+    aspect-ratio: 9 / 16;
+    border-radius: .65rem;
+    background: var(--lightSelected);
+}
+
+.shortVideo .shortVideoThumbnail img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform .25s ease;
+}
+
+.shortVideo:hover .shortVideoThumbnail img {
+    transform: scale(1.035);
+}
+
+.shortVideo .shortVideoDetails {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: .55rem;
+    padding: .65rem 0 0;
+}
+
+.shortVideo .shortVideoDetails h3 {
+    display: -webkit-box;
+    overflow: hidden;
+    margin: 0 0 .35rem;
+    color: var(--mainText);
+    font-size: clamp(14px, 2vh, 20px);
+    font-weight: 700;
+    line-height: 1.35;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.shortVideo .shortVideoDetails p {
+    margin: 0;
+    color: var(--descriptionText);
+    font-size: clamp(12px, 1.8vh, 18px);
+}
+
+.shortVideo .MoreOptions {
+    position: absolute;
+    top: 1vh;
+    right: 1vh;
+    color: var(--descriptionText);
+}
+
+.shortVideo .MoreOptions .ButtonMenu {
+    width: 36px;
+    height: 36px;
+}
+
+.shortVideo .MoreOptions .options {
+    width: max-content;
+    min-width: 180px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .shortVideo .shortVideoThumbnail img {
+        transition: none;
+    }
+}
+
+.shortVideo .shortVideoPlaceholder {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: var(--descriptionText);
+    font-size: 2.4rem;
+}

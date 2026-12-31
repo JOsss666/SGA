@@ -2,9 +2,10 @@
 
 .ChatAi{
     position: absolute;
-    width: 94dvw;
-    height: 90.5vh;
-    top: 9.5vh;
+    isolation: isolate;
+    width: calc(100% - 9.6vh);
+    height: 100dvh;
+    top: 0;
     right: 0;
     z-index: 29;
     background-color: var(--bg);
@@ -17,10 +18,33 @@
     padding-bottom: 2vh;
 }
 
+.ChatAi .chatAiTrail{
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.ChatAi:not(.chatAiEmpty) .chatAiTrail{
+    display: none;
+}
+
+.ChatAi:not(.chatAiEmpty)::before{
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: calc(10vh + 2.5rem);
+    z-index: 30;
+    background: linear-gradient(to bottom, var(--bg) 0, var(--bg) 10vh, transparent 100%);
+    pointer-events: none;
+}
+
 .ChatAi .chatsAiMenuToggle{
     position: absolute;
     z-index: 41;
-    top: 1rem;
+    top: calc(10vh + 1rem);
     left: 1rem;
     display: flex;
     align-items: center;
@@ -33,6 +57,10 @@
     color: var(--descriptionText);
     cursor: pointer;
     transition: background-color .16s ease, color .16s ease, border-color .16s ease;
+}
+
+.ChatAi .ChatsAiMenu{
+    top: 10vh;
 }
 
 .ChatAi .chatsAiMenuToggle svg{
@@ -57,14 +85,26 @@
     outline-offset: 2px;
 }
 
+.ChatAi .AgentsSelector:not(.chatProjectSelector) .agentsSelectorTrigger:is(:hover, [aria-expanded="true"]),
+.ChatAi .chatAiDropdown.inlineChatAiDropdown .chatAiDropdownTrigger:is(:hover, [aria-expanded="true"]){
+    background: var(--cardHover);
+}
+
 .ChatAi.chatAiEmpty{
     box-sizing: border-box;
     align-items: center;
     gap: 0;
     padding: clamp(4rem, 8vh, 6rem) clamp(1rem, 4vw, 4rem) clamp(1.5rem, 3vh, 3rem);
+    padding-top: calc(10vh + 4rem);
     overflow-x: hidden;
     overflow-y: auto;
     background-color: var(--bg);
+    background-image: radial-gradient(circle, color-mix(in srgb, var(--descriptionText) 50%, transparent) 0.8px, transparent 1px);
+    background-size: 20px 20px;
+}
+
+:root.dark .ChatAi.chatAiEmpty{
+    background-image: radial-gradient(circle, color-mix(in srgb, var(--descriptionText) 35%, transparent) 0.8px, transparent 1px);
 }
 
 .ChatAi.chatAiEmpty .chatAiWelcomeHeading,
@@ -236,10 +276,11 @@
     display: flex;
     flex-direction: column;
     gap: 2vh;
-    padding: 3vh 10vh;
+    padding: calc(10vh + 1rem) 10vh 3vh;
     height: 100%;
     width: 100%;
     overflow-y: auto;
+    scroll-padding-top: calc(10vh + 2.5rem);
     scroll-behavior: smooth;
     overscroll-behavior: contain;
 }
@@ -581,6 +622,23 @@
         border-radius: 2vh;
     }
 
+    .ChatAi:not(.chatAiEmpty)::before{
+        height: calc(8vh + 2.5rem);
+        background: linear-gradient(to bottom, var(--bg) 0, var(--bg) 8vh, transparent 100%);
+    }
+
+    .ChatAi .chatsAiMenuToggle{
+        top: calc(8vh + 1rem);
+    }
+
+    .ChatAi .ChatsAiMenu{
+        top: 8vh;
+    }
+
+    .ChatAi.chatAiEmpty{
+        padding-top: calc(8vh + 4rem);
+    }
+
     .ChatAi .chatAiInput{
         width: 100%;
         padding-bottom: 4vh;
@@ -604,7 +662,8 @@
     }
 
     .ChatAi .spaceChatAi{
-        padding: 3vh 2vh;
+        padding: calc(8vh + 4.75rem) 2vh 3vh;
+        scroll-padding-top: calc(8vh + 2.5rem);
         margin-top: 1vh;
         height: 100%;
         width: 100%;

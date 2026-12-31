@@ -23,7 +23,7 @@ export function NoAccess({title,description,img,noExit,noRedirect}){
             <img src={img? img:"https://cdnmain.sga360.co/static/Gemini_Generated_Image_fx4nzmfx4nzmfx4n-2_fizk0g.webp"}/>
             <div className="descriptionMessage">
                 <BoldTitle text={title? title:'No tiene acceso a este modulo'}/>
-                <DescriptionSpan text={description? description:`${appInfo.legal_name} ha limitado su acceso al modulo de Facturación`}/>
+                <DescriptionSpan text={description? description:`${appInfo.legal_name} ha limitado su acceso al modulo de Proveedores`}/>
             </div>
             {!noRedirect && !noExit && (
                 <span className="redirect" onClick={()=>{

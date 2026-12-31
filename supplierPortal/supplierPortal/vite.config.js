@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
 
 const require = createRequire(import.meta.url);
 const pkg = require('./package.json');
@@ -20,7 +21,10 @@ const dependencyAliases = Object.keys(pkg.dependencies || {}).map((dep) => ({
 export default defineConfig({
   plugins: [react()],
   base: '/',
-  resolve: { alias: dependencyAliases },
-  server: { port: 5174, strictPort: true },
+  resolve: {
+    // Guías de uso centralizadas fuera del módulo (GeneralDocmentation).
+    alias: [...dependencyAliases, { find: '@appGuides', replacement: resolve(__dirname, '../../GeneralDocmentation/userGuides/appGuides') }],
+  },
+  server: { port: 5174, strictPort: true, fs: { allow: [resolve(__dirname), resolve(__dirname, '../../GeneralDocmentation/userGuides/appGuides')] } },
   build: { outDir: 'dist', emptyOutDir: true },
 });

@@ -1,0 +1,180 @@
+@import '../userApp/containers/UserApp.css';
+
+.LoginPage {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    overflow-y: auto;
+    background-color: var(--bg);
+    background-image:
+        radial-gradient(circle, color-mix(in srgb, var(--descriptionText) 40%, transparent) 0.1vh, transparent 0.125vh),
+        radial-gradient(ellipse at 15% 15%, color-mix(in srgb, var(--homeGradientBlue) 55%, transparent), transparent 55%),
+        radial-gradient(ellipse at 90% 25%, color-mix(in srgb, var(--homeGradientPink) 35%, transparent), transparent 50%),
+        radial-gradient(ellipse at 70% 95%, color-mix(in srgb, var(--homeGradientTeal) 45%, transparent), transparent 55%),
+        linear-gradient(135deg, var(--bg), var(--homeGradientEnd));
+    background-size: 2.5vh 2.5vh, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+    background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+}
+
+.LoginPage .loginTrail {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.LoginPage .loginHeader {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 1.25vh;
+    padding: 3vh;
+    color: var(--mainText);
+    font-size: clamp(1rem, 2.5vh, 1.5rem);
+    font-weight: 700;
+}
+
+.LoginPage .loginHeader img {
+    width: 5vh;
+    height: 5vh;
+    object-fit: contain;
+}
+
+.LoginPage .Card {
+    position: relative;
+    display: flex;
+    width: 80%;
+    margin: auto;
+    padding: 2vh;
+    border-radius: 2vh;
+    background: var(--translucidMenu);
+    backdrop-filter: blur(4vh);
+    height: 80dvh;
+}
+
+.LoginPage .loginAnnouncements,
+.LoginPage .loginContent {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    padding: 4vh;
+}
+
+.LoginPage .loginAnnouncements {
+    justify-content: flex-end;
+    border-radius: 1.5vh;
+    background-color: var(--bg);
+    background-image:
+        linear-gradient(to top, color-mix(in srgb, var(--bg) 88%, transparent), transparent 65%),
+        url('../../assets/sgaNovedades050.webp');
+    background-position: center;
+    background-size: cover;
+    color: var(--mainText);
+}
+
+.LoginPage .loginAnnouncementLabel{
+    display: flex;
+    gap: 1vh;
+    font-size: clamp(2px,2vh,20px);
+    font-weight: 500;
+}
+
+.LoginPage .loginAnnouncementContent h2 {
+    margin: 1.5vh 0;
+    font-size: clamp(1.5rem, 4vh, 2.8rem);
+    letter-spacing: -.20vh;
+}
+
+.LoginPage .loginAnnouncementContent p {
+    font-size: clamp(1.8px,1.8vh,18px);
+    letter-spacing: -.1vh;
+}
+
+.LoginPage .loginContent {
+    justify-content: center;
+    gap: 3vh;
+}
+
+.LoginPage .CardTitle {
+    text-align: center;
+}
+
+.LoginPage .CardTitle h2 {
+    color: var(--descriptionText);
+    font-weight: 500;
+}
+
+.LoginPage .Form,
+.LoginPage .fields,
+.LoginPage .LoginAccounts {
+    display: flex;
+    flex-direction: column;
+    gap: 2vh;
+}
+
+.LoginPage .LoginAccounts .ButtonAccounts{
+    width: 100%;
+    border-radius: 1vh;
+    padding: 1.5vh;
+}
+
+.LoginPage .setVisPass {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    padding: 0 1.5vh;
+    border: 0;
+    background: transparent;
+    color: var(--descriptionText);
+    cursor: pointer;
+}
+
+.LoginPage .setVisPass:focus-visible {
+    outline: 0.25vh solid var(--chatAccent);
+}
+
+.LoginPage .forgot {
+    align-self: center;
+    color: var(--chatAccent);
+}
+
+.LoginPage .error {
+    color: var(--statusError);
+}
+
+.LoginPage .loginContent { overflow-y: auto; justify-content: safe center; }
+.LoginPage .loginContent > * { flex-shrink: 0; }
+
+@media (max-width: 43.75rem) {
+    .LoginPage .loginHeader {
+        position: relative;
+    }
+
+    .LoginPage .Card {
+        flex-direction: column;
+        width: 92%;
+        height: auto;
+        flex-shrink: 0;
+    }
+}
+
+/* Los módulos con la versión anterior de FormInput se ven igual que los nuevos. */
+.LoginPage :is(.FormInput, .FacturationFormInput) label {
+    margin-bottom: 2vh;
+    padding-left: 2vh;
+    color: var(--mainText);
+}
+
+.LoginPage :is(.FormInput, .FacturationFormInput) .inputContainer input {
+    border-radius: 1vh;
+}

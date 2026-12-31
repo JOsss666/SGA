@@ -1,0 +1,63 @@
+.appsLauncher {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.appsLauncher .appsLauncherToggle {
+    min-width: 44px;
+    min-height: 44px;
+    border: 0;
+    background: transparent;
+}
+
+.appsLauncher .appsLauncherToggle:focus-visible {
+    outline: 2px solid var(--chatAccent);
+    outline-offset: 2px;
+}
+
+.appsLauncher .appsLauncherToggle {
+    margin: auto 1vh;
+    padding: 0;
+}
+
+.appsLauncher .appsLauncherToggle:hover {
+    background-color: var(--cardHover);
+}
+
+.appsLauncher .appsLauncherToggle img {
+    height: 4vh;
+    width: 4vh;
+    margin: auto;
+}
+
+/* Selectores con .appsLauncher: ganan a los estilos antiguos de ServicesGrid
+   que algunos módulos personalizados todavía cargan de forma global. */
+.UserApp .headApp .appsLauncher .ServicesGrid {
+    position: absolute;
+    top: calc(100% + .8vh);
+    right: 0;
+    width: 38vh;
+    max-width: calc(100vw - 2.4vh);
+    height: fit-content;
+    border-radius: 2.8vh;
+}
+
+.UserApp .headApp .appsLauncher .ServicesGrid .serviceBubble {
+    width: auto;
+    margin: 0;
+}
+
+@media (aspect-ratio < 1/2) {
+    .UserApp .headApp .appsLauncher .ServicesGrid {
+        width: 30vh;
+    }
+}
+
+@media (max-width: 500px) {
+    .UserApp .headApp .appsLauncher .ServicesGrid {
+        position: fixed;
+        top: 8.8vh;
+        right: 1.2vh;
+    }
+}
