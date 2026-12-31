@@ -128,11 +128,6 @@
     padding-left: 7vw;
 }
 
-.UserApp .headApp .ServicesGrid{
-    position: absolute;
-    top: 11vh;
-    right: 15vw;
-}
 
 .UserApp .headApp .UserCard{
     margin: auto 2vh;
@@ -310,23 +305,7 @@ input[type=number] {
         display: none;
     }
 
-    .UserApp .headApp .ServicesGrid{
-        position: absolute;
-        top: 40dvh;
-        height: 60dvh;
-        right: 0;
-        width: 100%;
-        max-width: 100%;
-        flex-wrap: wrap;
-        border-bottom-left-radius: 0;
-        border-bottom-right-radius: 0;
-    }
 
-    .UserApp .headApp .ServicesGrid .serviceBubble{
-        margin: 2vh auto;
-        width: 30vw;
-        overflow-x: hidden;
-    }
 
     .UserApp .asideMenuApp{
         height: fit-content;

@@ -124,11 +124,6 @@
     padding-left: 7vw;
 }
 
-.UserApp .headApp .ServicesGrid{
-    position: absolute;
-    top: 11vh;
-    right: 15vw;
-}
 
 .UserApp .headApp .UserCard{
     margin: auto 2vh;

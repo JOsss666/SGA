@@ -8,7 +8,7 @@ import { useAiAssistant, useAlert, useAppInfo, useNotifications, usePreview } fr
 import { useEffect, useRef, useState } from 'react';
 import { ServiceSgaCard } from '../components/ServiceSgaCard';
 import { LoadingAppDataPage } from './LoadingAppDataPage';
-import { ServicesGrid } from './ServicesGrid';
+import { AppsLauncher } from './appsLauncher';
 import { HomeProcess } from './HomeProcess';
 import { NotificationsApp } from './NotificationsApp';
 import { AlertsHolder } from './AlertsHolder';
@@ -74,7 +74,6 @@ export function UserApp(){
     // Container Params
     const [visibleMenu,setVisibleMenu] = useState(false);
     const asideMenuC = useRef();
-    const [visibleApps,setVisibleApps] = useState(false);
     const [quickSearch,setQuickSearch] = useState("");
     const [visibleNotifications,setVisibleNotifications] = useState(false)
     const [visibleResultsSearch,setVisibleResultsSearch] = useState(false);
@@ -217,21 +216,8 @@ export function UserApp(){
                         <button type="button" className="AiAssitantBtn" aria-label="Asistente IA" aria-expanded={visibleChatAi} onClick={()=>setVisibleChatAi(!visibleChatAi)}>
                             <img src={darkMode ? "https://cdnmain.sga360.co/Branding/TileAiAisstant.png" : "https://cdnmain.sga360.co/Branding/AIAssistanLogo.png"} alt="" />
                         </button>
-                        <ButtonMenu onClick={()=>{setVisibleApps(!visibleApps)}} title={"Mis aplicaciones"} children={<div className='appsDots'>
-                            <div></div>
-                            <div></div>
-                            <div></div>
-                            <div></div>
-                            <div></div>
-                            <div></div>
-                            <div></div>
-                            <div></div>
-                            <div></div>
-                        </div>}/>
+                        <AppsLauncher/>
                     </div>
-                    {visibleApps && (
-                        <ServicesGrid/>
-                    )}
                     <NotificationsMenuSpace visible={visibleNotifications}/>
                     <UserCard name={userInfo.user_name} imgSrc={userInfo.img} desc={userInfo.user_roll} />
                     <SwitchColorMode/>
